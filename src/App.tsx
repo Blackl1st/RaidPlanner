@@ -3,7 +3,6 @@ import {
   Check,
   Cloud,
   CloudOff,
-  Copy,
   Download,
   Edit3,
   Eraser,
@@ -64,13 +63,12 @@ import type {
 } from './types';
 import {
   autoBalanceDraft,
-  buildDiscordWebhookPayload,
+  buildDiscordWebhookPayloads,
   buildSingleRaidWebhookPayload,
   computeBenchStats,
   createId,
   createRaidPreset,
   findAltConflicts,
-  formatAllRaidsDiscordMarkdown,
   syncBenchIds,
   syncRaidGroups,
 } from './utils/raidHelpers';
@@ -240,7 +238,6 @@ export function App() {
   // Preset rename / create UI
   const [editingPresetName, setEditingPresetName] = useState(false);
   const [draftPresetName, setDraftPresetName] = useState('');
-  const [copiedAllDiscord, setCopiedAllDiscord] = useState(false);
   const [postingAllDiscord, setPostingAllDiscord] = useState(false);
   const [postedAllDiscord, setPostedAllDiscord] = useState(false);
   const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
@@ -546,7 +543,7 @@ export function App() {
     setPostingAllDiscord(true);
     setSyncError(null);
     try {
-      const payload = buildDiscordWebhookPayload(
+      const payloads = buildDiscordWebhookPayloads(
         activePreset.name,
         raidGroups,
         raiderMap,
@@ -554,7 +551,9 @@ export function App() {
         benchIds,
         officerName,
       );
-      await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+      for (const payload of payloads) {
+        await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+      }
       setPostedAllDiscord(true);
       setTimeout(() => setPostedAllDiscord(false), 2500);
     } catch (err) {
@@ -653,23 +652,6 @@ export function App() {
     setActivePresetId(remaining[0].id);
     setSelectedPoolRaiderId(null);
     void runCloudWrite(() => rpcDeleteRaidPreset(officerPasscode, deletingId));
-  };
-
-  const handleCopyAllDiscord = async () => {
-    const md = formatAllRaidsDiscordMarkdown(
-      activePreset.name,
-      raidGroups,
-      raiderMap,
-      raidSize,
-      benchIds,
-    );
-    try {
-      await navigator.clipboard.writeText(md);
-      setCopiedAllDiscord(true);
-      setTimeout(() => setCopiedAllDiscord(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
   };
 
   const handleChangeRaidSize = (nextSize: RaidSize) => {
@@ -1454,21 +1436,6 @@ export function App() {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={handleCopyAllDiscord}
-              disabled={totalDrafted === 0}
-              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
-                copiedAllDiscord
-                  ? 'border-[#23a559]/50 bg-[#23a559]/15 text-[#6ee7a0]'
-                  : 'border-[#3f4147] bg-[#313338] text-[#dbdee1] hover:bg-[#383a40] hover:text-white'
-              }`}
-              title="Copy all raids in this night as compact Discord Markdown"
-            >
-              {copiedAllDiscord ? <Check size={13} /> : <Copy size={13} />}
-              {copiedAllDiscord ? 'Copied!' : 'Copy'}
-            </button>
-
             {canEdit && isSupabaseConfigured && (
               <button
                 type="button"
@@ -1823,7 +1790,6 @@ export function App() {
                   raidSize={raidSize}
                   raiderMap={raiderMap}
                   altConflicts={nightAltConflicts}
-                  nightTitle={raidGroups.length > 1 ? activePreset.name : undefined}
                   isActiveTarget={raid.id === effectiveActiveRaidId}
                   selectedPoolRaiderId={selectedPoolRaiderId}
                   compactBuffs={raidSize === 10 && groupCount >= 2}

@@ -719,90 +719,6 @@ const ROLE_SHORT_EMOJI: Record<RaidRole, string> = {
   ranged: '🏹',
 };
 
-function formatCompactMember(raider: Raider, raidSize: RaidSize): string {
-  const role = getRaiderRole(raider, raidSize);
-  const spec = getEffectiveSpecDef(raider, raidSize);
-  const flexTag = isFlexActive(raider, raidSize) ? ' • FLEX' : '';
-  return `${ROLE_SHORT_EMOJI[role]} **${raider.name}** *(${spec.shortLabel}${flexTag})*`;
-}
-
-export function formatRaidDiscordMarkdown(
-  raid: RaidGroup,
-  raiderMap: Map<string, Raider>,
-  raidSize: RaidSize,
-  nightTitle?: string,
-): string {
-  const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
-  const title = nightTitle ? `${nightTitle} — ${raid.name}` : raid.name;
-
-  const lines: string[] = [];
-  lines.push(`**__${title}__** (${raidSize}-Man • ${metrics.filledCount}/${metrics.capacity})`);
-  lines.push(
-    `🛡️ ${metrics.roles.tank} Tanks  ·  💚 ${metrics.roles.healer} Heals  ·  ⚔️ ${metrics.roles.melee} Melee  ·  🏹 ${metrics.roles.ranged} Ranged`,
-  );
-
-  const partyCount = Math.ceil(raid.slots.length / 5);
-  for (let p = 0; p < partyCount; p++) {
-    const members = raid.slots
-      .slice(p * 5, p * 5 + 5)
-      .map((id) => (id ? raiderMap.get(id) : undefined))
-      .filter((r): r is Raider => Boolean(r));
-    if (members.length === 0) continue;
-    lines.push(
-      `**P${p + 1}:** ${members.map((m) => formatCompactMember(m, raidSize)).join(' · ')}`,
-    );
-  }
-
-  const missingCore = metrics.buffs
-    .filter(
-      (b) =>
-        !b.covered &&
-        (b.buff.category === 'raid_aura' || b.buff.category === 'core_stat'),
-    )
-    .map((b) => b.buff.shortName);
-
-  if (missingCore.length > 0) {
-    lines.push(`> ⚠️ Missing: ${missingCore.join(', ')}`);
-  }
-
-  return lines.join('\n');
-}
-
-export function formatAllRaidsDiscordMarkdown(
-  presetName: string,
-  raidGroups: RaidGroup[],
-  raiderMap: Map<string, Raider>,
-  raidSize: RaidSize,
-  benchIds: string[] = [],
-): string {
-  const sections = raidGroups.map((g) =>
-    formatRaidDiscordMarkdown(
-      g,
-      raiderMap,
-      raidSize,
-      raidGroups.length > 1 ? presetName : undefined,
-    ),
-  );
-
-  if (raidGroups.length === 1) {
-    sections[0] = sections[0].replace(
-      `**__${raidGroups[0].name}__**`,
-      `**__${presetName} — ${raidGroups[0].name}__**`,
-    );
-  }
-
-  const benchNames = benchIds
-    .map((id) => raiderMap.get(id))
-    .filter((r): r is Raider => Boolean(r))
-    .map((r) => `**${r.name}** *(${getEffectiveSpecDef(r, raidSize).shortLabel})*`);
-
-  if (benchNames.length > 0) {
-    sections.push(`🪑 **Bench (${benchNames.length}):** ${benchNames.join(' · ')}`);
-  }
-
-  return sections.join('\n\n');
-}
-
 interface DiscordEmbedField {
   name: string;
   value: string;
@@ -896,7 +812,6 @@ export function buildRaidDiscordEmbed(
 
   return {
     title,
-    url: 'https://raidplanner.blackl1st.com',
     color,
     description: `🛡️ **Tanks:** ${metrics.roles.tank}  ·  💚 **Heals:** ${metrics.roles.healer}  ·  ⚔️ **Melee:** ${metrics.roles.melee}  ·  🏹 **Ranged:** ${metrics.roles.ranged}  ·  👥 **${metrics.filledCount}/${metrics.capacity}**`,
     fields,
@@ -907,29 +822,75 @@ export function buildRaidDiscordEmbed(
   };
 }
 
-export function buildDiscordWebhookPayload(
+function estimateEmbedCharCount(embed: {
+  title?: string;
+  description?: string;
+  fields?: DiscordEmbedField[];
+  footer?: { text?: string };
+}): number {
+  let count = (embed.title?.length ?? 0) + (embed.description?.length ?? 0) + (embed.footer?.text?.length ?? 0);
+  for (const field of embed.fields ?? []) {
+    count += field.name.length + field.value.length;
+  }
+  return count;
+}
+
+export function buildDiscordWebhookPayloads(
   presetName: string,
   raidGroups: RaidGroup[],
   raiderMap: Map<string, Raider>,
   raidSize: RaidSize,
   benchIds: string[] = [],
   officerName?: string,
-): Record<string, unknown> {
+): Record<string, unknown>[] {
   const nonEmptyRaids = raidGroups.filter((g) => g.slots.some(Boolean));
   const targetRaids = nonEmptyRaids.length > 0 ? nonEmptyRaids : raidGroups.slice(0, 1);
 
-  const embeds = targetRaids.slice(0, 8).map((raid, idx) =>
+  const embeds = targetRaids.map((raid, idx) =>
     buildRaidDiscordEmbed(raid, raiderMap, raidSize, {
       nightTitle: presetName,
       officerName,
-      benchIds: idx === Math.min(targetRaids.length, 8) - 1 ? benchIds : [],
+      benchIds: idx === targetRaids.length - 1 ? benchIds : [],
     }),
   );
 
-  return {
-    username: '<Smilers> Raid Planner',
-    embeds,
-  };
+  // Batch embeds to respect Discord's 6,000 total embed character limit & 10 embed max per message
+  const payloads: Record<string, unknown>[] = [];
+  let currentBatch: Record<string, unknown>[] = [];
+  let currentChars = 0;
+
+  for (const embed of embeds) {
+    const chars = estimateEmbedCharCount(
+      embed as {
+        title?: string;
+        description?: string;
+        fields?: DiscordEmbedField[];
+        footer?: { text?: string };
+      },
+    );
+    if (
+      currentBatch.length > 0 &&
+      (currentBatch.length >= 8 || currentChars + chars > 5500)
+    ) {
+      payloads.push({
+        username: '<Smilers> Raid Planner',
+        embeds: currentBatch,
+      });
+      currentBatch = [];
+      currentChars = 0;
+    }
+    currentBatch.push(embed);
+    currentChars += chars;
+  }
+
+  if (currentBatch.length > 0) {
+    payloads.push({
+      username: '<Smilers> Raid Planner',
+      embeds: currentBatch,
+    });
+  }
+
+  return payloads;
 }
 
 export function buildSingleRaidWebhookPayload(

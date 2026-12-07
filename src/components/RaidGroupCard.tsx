@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Check,
-  Copy,
   Edit3,
   GripVertical,
   Lightbulb,
@@ -29,7 +28,6 @@ import type {
 import {
   computePartySwapHints,
   evaluateRaidGroup,
-  formatRaidDiscordMarkdown,
 } from '../utils/raidHelpers';
 import { BuffCoveragePanel } from './BuffCoveragePanel';
 import { RoleIcon } from './RoleIcon';
@@ -39,7 +37,6 @@ interface RaidGroupCardProps {
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
   altConflicts?: Map<string, Raider[]>;
-  nightTitle?: string;
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
   compactBuffs?: boolean;
@@ -62,7 +59,6 @@ export function RaidGroupCard({
   raidSize,
   raiderMap,
   altConflicts,
-  nightTitle,
   isActiveTarget,
   selectedPoolRaiderId,
   compactBuffs = false,
@@ -82,7 +78,6 @@ export function RaidGroupCard({
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(raid.name);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
-  const [copiedDiscord, setCopiedDiscord] = useState(false);
   const [postingDiscord, setPostingDiscord] = useState(false);
   const [postedDiscord, setPostedDiscord] = useState(false);
 
@@ -101,23 +96,6 @@ export function RaidGroupCard({
           .filter((r): r is Raider => Boolean(r))
           .filter((r) => !r.onyAttuned)
       : [];
-
-  const handleCopyDiscord = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const md = formatRaidDiscordMarkdown(
-      raid,
-      raiderMap,
-      raidSize,
-      nightTitle,
-    );
-    try {
-      await navigator.clipboard.writeText(md);
-      setCopiedDiscord(true);
-      setTimeout(() => setCopiedDiscord(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
 
   const handlePostDiscordClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -253,20 +231,6 @@ export function RaidGroupCard({
               {unattunedMembers.length} No Ony
             </span>
           )}
-
-          <button
-            type="button"
-            onClick={handleCopyDiscord}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
-              copiedDiscord
-                ? 'border-[#23a559]/50 bg-[#23a559]/15 text-[#6ee7a0]'
-                : 'border-[#3f4147] bg-[#313338] text-[#dbdee1] hover:bg-[#383a40] hover:text-white'
-            }`}
-            title="Copy this raid split as Discord Markdown"
-          >
-            {copiedDiscord ? <Check size={12} /> : <Copy size={12} />}
-            {copiedDiscord ? 'Copied' : 'Copy'}
-          </button>
 
           {!readOnly && onPostDiscord && metrics.filledCount > 0 && (
             <button
