@@ -291,12 +291,12 @@ export function App() {
     }
   }, [raiders, presets, activePresetId, history]);
 
-  const applyCloudGuild = useCallback(async () => {
+  const applyCloudGuild = useCallback(async (preserveError = false) => {
     if (!isSupabaseConfigured) return;
     try {
       const snap = await fetchCloudGuild();
       if (!snap || snap.presets.length === 0) {
-        setSyncStatus('synced');
+        if (!preserveError) setSyncStatus('synced');
         return;
       }
       const validIds = new Set(snap.raiders.map((r) => r.id));
@@ -307,8 +307,10 @@ export function App() {
       setActivePresetId((curr) =>
         normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
       );
-      setSyncError(null);
-      setSyncStatus('synced');
+      if (!preserveError) {
+        setSyncError(null);
+        setSyncStatus('synced');
+      }
     } catch (err) {
       setSyncStatus('error');
       setSyncError(err instanceof Error ? err.message : 'Failed to load cloud plan');
@@ -419,7 +421,10 @@ export function App() {
   );
 
   const runCloudWrite = useCallback(
-    async (fn: () => Promise<void>) => {
+    async (
+      fn: () => Promise<void>,
+      options?: { keepLocalOnMissingSchema?: boolean },
+    ) => {
       if (!isSupabaseConfigured || !isUnlocked || !officerPasscode) return;
       pendingWritesRef.current += 1;
       setSyncStatus('saving');
@@ -437,6 +442,20 @@ export function App() {
         setSyncStatus('synced');
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Cloud sync failed';
+        const isMissingSchema =
+          msg.includes('PGRST202') ||
+          msg.includes('42703') ||
+          msg.includes('save_softres_config') ||
+          msg.includes('softres_config');
+
+        if (options?.keepLocalOnMissingSchema && isMissingSchema) {
+          setSyncError(
+            'Run supabase/migrations/20261207160000_softres_loot.sql (or schema.sql) in Supabase SQL Editor to sync Soft-Reserves to cloud. Changes are kept locally for now.',
+          );
+          setSyncStatus('error');
+          return;
+        }
+
         setSyncError(msg);
         setSyncStatus('error');
         if (msg.toLowerCase().includes('invalid officer passcode')) {
@@ -446,7 +465,7 @@ export function App() {
           localStorage.removeItem(OFFICER_AUTH_KEY);
           setShowOfficerModal(true);
         } else {
-          void applyCloudGuild();
+          void applyCloudGuild(true);
         }
       } finally {
         pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
@@ -641,8 +660,10 @@ export function App() {
       ...p,
       softresConfig: next,
     }));
-    void runCloudWrite(() =>
-      rpcSaveSoftresConfig(targetPlanId, officerPasscode, officerName, next),
+    void runCloudWrite(
+      () =>
+        rpcSaveSoftresConfig(targetPlanId, officerPasscode, officerName, next),
+      { keepLocalOnMissingSchema: true },
     );
   };
 
