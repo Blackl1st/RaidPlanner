@@ -4,10 +4,12 @@ import {
   CloudOff,
   KeyRound,
   Lock,
+  Send,
   ShieldCheck,
   Unlock,
   UploadCloud,
   Users,
+  Webhook,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -24,11 +26,14 @@ interface OfficerLockModalProps {
   lastUpdatedAt: string | null;
   syncError: string | null;
   localRaiderCount: number;
+  hasDiscordWebhook: boolean;
   onClose: () => void;
   onUnlock: (officerName: string, passcode: string, remember: boolean) => Promise<boolean>;
   onLock: () => void;
   onChangePasscode: (currentPasscode: string, newPasscode: string) => Promise<void>;
   onPushLocalToCloud: () => Promise<void>;
+  onSaveDiscordWebhook: (webhookUrl: string) => Promise<boolean>;
+  onTestDiscordWebhook: () => Promise<void>;
 }
 
 export function OfficerLockModal({
@@ -42,11 +47,14 @@ export function OfficerLockModal({
   lastUpdatedAt,
   syncError,
   localRaiderCount,
+  hasDiscordWebhook,
   onClose,
   onUnlock,
   onLock,
   onChangePasscode,
   onPushLocalToCloud,
+  onSaveDiscordWebhook,
+  onTestDiscordWebhook,
 }: OfficerLockModalProps) {
   const [nameInput, setNameInput] = useState(officerName || '');
   const [passcodeInput, setPasscodeInput] = useState('');
@@ -60,6 +68,12 @@ export function OfficerLockModal({
   const [newPass, setNewPass] = useState('');
   const [passMessage, setPassMessage] = useState<string | null>(null);
   const [pushing, setPushing] = useState(false);
+
+  // Discord webhook state
+  const [showWebhookForm, setShowWebhookForm] = useState(false);
+  const [webhookInput, setWebhookInput] = useState('');
+  const [savingWebhook, setSavingWebhook] = useState(false);
+  const [testingWebhook, setTestingWebhook] = useState(false);
 
   if (!isOpen) return null;
 
@@ -326,6 +340,20 @@ export function OfficerLockModal({
                     Change Passcode
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => setShowWebhookForm((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        hasDiscordWebhook ? 'bg-[#23a559]' : 'bg-[#7c828d]'
+                      }`}
+                    />
+                    <Webhook size={13} className="text-[#5865f2]" />
+                    Discord Webhook
+                  </button>
+
                   {localRaiderCount > 0 && (
                     <button
                       type="button"
@@ -339,6 +367,103 @@ export function OfficerLockModal({
                     </button>
                   )}
                 </div>
+
+                {showWebhookForm && (
+                  <div className="space-y-2 rounded border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#f2f3f5]">
+                        Discord Channel Webhook
+                      </span>
+                      <span
+                        className={`text-[11px] font-medium ${
+                          hasDiscordWebhook ? 'text-[#23a559]' : 'text-[#949ba4]'
+                        }`}
+                      >
+                        {hasDiscordWebhook ? 'Saved privately on server' : 'Not configured'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#949ba4]">
+                      In Discord: Channel Settings → Integrations → Webhooks → Copy URL.
+                      Stored in <code className="text-[#dbdee1]">guild_secrets</code> (hidden from raiders).
+                    </p>
+                    <input
+                      type="password"
+                      value={webhookInput}
+                      onChange={(e) => setWebhookInput(e.target.value)}
+                      placeholder={
+                        hasDiscordWebhook
+                          ? 'Paste new URL to replace, or leave blank to clear'
+                          : 'https://discord.com/api/webhooks/...'
+                      }
+                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingWebhook}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setPassMessage(null);
+                          setSavingWebhook(true);
+                          try {
+                            const saved = await onSaveDiscordWebhook(webhookInput.trim());
+                            setWebhookInput('');
+                            setPassMessage(
+                              saved
+                                ? 'Discord webhook saved privately.'
+                                : 'Discord webhook cleared.',
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to save Discord webhook.',
+                            );
+                          } finally {
+                            setSavingWebhook(false);
+                          }
+                        }}
+                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                      >
+                        {savingWebhook
+                          ? 'Saving...'
+                          : webhookInput.trim()
+                            ? 'Save Webhook'
+                            : hasDiscordWebhook
+                              ? 'Clear Webhook'
+                              : 'Save Webhook'}
+                      </button>
+
+                      {hasDiscordWebhook && (
+                        <button
+                          type="button"
+                          disabled={testingWebhook}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setPassMessage(null);
+                            setTestingWebhook(true);
+                            try {
+                              await onTestDiscordWebhook();
+                              setPassMessage('Test ping sent to your Discord channel!');
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to send test ping.',
+                              );
+                            } finally {
+                              setTestingWebhook(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                        >
+                          <Send size={12} />
+                          {testingWebhook ? 'Sending...' : 'Send Test Embed'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {showChangePass && (
                   <form

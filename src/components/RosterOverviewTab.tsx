@@ -35,7 +35,7 @@ interface RosterOverviewTabProps {
   onUpdateRaider: (
     raiderId: string,
     updates: Partial<
-      Pick<Raider, 'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned'>
+      Pick<Raider, 'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned' | 'mainId'>
     >,
   ) => void;
   onDeleteRaider: (raiderId: string) => void;
@@ -172,6 +172,10 @@ export function RosterOverviewTab({
     const activeSpec = getEffectiveSpecDef(raider, raidSize);
     const isEditingName = editingNameId === raider.id;
     const flexOptions = cls.specs.filter((s) => s.id !== raider.specId);
+    const linkedMain = raider.mainId
+      ? raiders.find((m) => m.id === raider.mainId)
+      : undefined;
+    const altCount = raiders.filter((a) => a.mainId === raider.id).length;
 
     return (
       <div
@@ -218,6 +222,16 @@ export function RosterOverviewTab({
                 </span>
                 {!hideClassLabel && (
                   <span className="text-[11px] text-[#949ba4]">({cls.name})</span>
+                )}
+                {linkedMain && (
+                  <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#8ea1e1]">
+                    Alt of {linkedMain.name}
+                  </span>
+                )}
+                {altCount > 0 && !linkedMain && (
+                  <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                    {altCount} Alt{altCount === 1 ? '' : 's'}
+                  </span>
                 )}
                 {flexingNow && (
                   <span
@@ -352,6 +366,29 @@ export function RosterOverviewTab({
                   );
                 })}
               </div>
+            )}
+
+            {!readOnly && (
+              <select
+                value={raider.mainId ?? ''}
+                onChange={(e) =>
+                  onUpdateRaider(raider.id, {
+                    mainId: e.target.value || undefined,
+                  })
+                }
+                className="ml-auto rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] text-[#b5bac1] focus:border-[#5865f2] focus:outline-none"
+                title="Link this character as an alt of a Main raider"
+              >
+                <option value="">Main Char</option>
+                {raiders
+                  .filter((m) => m.id !== raider.id && !m.mainId)
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      Alt of: {m.name}
+                    </option>
+                  ))}
+              </select>
             )}
           </div>
         )}
@@ -795,6 +832,7 @@ export function RosterOverviewTab({
               <tr>
                 <th className="px-4 py-2.5">Player</th>
                 <th className="px-4 py-2.5">Class</th>
+                <th className="px-4 py-2.5">Main / Alt</th>
                 <th className="px-4 py-2.5">Main Spec</th>
                 <th className="px-4 py-2.5">Flex Spec &amp; Sizes</th>
                 <th className="px-4 py-2.5">Role ({raidSize}m)</th>
@@ -831,6 +869,28 @@ export function RosterOverviewTab({
                         </div>
                       </td>
                       <td className="px-4 py-2 text-[#b5bac1]">{cls.name}</td>
+                      <td className="px-4 py-2">
+                        <select
+                          disabled={readOnly}
+                          value={raider.mainId ?? ''}
+                          onChange={(e) =>
+                            onUpdateRaider(raider.id, {
+                              mainId: e.target.value || undefined,
+                            })
+                          }
+                          className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#dbdee1] disabled:cursor-default disabled:opacity-80"
+                        >
+                          <option value="">Main</option>
+                          {raiders
+                            .filter((m) => m.id !== raider.id && !m.mainId)
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map((m) => (
+                              <option key={m.id} value={m.id}>
+                                Alt of {m.name}
+                              </option>
+                            ))}
+                        </select>
+                      </td>
                       <td className="px-4 py-2">
                         <select
                           disabled={readOnly}

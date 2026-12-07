@@ -10,9 +10,11 @@ import {
   WOW_FOREVER_BUFFS,
 } from '../data/wowForever';
 import type {
+  PartySwapHint,
   RaidBuffDefinition,
   Raider,
   RaidGroup,
+  RaidHistoryEntry,
   RaidPreset,
   RaidRole,
   RaidSize,
@@ -47,6 +49,318 @@ export function createRaidPreset(
     ),
     benchIds: [],
   };
+}
+
+export function getCharacterRootId(
+  raiderId: string,
+  raiderMap: Map<string, Raider>,
+): string {
+  let currId = raiderId;
+  const visited = new Set<string>();
+  while (!visited.has(currId)) {
+    visited.add(currId);
+    const r = raiderMap.get(currId);
+    if (!r?.mainId || !raiderMap.has(r.mainId)) break;
+    currId = r.mainId;
+  }
+  return currId;
+}
+
+export function findAltConflicts(
+  raiderIds: string[],
+  raiderMap: Map<string, Raider>,
+): Map<string, Raider[]> {
+  const byRoot = new Map<string, Raider[]>();
+  for (const id of raiderIds) {
+    const r = raiderMap.get(id);
+    if (!r) continue;
+    const rootId = getCharacterRootId(id, raiderMap);
+    const list = byRoot.get(rootId) ?? [];
+    if (!list.some((x) => x.id === r.id)) {
+      list.push(r);
+    }
+    byRoot.set(rootId, list);
+  }
+  const conflicts = new Map<string, Raider[]>();
+  for (const group of byRoot.values()) {
+    if (group.length <= 1) continue;
+    for (const r of group) {
+      conflicts.set(
+        r.id,
+        group.filter((other) => other.id !== r.id),
+      );
+    }
+  }
+  return conflicts;
+}
+
+export interface RaiderBenchStats {
+  benchCount: number;
+  raidCount: number;
+  lastBenchedAt: string | null;
+  lastRaidedAt: string | null;
+  nightsSinceBench: number | null;
+}
+
+export function computeBenchStats(
+  history: RaidHistoryEntry[],
+): Map<string, RaiderBenchStats> {
+  const sorted = [...history].sort((a, b) =>
+    b.loggedAt.localeCompare(a.loggedAt),
+  );
+  const stats = new Map<string, RaiderBenchStats>();
+  const ensure = (id: string): RaiderBenchStats => {
+    let entry = stats.get(id);
+    if (!entry) {
+      entry = {
+        benchCount: 0,
+        raidCount: 0,
+        lastBenchedAt: null,
+        lastRaidedAt: null,
+        nightsSinceBench: null,
+      };
+      stats.set(id, entry);
+    }
+    return entry;
+  };
+
+  sorted.forEach((night, idx) => {
+    const raidedInNight = new Set<string>();
+    for (const r of night.raids) {
+      for (const id of r.raiderIds) raidedInNight.add(id);
+    }
+    for (const id of raidedInNight) {
+      const s = ensure(id);
+      s.raidCount += 1;
+      if (!s.lastRaidedAt) s.lastRaidedAt = night.loggedAt;
+    }
+    for (const id of night.benchIds) {
+      const s = ensure(id);
+      s.benchCount += 1;
+      if (!s.lastBenchedAt) {
+        s.lastBenchedAt = night.loggedAt;
+        s.nightsSinceBench = idx;
+      }
+    }
+  });
+
+  return stats;
+}
+
+interface PartyFeatureProfile {
+  score: number;
+  gainedLabels: string[];
+}
+
+function scorePartySynergy(
+  party: Raider[],
+  raidSize: RaidSize,
+): PartyFeatureProfile {
+  if (party.length === 0) return { score: 0, gainedLabels: [] };
+
+  let meleeOrTank = 0;
+  let physDpsOrTank = 0;
+  let casterOrHealer = 0;
+  let tanks = 0;
+  let healers = 0;
+
+  let hasShaman = false;
+  let hasEnhOrRestoShaman = false;
+  let hasWarrior = false;
+  let hasPaladin = false;
+  let hasWarlock = false;
+  let hasFeral = false;
+  let hasShadow = false;
+  let hasTrueshot = false;
+  let hasMoonkin = false;
+
+  for (const r of party) {
+    const role = getRaiderRole(r, raidSize);
+    const specId = getEffectiveSpecId(r, raidSize);
+    if (role === 'tank') {
+      tanks += 1;
+      meleeOrTank += 1;
+      physDpsOrTank += 1;
+    } else if (role === 'melee') {
+      meleeOrTank += 1;
+      physDpsOrTank += 1;
+    } else if (role === 'healer') {
+      healers += 1;
+      casterOrHealer += 1;
+    } else if (role === 'ranged') {
+      if (r.classId === 'hunter') {
+        physDpsOrTank += 1;
+      } else {
+        casterOrHealer += 1;
+      }
+    }
+
+    if (r.classId === 'shaman') {
+      hasShaman = true;
+      if (specId === 'enhancement' || specId === 'restoration') {
+        hasEnhOrRestoShaman = true;
+      }
+    }
+    if (r.classId === 'warrior') hasWarrior = true;
+    if (r.classId === 'paladin') hasPaladin = true;
+    if (r.classId === 'warlock') hasWarlock = true;
+    if (r.classId === 'druid' && (specId === 'feral_tank' || specId === 'feral_dps')) {
+      hasFeral = true;
+    }
+    if (r.classId === 'druid' && specId === 'balance') hasMoonkin = true;
+    if (r.classId === 'priest' && specId === 'shadow') hasShadow = true;
+    if (r.classId === 'hunter' && specId === 'marksmanship') hasTrueshot = true;
+  }
+
+  let score = 0;
+  const gainedLabels: string[] = [];
+
+  if (hasShaman && meleeOrTank > 0) {
+    score += meleeOrTank * (hasEnhOrRestoShaman ? 3 : 2.5);
+    gainedLabels.push('Windfury Totem');
+  }
+  if (hasShaman && casterOrHealer > 0) {
+    score += casterOrHealer * 1.5;
+    gainedLabels.push('Mana Totem');
+  }
+  if (hasWarrior && physDpsOrTank > 0) {
+    score += physDpsOrTank * 2;
+    gainedLabels.push('Battle Shout');
+  }
+  if (hasPaladin && party.length > 1) {
+    score += tanks * 2 + meleeOrTank * 1 + healers * 1;
+    gainedLabels.push('Paladin Aura');
+  }
+  if (hasWarlock && (tanks > 0 || healers > 0)) {
+    score += tanks * 2 + healers * 1;
+    gainedLabels.push('Blood Pact');
+  }
+  if (hasFeral && physDpsOrTank > 1) {
+    score += physDpsOrTank * 1.8;
+    gainedLabels.push('Leader of the Pack');
+  }
+  if (hasTrueshot && physDpsOrTank > 1) {
+    score += physDpsOrTank * 1.4;
+    gainedLabels.push('Trueshot Aura');
+  }
+  if (hasShadow && (casterOrHealer > 1 || tanks > 0)) {
+    score += casterOrHealer * 1.8 + tanks * 1;
+    gainedLabels.push('Vampiric Embrace');
+  }
+  if (hasMoonkin && casterOrHealer > 1) {
+    score += casterOrHealer * 1.5;
+    gainedLabels.push('Moonkin Aura');
+  }
+
+  return { score, gainedLabels };
+}
+
+export function computePartySwapHints(
+  raid: RaidGroup,
+  raiderMap: Map<string, Raider>,
+  raidSize: RaidSize,
+): PartySwapHint[] {
+  const partyCount = Math.ceil(raid.slots.length / 5);
+  if (partyCount < 2) return [];
+
+  const parties: Array<Array<{ slotIdx: number; raider: Raider }>> = [];
+  for (let p = 0; p < partyCount; p++) {
+    const items: Array<{ slotIdx: number; raider: Raider }> = [];
+    for (let offset = 0; offset < 5; offset++) {
+      const slotIdx = p * 5 + offset;
+      const id = raid.slots[slotIdx];
+      if (!id) continue;
+      const raider = raiderMap.get(id);
+      if (raider) items.push({ slotIdx, raider });
+    }
+    parties.push(items);
+  }
+
+  const baseScores = parties.map((p) =>
+    scorePartySynergy(
+      p.map((x) => x.raider),
+      raidSize,
+    ),
+  );
+
+  const candidates: PartySwapHint[] = [];
+
+  for (let pA = 0; pA < partyCount; pA++) {
+    for (let pB = pA + 1; pB < partyCount; pB++) {
+      for (const itemA of parties[pA]) {
+        for (const itemB of parties[pB]) {
+          // Never suggest swapping identical class + effective spec
+          if (
+            itemA.raider.classId === itemB.raider.classId &&
+            getEffectiveSpecId(itemA.raider, raidSize) ===
+              getEffectiveSpecId(itemB.raider, raidSize)
+          ) {
+            continue;
+          }
+
+          const nextPartyA = parties[pA].map((x) =>
+            x.slotIdx === itemA.slotIdx ? itemB.raider : x.raider,
+          );
+          const nextPartyB = parties[pB].map((x) =>
+            x.slotIdx === itemB.slotIdx ? itemA.raider : x.raider,
+          );
+
+          const nextScoreA = scorePartySynergy(nextPartyA, raidSize);
+          const nextScoreB = scorePartySynergy(nextPartyB, raidSize);
+          const delta =
+            nextScoreA.score +
+            nextScoreB.score -
+            (baseScores[pA].score + baseScores[pB].score);
+
+          if (delta < 2.2) continue;
+
+          const newForA = nextScoreA.gainedLabels.filter(
+            (l) => !baseScores[pA].gainedLabels.includes(l),
+          );
+          const newForB = nextScoreB.gainedLabels.filter(
+            (l) => !baseScores[pB].gainedLabels.includes(l),
+          );
+
+          const reasonParts: string[] = [];
+          if (newForA.length > 0) {
+            reasonParts.push(`P${pA + 1} gains ${newForA.slice(0, 2).join(' & ')}`);
+          }
+          if (newForB.length > 0) {
+            reasonParts.push(`P${pB + 1} gains ${newForB.slice(0, 2).join(' & ')}`);
+          }
+          if (reasonParts.length === 0) {
+            reasonParts.push(`Improves melee/caster party alignment (+${delta.toFixed(1)})`);
+          }
+
+          candidates.push({
+            id: `${itemA.slotIdx}_${itemB.slotIdx}`,
+            partyAIndex: pA,
+            slotAIndex: itemA.slotIdx,
+            raiderAId: itemA.raider.id,
+            partyBIndex: pB,
+            slotBIndex: itemB.slotIdx,
+            raiderBId: itemB.raider.id,
+            reason: reasonParts.join(' · '),
+            impactScore: delta,
+          });
+        }
+      }
+    }
+  }
+
+  candidates.sort((a, b) => b.impactScore - a.impactScore);
+
+  const selected: PartySwapHint[] = [];
+  const usedSlots = new Set<number>();
+  for (const c of candidates) {
+    if (usedSlots.has(c.slotAIndex) || usedSlots.has(c.slotBIndex)) continue;
+    selected.push(c);
+    usedSlots.add(c.slotAIndex);
+    usedSlots.add(c.slotBIndex);
+    if (selected.length >= 2) break;
+  }
+
+  return selected;
 }
 
 export function syncBenchIds(
@@ -310,7 +624,21 @@ export function autoBalanceDraft(
   if (fresh.length === 0 || raiders.length === 0) return fresh;
 
   const benchSet = new Set(benchIds);
-  const eligible = raiders.filter((r) => !benchSet.has(r.id));
+  const raiderLookup = new Map(raiders.map((r) => [r.id, r]));
+  const nonBenched = raiders.filter((r) => !benchSet.has(r.id));
+
+  // Avoid drafting both a Main and its Alt in the same raid night split: prefer Mains first
+  const seenRoots = new Set<string>();
+  const orderedCandidates = [...nonBenched].sort(
+    (a, b) => (a.mainId ? 1 : 0) - (b.mainId ? 1 : 0),
+  );
+  const eligible: Raider[] = [];
+  for (const r of orderedCandidates) {
+    const rootId = getCharacterRootId(r.id, raiderLookup);
+    if (seenRoots.has(rootId)) continue;
+    seenRoots.add(rootId);
+    eligible.push(r);
+  }
   if (eligible.length === 0) return fresh;
 
   const roleOrder: RaidRole[] = ['tank', 'healer', 'melee', 'ranged'];
@@ -357,7 +685,6 @@ export function autoBalanceDraft(
 
   // Within each raid, sort slots nicely: tanks & healers in Party 1 where helpful, or clean role order
   const roleWeight: Record<RaidRole, number> = { tank: 0, healer: 1, melee: 2, ranged: 3 };
-  const raiderLookup = new Map(raiders.map((r) => [r.id, r]));
 
   return fresh.map((g) => {
     const assigned = g.slots
@@ -385,27 +712,18 @@ export function formatRaiderSummary(raider: Raider): string {
   return `${raider.name} (${spec.name} ${cls.name})`;
 }
 
-const CLASS_EMOJI: Record<WowClassId, string> = {
-  warrior: '⚔️',
-  paladin: '🛡️',
-  druid: '🐾',
-  rogue: '🗡️',
-  hunter: '🏹',
-  priest: '✨',
-  mage: '🔥',
-  shaman: '⚡',
-  warlock: '🔮',
+const ROLE_SHORT_EMOJI: Record<RaidRole, string> = {
+  tank: '🛡️',
+  healer: '💚',
+  melee: '⚔️',
+  ranged: '🏹',
 };
 
-function formatSlotLine(
-  raider: Raider,
-  slotIdx: number,
-  raidSize: RaidSize,
-): string {
+function formatCompactMember(raider: Raider, raidSize: RaidSize): string {
+  const role = getRaiderRole(raider, raidSize);
   const spec = getEffectiveSpecDef(raider, raidSize);
-  const partyNum = Math.floor(slotIdx / 5) + 1;
   const flexTag = isFlexActive(raider, raidSize) ? ' • FLEX' : '';
-  return `\`${slotIdx + 1}\` **${raider.name}** *(${spec.shortLabel} • P${partyNum}${flexTag})*`;
+  return `${ROLE_SHORT_EMOJI[role]} **${raider.name}** *(${spec.shortLabel}${flexTag})*`;
 }
 
 export function formatRaidDiscordMarkdown(
@@ -418,41 +736,21 @@ export function formatRaidDiscordMarkdown(
   const title = nightTitle ? `${nightTitle} — ${raid.name}` : raid.name;
 
   const lines: string[] = [];
-  lines.push(`## ${title} (${raidSize}-Man • ${metrics.filledCount}/${metrics.capacity})`);
+  lines.push(`**__${title}__** (${raidSize}-Man • ${metrics.filledCount}/${metrics.capacity})`);
   lines.push(
-    `🛡️ Tanks **${metrics.roles.tank}**  •  💚 Healers **${metrics.roles.healer}**  •  ⚔️ Melee **${metrics.roles.melee}**  •  🏹 Ranged **${metrics.roles.ranged}**`,
+    `🛡️ ${metrics.roles.tank} Tanks  ·  💚 ${metrics.roles.healer} Heals  ·  ⚔️ ${metrics.roles.melee} Melee  ·  🏹 ${metrics.roles.ranged} Ranged`,
   );
 
-  // 1. Tanks section (Raid-Helper style)
-  const tankLines: string[] = [];
-  raid.slots.forEach((id, slotIdx) => {
-    if (!id) return;
-    const r = raiderMap.get(id);
-    if (!r || getRaiderRole(r, raidSize) !== 'tank') return;
-    tankLines.push(formatSlotLine(r, slotIdx, raidSize));
-  });
-  if (tankLines.length > 0) {
-    lines.push('');
-    lines.push(`🛡️ __**Tank**__ (${tankLines.length})`);
-    lines.push(...tankLines);
-  }
-
-  // 2. Remaining raiders grouped by Class
-  for (const cls of CLASS_LIST) {
-    const classLines: string[] = [];
-    raid.slots.forEach((id, slotIdx) => {
-      if (!id) return;
-      const r = raiderMap.get(id);
-      if (!r || r.classId !== cls.id || getRaiderRole(r, raidSize) === 'tank') {
-        return;
-      }
-      classLines.push(formatSlotLine(r, slotIdx, raidSize));
-    });
-    if (classLines.length > 0) {
-      lines.push('');
-      lines.push(`${CLASS_EMOJI[cls.id]} __**${cls.name}**__ (${classLines.length})`);
-      lines.push(...classLines);
-    }
+  const partyCount = Math.ceil(raid.slots.length / 5);
+  for (let p = 0; p < partyCount; p++) {
+    const members = raid.slots
+      .slice(p * 5, p * 5 + 5)
+      .map((id) => (id ? raiderMap.get(id) : undefined))
+      .filter((r): r is Raider => Boolean(r));
+    if (members.length === 0) continue;
+    lines.push(
+      `**P${p + 1}:** ${members.map((m) => formatCompactMember(m, raidSize)).join(' · ')}`,
+    );
   }
 
   const missingCore = metrics.buffs
@@ -463,12 +761,9 @@ export function formatRaidDiscordMarkdown(
     )
     .map((b) => b.buff.shortName);
 
-  lines.push('');
-  lines.push(
-    missingCore.length > 0
-      ? `> ⚠️ Missing Buffs: ${missingCore.join(', ')}`
-      : `> ✅ All raid-wide & core buffs covered`,
-  );
+  if (missingCore.length > 0) {
+    lines.push(`> ⚠️ Missing: ${missingCore.join(', ')}`);
+  }
 
   return lines.join('\n');
 }
@@ -491,19 +786,166 @@ export function formatAllRaidsDiscordMarkdown(
 
   if (raidGroups.length === 1) {
     sections[0] = sections[0].replace(
-      `## ${raidGroups[0].name}`,
-      `## ${presetName} — ${raidGroups[0].name}`,
+      `**__${raidGroups[0].name}__**`,
+      `**__${presetName} — ${raidGroups[0].name}__**`,
     );
   }
 
   const benchNames = benchIds
     .map((id) => raiderMap.get(id))
     .filter((r): r is Raider => Boolean(r))
-    .map((r) => `${r.name} *(${getEffectiveSpecDef(r, raidSize).shortLabel})*`);
+    .map((r) => `**${r.name}** *(${getEffectiveSpecDef(r, raidSize).shortLabel})*`);
 
   if (benchNames.length > 0) {
-    sections.push(`🪑 **Bench (${benchNames.length}):** ${benchNames.join(', ')}`);
+    sections.push(`🪑 **Bench (${benchNames.length}):** ${benchNames.join(' · ')}`);
   }
 
   return sections.join('\n\n');
+}
+
+interface DiscordEmbedField {
+  name: string;
+  value: string;
+  inline: boolean;
+}
+
+export function buildRaidDiscordEmbed(
+  raid: RaidGroup,
+  raiderMap: Map<string, Raider>,
+  raidSize: RaidSize,
+  options?: {
+    nightTitle?: string;
+    officerName?: string;
+    benchIds?: string[];
+  },
+): Record<string, unknown> {
+  const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
+  const title = options?.nightTitle
+    ? `<Smilers> — ${options.nightTitle} (${raid.name})`
+    : `<Smilers> — ${raid.name}`;
+
+  const partyCount = Math.ceil(raid.slots.length / 5);
+  const fields: DiscordEmbedField[] = [];
+
+  for (let p = 0; p < partyCount; p++) {
+    const pInfo = metrics.partyBuffs[p];
+    const tags: string[] = [];
+    if (pInfo?.hasPaladinAura) tags.push('Aura');
+    if (pInfo?.hasBloodPact) tags.push('Imp');
+    if (pInfo?.hasManaOrTremor) tags.push('Totem');
+    if (pInfo?.hasShadowBattery) tags.push('VE');
+
+    const slotLines: string[] = [];
+    for (let offset = 0; offset < 5; offset++) {
+      const slotIdx = p * 5 + offset;
+      const id = raid.slots[slotIdx];
+      const raider = id ? raiderMap.get(id) : undefined;
+      if (raider) {
+        const role = getRaiderRole(raider, raidSize);
+        const spec = getEffectiveSpecDef(raider, raidSize);
+        const flexTag = isFlexActive(raider, raidSize) ? ' • FLEX' : '';
+        slotLines.push(
+          `\`${offset + 1}\` ${ROLE_SHORT_EMOJI[role]} **${raider.name}** *(${spec.shortLabel}${flexTag})*`,
+        );
+      } else {
+        slotLines.push(`\`${offset + 1}\` *— Open —*`);
+      }
+    }
+
+    fields.push({
+      name: `Party ${p + 1}${tags.length > 0 ? ` · ${tags.join(' · ')}` : ''}`,
+      value: slotLines.join('\n'),
+      inline: true,
+    });
+
+    // For 20-Man (4 parties), add a crisp row break after Party 2 so Discord renders a symmetrical 2x2 grid
+    if (partyCount === 4 && p === 1) {
+      fields.push({ name: '\u200b', value: '\u200b', inline: false });
+    }
+  }
+
+  const benchIds = options?.benchIds ?? [];
+  const benchNames = benchIds
+    .map((id) => raiderMap.get(id))
+    .filter((r): r is Raider => Boolean(r))
+    .map((r) => `**${r.name}** *(${getEffectiveSpecDef(r, raidSize).shortLabel})*`);
+
+  if (benchNames.length > 0) {
+    fields.push({
+      name: `🪑 Bench (${benchNames.length})`,
+      value: benchNames.join('  ·  '),
+      inline: false,
+    });
+  }
+
+  const missingCore = metrics.buffs
+    .filter(
+      (b) =>
+        !b.covered &&
+        (b.buff.category === 'raid_aura' || b.buff.category === 'core_stat'),
+    )
+    .map((b) => b.buff.shortName);
+
+  const buffStatus =
+    missingCore.length > 0
+      ? `⚠️ Missing: ${missingCore.join(', ')}`
+      : '✅ All raid & core buffs covered';
+
+  const isFull = metrics.filledCount === metrics.capacity;
+  const color = isFull && missingCore.length === 0 ? 0x23a559 : 0x5865f2;
+
+  return {
+    title,
+    url: 'https://raidplanner.blackl1st.com',
+    color,
+    description: `🛡️ **Tanks:** ${metrics.roles.tank}  ·  💚 **Heals:** ${metrics.roles.healer}  ·  ⚔️ **Melee:** ${metrics.roles.melee}  ·  🏹 **Ranged:** ${metrics.roles.ranged}  ·  👥 **${metrics.filledCount}/${metrics.capacity}**`,
+    fields,
+    footer: {
+      text: `${buffStatus}${options?.officerName ? ` · Posted by ${options.officerName}` : ''}`,
+    },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+export function buildDiscordWebhookPayload(
+  presetName: string,
+  raidGroups: RaidGroup[],
+  raiderMap: Map<string, Raider>,
+  raidSize: RaidSize,
+  benchIds: string[] = [],
+  officerName?: string,
+): Record<string, unknown> {
+  const nonEmptyRaids = raidGroups.filter((g) => g.slots.some(Boolean));
+  const targetRaids = nonEmptyRaids.length > 0 ? nonEmptyRaids : raidGroups.slice(0, 1);
+
+  const embeds = targetRaids.slice(0, 8).map((raid, idx) =>
+    buildRaidDiscordEmbed(raid, raiderMap, raidSize, {
+      nightTitle: presetName,
+      officerName,
+      benchIds: idx === Math.min(targetRaids.length, 8) - 1 ? benchIds : [],
+    }),
+  );
+
+  return {
+    username: '<Smilers> Raid Planner',
+    embeds,
+  };
+}
+
+export function buildSingleRaidWebhookPayload(
+  raid: RaidGroup,
+  raiderMap: Map<string, Raider>,
+  raidSize: RaidSize,
+  officerName?: string,
+  nightTitle?: string,
+): Record<string, unknown> {
+  return {
+    username: '<Smilers> Raid Planner',
+    embeds: [
+      buildRaidDiscordEmbed(raid, raiderMap, raidSize, {
+        nightTitle,
+        officerName,
+      }),
+    ],
+  };
 }

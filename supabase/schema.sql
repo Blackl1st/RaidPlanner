@@ -5,6 +5,7 @@
 -- Run this in your Supabase Dashboard -> SQL Editor.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
 -- 1. Tables & Safe Column Migrations -----------------------------------------
 
@@ -28,8 +29,11 @@ ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NO
 CREATE TABLE IF NOT EXISTS public.guild_secrets (
   plan_id TEXT PRIMARY KEY REFERENCES public.raid_plans(id) ON DELETE CASCADE,
   passcode_hash TEXT NOT NULL,
+  discord_webhook_url TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.guild_secrets ADD COLUMN IF NOT EXISTS discord_webhook_url TEXT;
 
 CREATE TABLE IF NOT EXISTS public.raiders (
   id TEXT PRIMARY KEY,
@@ -41,6 +45,7 @@ CREATE TABLE IF NOT EXISTS public.raiders (
   flex_in_sizes INTEGER[],
   status TEXT NOT NULL DEFAULT 'confirmed',
   ony_attuned BOOLEAN NOT NULL DEFAULT FALSE,
+  main_id TEXT,
   note TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -48,6 +53,7 @@ CREATE TABLE IF NOT EXISTS public.raiders (
 
 ALTER TABLE public.raiders ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'confirmed';
 ALTER TABLE public.raiders ADD COLUMN IF NOT EXISTS ony_attuned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.raiders ADD COLUMN IF NOT EXISTS main_id TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_raiders_plan_id ON public.raiders(plan_id);
 
@@ -61,6 +67,19 @@ CREATE TABLE IF NOT EXISTS public.raid_groups (
 );
 
 CREATE INDEX IF NOT EXISTS idx_raid_groups_plan_id ON public.raid_groups(plan_id, position);
+
+CREATE TABLE IF NOT EXISTS public.raid_history (
+  id TEXT PRIMARY KEY,
+  preset_id TEXT NOT NULL DEFAULT 'default',
+  preset_name TEXT NOT NULL DEFAULT 'Main Raid',
+  raid_size INTEGER NOT NULL DEFAULT 10,
+  raids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  bench_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  logged_by TEXT NOT NULL DEFAULT 'Officer',
+  logged_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_raid_history_logged_at ON public.raid_history(logged_at DESC);
 
 -- 2. Default Plan Seed -------------------------------------------------------
 
@@ -82,12 +101,13 @@ ON CONFLICT (id) DO NOTHING;
 -- 3. Row-Level Security (Read-Only for Public, Writes Only via Officer RPCs) -
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON public.raid_plans, public.raiders, public.raid_groups TO anon, authenticated;
+GRANT SELECT ON public.raid_plans, public.raiders, public.raid_groups, public.raid_history TO anon, authenticated;
 
 ALTER TABLE public.raid_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guild_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.raiders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.raid_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.raid_history ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public read raid_plans" ON public.raid_plans;
 CREATE POLICY "Public read raid_plans" ON public.raid_plans
@@ -99,6 +119,10 @@ CREATE POLICY "Public read raiders" ON public.raiders
 
 DROP POLICY IF EXISTS "Public read raid_groups" ON public.raid_groups;
 CREATE POLICY "Public read raid_groups" ON public.raid_groups
+  FOR SELECT TO anon, authenticated USING (true);
+
+DROP POLICY IF EXISTS "Public read raid_history" ON public.raid_history;
+CREATE POLICY "Public read raid_history" ON public.raid_history
   FOR SELECT TO anon, authenticated USING (true);
 
 -- 4. Enable Realtime Replication ---------------------------------------------
@@ -124,6 +148,13 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'raid_groups'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.raid_groups;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'raid_history'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.raid_history;
   END IF;
 END $$;
 
@@ -241,7 +272,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.raiders (
-    id, plan_id, name, class_id, spec_id, flex_spec_id, flex_in_sizes, status, ony_attuned, note, updated_at
+    id, plan_id, name, class_id, spec_id, flex_spec_id, flex_in_sizes, status, ony_attuned, main_id, note, updated_at
   )
   VALUES (
     p_raider->>'id',
@@ -253,6 +284,7 @@ BEGIN
     v_flex_sizes,
     COALESCE(NULLIF(p_raider->>'status', ''), 'confirmed'),
     COALESCE((p_raider->>'onyAttuned')::BOOLEAN, FALSE),
+    NULLIF(p_raider->>'mainId', ''),
     NULLIF(p_raider->>'note', ''),
     NOW()
   )
@@ -264,6 +296,7 @@ BEGIN
     flex_in_sizes = EXCLUDED.flex_in_sizes,
     status = EXCLUDED.status,
     ony_attuned = EXCLUDED.ony_attuned,
+    main_id = EXCLUDED.main_id,
     note = EXCLUDED.note,
     updated_at = NOW();
 
@@ -301,7 +334,7 @@ BEGIN
     END IF;
 
     INSERT INTO public.raiders (
-      id, plan_id, name, class_id, spec_id, flex_spec_id, flex_in_sizes, status, ony_attuned, note, updated_at
+      id, plan_id, name, class_id, spec_id, flex_spec_id, flex_in_sizes, status, ony_attuned, main_id, note, updated_at
     )
     VALUES (
       v_item->>'id',
@@ -313,6 +346,7 @@ BEGIN
       v_flex_sizes,
       COALESCE(NULLIF(v_item->>'status', ''), 'confirmed'),
       COALESCE((v_item->>'onyAttuned')::BOOLEAN, FALSE),
+      NULLIF(v_item->>'mainId', ''),
       NULLIF(v_item->>'note', ''),
       NOW()
     )
@@ -324,6 +358,7 @@ BEGIN
       flex_in_sizes = EXCLUDED.flex_in_sizes,
       status = EXCLUDED.status,
       ony_attuned = EXCLUDED.ony_attuned,
+      main_id = EXCLUDED.main_id,
       note = EXCLUDED.note,
       updated_at = NOW();
   END LOOP;
@@ -349,6 +384,11 @@ SET search_path = public, extensions
 AS $$
 BEGIN
   PERFORM public._assert_officer_passcode('default', p_passcode);
+
+  UPDATE public.raiders
+  SET main_id = NULL,
+      updated_at = NOW()
+  WHERE main_id = p_raider_id;
 
   DELETE FROM public.raiders
   WHERE id = p_raider_id;
@@ -645,7 +685,7 @@ BEGIN
     END IF;
 
     INSERT INTO public.raiders (
-      id, plan_id, name, class_id, spec_id, flex_spec_id, flex_in_sizes, status, ony_attuned, note, updated_at
+      id, plan_id, name, class_id, spec_id, flex_spec_id, flex_in_sizes, status, ony_attuned, main_id, note, updated_at
     )
     VALUES (
       v_item->>'id',
@@ -657,6 +697,7 @@ BEGIN
       v_flex_sizes,
       COALESCE(NULLIF(v_item->>'status', ''), 'confirmed'),
       COALESCE((v_item->>'onyAttuned')::BOOLEAN, FALSE),
+      NULLIF(v_item->>'mainId', ''),
       NULLIF(v_item->>'note', ''),
       NOW()
     );
@@ -685,8 +726,150 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.log_raid_history(
+  p_passcode TEXT,
+  p_officer_name TEXT,
+  p_entry JSONB
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  PERFORM public._assert_officer_passcode('default', p_passcode);
+
+  INSERT INTO public.raid_history (
+    id, preset_id, preset_name, raid_size, raids, bench_ids, logged_by, logged_at
+  )
+  VALUES (
+    p_entry->>'id',
+    COALESCE(NULLIF(p_entry->>'presetId', ''), 'default'),
+    COALESCE(NULLIF(p_entry->>'presetName', ''), 'Main Raid'),
+    COALESCE((p_entry->>'raidSize')::INTEGER, 10),
+    COALESCE(p_entry->'raids', '[]'::jsonb),
+    COALESCE(p_entry->'benchIds', '[]'::jsonb),
+    COALESCE(NULLIF(trim(p_officer_name), ''), NULLIF(p_entry->>'loggedBy', ''), 'Officer'),
+    COALESCE((p_entry->>'loggedAt')::TIMESTAMPTZ, NOW())
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    preset_name = EXCLUDED.preset_name,
+    raid_size = EXCLUDED.raid_size,
+    raids = EXCLUDED.raids,
+    bench_ids = EXCLUDED.bench_ids,
+    logged_by = EXCLUDED.logged_by,
+    logged_at = EXCLUDED.logged_at;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.delete_raid_history(
+  p_passcode TEXT,
+  p_entry_id TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  PERFORM public._assert_officer_passcode('default', p_passcode);
+  DELETE FROM public.raid_history WHERE id = p_entry_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.has_discord_webhook(
+  p_plan_id TEXT DEFAULT 'default'
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_url TEXT;
+BEGIN
+  SELECT discord_webhook_url INTO v_url
+  FROM public.guild_secrets
+  WHERE plan_id = COALESCE(NULLIF(trim(p_plan_id), ''), 'default');
+
+  RETURN COALESCE(length(trim(v_url)) > 0, FALSE);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_discord_webhook(
+  p_plan_id TEXT,
+  p_passcode TEXT,
+  p_webhook_url TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_clean TEXT;
+BEGIN
+  PERFORM public._assert_officer_passcode('default', p_passcode);
+
+  v_clean := NULLIF(trim(COALESCE(p_webhook_url, '')), '');
+
+  IF v_clean IS NOT NULL AND v_clean !~ '^https://(discord|discordapp)\.com/api/webhooks/' THEN
+    RAISE EXCEPTION 'Webhook URL must start with https://discord.com/api/webhooks/';
+  END IF;
+
+  UPDATE public.guild_secrets
+  SET discord_webhook_url = v_clean,
+      updated_at = NOW()
+  WHERE plan_id = 'default';
+
+  RETURN v_clean IS NOT NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.post_discord_webhook(
+  p_plan_id TEXT,
+  p_passcode TEXT,
+  p_payload JSONB
+)
+RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, net
+AS $$
+DECLARE
+  v_url TEXT;
+  v_req_id BIGINT;
+BEGIN
+  PERFORM public._assert_officer_passcode('default', p_passcode);
+
+  SELECT discord_webhook_url INTO v_url
+  FROM public.guild_secrets
+  WHERE plan_id = 'default';
+
+  IF v_url IS NULL OR length(trim(v_url)) = 0 THEN
+    RAISE EXCEPTION 'No Discord webhook URL configured in Officer Settings';
+  END IF;
+
+  IF v_url !~ '^https://(discord|discordapp)\.com/api/webhooks/' THEN
+    RAISE EXCEPTION 'Stored webhook URL is invalid';
+  END IF;
+
+  SELECT net.http_post(
+    url := v_url,
+    body := COALESCE(p_payload, '{}'::jsonb),
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  )
+  INTO v_req_id;
+
+  RETURN v_req_id;
+END;
+$$;
+
 GRANT EXECUTE ON FUNCTION public.verify_officer_passcode(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_officer_passcode(TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.has_discord_webhook(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_discord_webhook(TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.post_discord_webhook(TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_raider(TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_raiders_bulk(TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_raider(TEXT, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
@@ -697,3 +880,7 @@ GRANT EXECUTE ON FUNCTION public.create_raid_preset(TEXT, TEXT, TEXT, TEXT, INTE
 GRANT EXECUTE ON FUNCTION public.rename_raid_preset(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_raid_preset(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.replace_entire_plan(TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB, JSONB, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.log_raid_history(TEXT, TEXT, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_raid_history(TEXT, TEXT) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';

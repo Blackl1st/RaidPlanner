@@ -8,12 +8,14 @@ import {
   WOW_CLASSES,
 } from '../data/wowForever';
 import type { DragPayload, Raider, RaidSize } from '../types';
+import type { RaiderBenchStats } from '../utils/raidHelpers';
 import { RoleIcon } from './RoleIcon';
 
 interface BenchPanelProps {
   benchIds: string[];
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
+  benchStats?: Map<string, RaiderBenchStats>;
   selectedPoolRaiderId: string | null;
   readOnly?: boolean;
   onDropOnBench: (payload: DragPayload) => void;
@@ -28,6 +30,7 @@ export function BenchPanel({
   benchIds,
   raidSize,
   raiderMap,
+  benchStats,
   selectedPoolRaiderId,
   readOnly = false,
   onDropOnBench,
@@ -139,6 +142,7 @@ export function BenchPanel({
               const mainSpec = getSpecDef(raider.classId, raider.specId);
               const role = getRaiderRole(raider, raidSize);
               const flexingNow = isFlexActive(raider, raidSize);
+              const bCount = benchStats?.get(raider.id)?.benchCount ?? 0;
 
               return (
                 <div
@@ -164,9 +168,10 @@ export function BenchPanel({
                       : 'cursor-grab hover:bg-[#383a40] active:cursor-grabbing'
                   }`}
                   title={
-                    flexingNow
+                    (flexingNow
                       ? `${raider.name} — Flexing ${spec.name} (Main: ${mainSpec.name})`
-                      : `${raider.name} — ${spec.name} ${cls.name}`
+                      : `${raider.name} — ${spec.name} ${cls.name}`) +
+                    (bCount > 0 ? ` · Benched ${bCount}× previously` : '')
                   }
                 >
                   {!readOnly && (
@@ -182,6 +187,11 @@ export function BenchPanel({
                   >
                     {raider.name}
                   </span>
+                  {bCount > 0 && (
+                    <span className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-semibold text-[#8ea1e1] tabular-nums">
+                      {bCount}×
+                    </span>
+                  )}
                   {flexingNow && (
                     <span className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-bold text-amber-300">
                       FLEX

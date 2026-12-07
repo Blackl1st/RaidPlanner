@@ -2,6 +2,7 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 import type {
   Raider,
   RaidGroup,
+  RaidHistoryEntry,
   RaidPreset,
   RaidSize,
   WowClassId,
@@ -38,6 +39,7 @@ export function getSupabaseClient(): SupabaseClient | null {
 export interface CloudGuildSnapshot {
   raiders: Raider[];
   presets: RaidPreset[];
+  history: RaidHistoryEntry[];
 }
 
 export interface OnlinePresence {
@@ -67,8 +69,20 @@ interface DbRaiderRow {
   flex_in_sizes: number[] | null;
   status?: string | null;
   ony_attuned?: boolean | null;
+  main_id?: string | null;
   note: string | null;
   created_at: string;
+}
+
+interface DbRaidHistoryRow {
+  id: string;
+  preset_id: string;
+  preset_name: string;
+  raid_size: number;
+  raids: Array<{ name: string; raiderIds: string[] }>;
+  bench_ids: string[];
+  logged_by: string;
+  logged_at: string;
 }
 
 interface DbRaidGroupRow {
@@ -97,6 +111,7 @@ function mapDbRaider(row: DbRaiderRow): Raider {
     onyAttuned: Boolean(row.ony_attuned),
     ...(row.flex_spec_id ? { flexSpecId: row.flex_spec_id } : {}),
     ...(flexSizes && flexSizes.length > 0 ? { flexInSizes: flexSizes } : {}),
+    ...(row.main_id ? { mainId: row.main_id } : {}),
     ...(row.note ? { note: row.note } : {}),
   };
 }
@@ -105,7 +120,7 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
   const client = getSupabaseClient();
   if (!client) return null;
 
-  const [plansRes, raidersRes, groupsRes] = await Promise.all([
+  const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
     client
       .from('raid_plans')
       .select('*')
@@ -118,6 +133,11 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
       .from('raid_groups')
       .select('*')
       .order('position', { ascending: true }),
+    client
+      .from('raid_history')
+      .select('*')
+      .order('logged_at', { ascending: false })
+      .limit(50),
   ]);
 
   if (plansRes.error) throw toError(plansRes.error);
@@ -127,6 +147,18 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
   const planRows = (plansRes.data ?? []) as DbPlanRow[];
   const raiders = ((raidersRes.data ?? []) as DbRaiderRow[]).map(mapDbRaider);
   const groupRows = (groupsRes.data ?? []) as DbRaidGroupRow[];
+  const historyRows = historyRes.error ? [] : ((historyRes.data ?? []) as DbRaidHistoryRow[]);
+
+  const history: RaidHistoryEntry[] = historyRows.map((h) => ({
+    id: h.id,
+    presetId: h.preset_id,
+    presetName: h.preset_name,
+    raidSize: h.raid_size === 10 || h.raid_size === 20 || h.raid_size === 40 ? h.raid_size : 10,
+    raids: Array.isArray(h.raids) ? h.raids : [],
+    benchIds: Array.isArray(h.bench_ids) ? h.bench_ids : [],
+    loggedBy: h.logged_by,
+    loggedAt: h.logged_at,
+  }));
 
   const groupsByPlan = new Map<string, RaidGroup[]>();
   for (const g of groupRows) {
@@ -166,7 +198,7 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
     };
   });
 
-  return { raiders, presets };
+  return { raiders, presets, history };
 }
 
 export function subscribeToCloudGuild(
@@ -197,6 +229,11 @@ export function subscribeToCloudGuild(
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'raid_groups' },
+      () => onRemoteChange(),
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'raid_history' },
       () => onRemoteChange(),
     )
     .on('presence', { event: 'sync' }, () => {
@@ -441,4 +478,76 @@ export async function rpcReplaceEntirePlan(
     p_bench_ids: benchIds,
   });
   if (error) throw toError(error);
+}
+
+export async function rpcLogRaidHistory(
+  passcode: string,
+  officerName: string,
+  entry: RaidHistoryEntry,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('log_raid_history', {
+    p_passcode: passcode,
+    p_officer_name: officerName,
+    p_entry: entry,
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcDeleteRaidHistory(
+  passcode: string,
+  entryId: string,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('delete_raid_history', {
+    p_passcode: passcode,
+    p_entry_id: entryId,
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcHasDiscordWebhook(
+  planId = DEFAULT_PLAN_ID,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data, error } = await client.rpc('has_discord_webhook', {
+    p_plan_id: planId,
+  });
+  if (error) return false;
+  return Boolean(data);
+}
+
+export async function rpcSetDiscordWebhook(
+  planId: string,
+  passcode: string,
+  webhookUrl: string,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data, error } = await client.rpc('set_discord_webhook', {
+    p_plan_id: planId,
+    p_passcode: passcode,
+    p_webhook_url: webhookUrl,
+  });
+  if (error) throw toError(error);
+  return Boolean(data);
+}
+
+export async function rpcPostDiscordWebhook(
+  planId: string,
+  passcode: string,
+  payload: Record<string, unknown>,
+): Promise<number | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client.rpc('post_discord_webhook', {
+    p_plan_id: planId,
+    p_passcode: passcode,
+    p_payload: payload,
+  });
+  if (error) throw toError(error);
+  return typeof data === 'number' ? data : null;
 }

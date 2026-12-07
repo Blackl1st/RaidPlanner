@@ -65,6 +65,8 @@ export interface Raider {
   flexInSizes?: RaidSize[];
   /** Whether the raider holds the Drakefire Amulet for Onyxia's Lair (40-man) */
   onyAttuned?: boolean;
+  /** Optional ID of this character's Main raider if this entry is an alt */
+  mainId?: string;
   note?: string;
 }
 
@@ -92,4 +94,27 @@ export interface DragPayload {
   raiderId: string;
   sourceRaidId?: string;
   sourceSlotIndex?: number;
+}
+
+export interface RaidHistoryEntry {
+  id: string;
+  presetId: string;
+  presetName: string;
+  raidSize: RaidSize;
+  raids: Array<{ name: string; raiderIds: string[] }>;
+  benchIds: string[];
+  loggedBy: string;
+  loggedAt: string;
+}
+
+export interface PartySwapHint {
+  id: string;
+  partyAIndex: number;
+  slotAIndex: number;
+  raiderAId: string;
+  partyBIndex: number;
+  slotBIndex: number;
+  raiderBId: string;
+  reason: string;
+  impactScore: number;
 }

@@ -26,7 +26,7 @@ import type {
   RaidSize,
   WowClassId,
 } from '../types';
-import { parseBulkRaiders } from '../utils/raidHelpers';
+import { parseBulkRaiders, type RaiderBenchStats } from '../utils/raidHelpers';
 import { RoleIcon } from './RoleIcon';
 
 const RAID_SIZES: RaidSize[] = [10, 20, 40];
@@ -37,6 +37,8 @@ interface RosterSidebarProps {
   readOnly?: boolean;
   assignedRaiderToRaidName: Map<string, string>;
   benchedRaiderIds: Set<string>;
+  benchStats?: Map<string, RaiderBenchStats>;
+  altConflicts?: Map<string, Raider[]>;
   selectedPoolRaiderId: string | null;
   activeRaidName: string;
   onSelectPoolRaider: (raiderId: string | null) => void;
@@ -47,7 +49,7 @@ interface RosterSidebarProps {
     updates: Partial<
       Pick<
         Raider,
-        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned'
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned' | 'mainId'
       >
     >,
   ) => void;
@@ -65,6 +67,8 @@ export function RosterSidebar({
   readOnly = false,
   assignedRaiderToRaidName,
   benchedRaiderIds,
+  benchStats,
+  altConflicts,
   selectedPoolRaiderId,
   activeRaidName,
   onSelectPoolRaider,
@@ -502,6 +506,11 @@ export function RosterSidebar({
             const isAccountedFor = Boolean(assignedRaidName) || isBenched;
             const isSelected = selectedPoolRaiderId === raider.id;
             const isEditing = editingRaiderId === raider.id;
+            const linkedMain = raider.mainId
+              ? raiders.find((m) => m.id === raider.mainId)
+              : undefined;
+            const conflicts = altConflicts?.get(raider.id);
+            const bStats = benchStats?.get(raider.id);
 
             return (
               <div
@@ -550,6 +559,30 @@ export function RosterSidebar({
                     >
                       {raider.name}
                     </span>
+                    {linkedMain && (
+                      <span
+                        className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-medium text-[#949ba4]"
+                        title={`Alt of ${linkedMain.name}`}
+                      >
+                        Alt
+                      </span>
+                    )}
+                    {conflicts && conflicts.length > 0 && (
+                      <span
+                        className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-300"
+                        title={`Main/Alt conflict in this raid night (${conflicts.map((c) => c.name).join(', ')})`}
+                      >
+                        Alt!
+                      </span>
+                    )}
+                    {bStats && bStats.benchCount > 0 && (
+                      <span
+                        className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] text-[#8ea1e1] tabular-nums"
+                        title={`Benched ${bStats.benchCount}× in logged history`}
+                      >
+                        B:{bStats.benchCount}
+                      </span>
+                    )}
                     {raidSize === 40 && !raider.onyAttuned && (
                       <span
                         className="rounded bg-[#f23f42]/15 px-1 py-0.5 text-[9px] font-bold text-[#fda4af]"
@@ -731,17 +764,40 @@ export function RosterSidebar({
                       )}
                     </div>
 
-                    <label className="flex cursor-pointer items-center gap-1.5 pt-0.5 text-[11px] text-[#dbdee1]">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(raider.onyAttuned)}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#dbdee1]">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(raider.onyAttuned)}
+                          onChange={(e) =>
+                            onUpdateRaider(raider.id, { onyAttuned: e.target.checked })
+                          }
+                          className="rounded border-[#3f4147] bg-[#1e1f22]"
+                        />
+                        <span>Onyxia Attuned</span>
+                      </label>
+
+                      <select
+                        value={raider.mainId ?? ''}
                         onChange={(e) =>
-                          onUpdateRaider(raider.id, { onyAttuned: e.target.checked })
+                          onUpdateRaider(raider.id, {
+                            mainId: e.target.value || undefined,
+                          })
                         }
-                        className="rounded border-[#3f4147] bg-[#1e1f22]"
-                      />
-                      <span>Onyxia Attuned</span>
-                    </label>
+                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[11px] text-[#dbdee1]"
+                        title="Link this character as an alt of a main raider"
+                      >
+                        <option value="">Main Character</option>
+                        {raiders
+                          .filter((m) => m.id !== raider.id && !m.mainId)
+                          .sort((a, b) => a.name.localeCompare(b.name))
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              Alt of: {m.name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
                   </div>
                 )}
               </div>

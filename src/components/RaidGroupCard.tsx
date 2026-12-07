@@ -1,13 +1,16 @@
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Check,
   Copy,
   Edit3,
   GripVertical,
+  Lightbulb,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   getEffectiveSpecDef,
   getRaiderRole,
@@ -18,11 +21,16 @@ import {
 } from '../data/wowForever';
 import type {
   DragPayload,
+  PartySwapHint,
   Raider,
   RaidGroup,
   RaidSize,
 } from '../types';
-import { evaluateRaidGroup, formatRaidDiscordMarkdown } from '../utils/raidHelpers';
+import {
+  computePartySwapHints,
+  evaluateRaidGroup,
+  formatRaidDiscordMarkdown,
+} from '../utils/raidHelpers';
 import { BuffCoveragePanel } from './BuffCoveragePanel';
 import { RoleIcon } from './RoleIcon';
 
@@ -30,6 +38,7 @@ interface RaidGroupCardProps {
   raid: RaidGroup;
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
+  altConflicts?: Map<string, Raider[]>;
   nightTitle?: string;
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
@@ -42,6 +51,8 @@ interface RaidGroupCardProps {
   onClickEmptySlot: (targetRaidId: string, targetSlotIndex: number) => void;
   onRemoveFromSlot: (raidId: string, slotIndex: number) => void;
   onToggleFlexForSize: (raiderId: string) => void;
+  onApplySwapHint?: (raidId: string, hint: PartySwapHint) => void;
+  onPostDiscord?: (raid: RaidGroup) => Promise<void>;
   onDragStartSlot: (raidId: string, slotIndex: number, raiderId: string) => void;
   onDragEnd: () => void;
 }
@@ -50,6 +61,7 @@ export function RaidGroupCard({
   raid,
   raidSize,
   raiderMap,
+  altConflicts,
   nightTitle,
   isActiveTarget,
   selectedPoolRaiderId,
@@ -62,6 +74,8 @@ export function RaidGroupCard({
   onClickEmptySlot,
   onRemoveFromSlot,
   onToggleFlexForSize,
+  onApplySwapHint,
+  onPostDiscord,
   onDragStartSlot,
   onDragEnd,
 }: RaidGroupCardProps) {
@@ -69,8 +83,14 @@ export function RaidGroupCard({
   const [draftName, setDraftName] = useState(raid.name);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
   const [copiedDiscord, setCopiedDiscord] = useState(false);
+  const [postingDiscord, setPostingDiscord] = useState(false);
+  const [postedDiscord, setPostedDiscord] = useState(false);
 
   const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
+  const swapHints = useMemo(
+    () => computePartySwapHints(raid, raiderMap, raidSize),
+    [raid, raiderMap, raidSize],
+  );
   const sizeMeta = RAID_SIZE_META[raidSize];
   const partyCount = Math.ceil(raid.slots.length / 5);
 
@@ -96,6 +116,21 @@ export function RaidGroupCard({
       setTimeout(() => setCopiedDiscord(false), 2000);
     } catch {
       // ignore clipboard errors
+    }
+  };
+
+  const handlePostDiscordClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!onPostDiscord || postingDiscord) return;
+    setPostingDiscord(true);
+    try {
+      await onPostDiscord(raid);
+      setPostedDiscord(true);
+      setTimeout(() => setPostedDiscord(false), 2500);
+    } catch {
+      // Error surfaced cleanly via cloud sync banner
+    } finally {
+      setPostingDiscord(false);
     }
   };
 
@@ -232,6 +267,23 @@ export function RaidGroupCard({
             {copiedDiscord ? <Check size={12} /> : <Copy size={12} />}
             {copiedDiscord ? 'Copied' : 'Copy'}
           </button>
+
+          {!readOnly && onPostDiscord && metrics.filledCount > 0 && (
+            <button
+              type="button"
+              disabled={postingDiscord}
+              onClick={handlePostDiscordClick}
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                postedDiscord
+                  ? 'bg-[#23a559] text-white'
+                  : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
+              }`}
+              title="Post this raid split as a 3-column rich embed via Discord Webhook"
+            >
+              {postedDiscord ? <Check size={12} /> : <Send size={12} />}
+              {postingDiscord ? 'Posting...' : postedDiscord ? 'Posted!' : 'Post'}
+            </button>
+          )}
 
           {!readOnly && metrics.filledCount > 0 && (
             <button
@@ -379,6 +431,7 @@ export function RaidGroupCard({
                   const hasFlexSpec = Boolean(
                     raider.flexSpecId && raider.flexSpecId !== raider.specId,
                   );
+                  const conflicts = altConflicts?.get(raider.id);
 
                   return (
                     <div
@@ -460,6 +513,14 @@ export function RaidGroupCard({
                         >
                           {raider.name}
                         </span>
+                        {conflicts && conflicts.length > 0 && (
+                          <span
+                            className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-300"
+                            title={`Alt conflict: also drafted as ${conflicts.map((c) => c.name).join(', ')}`}
+                          >
+                            Alt!
+                          </span>
+                        )}
                         {missingOnyIn40 && (
                           <span
                             className="rounded bg-[#f23f42]/15 px-1 py-0.5 text-[9px] font-bold text-[#fda4af]"
@@ -516,6 +577,62 @@ export function RaidGroupCard({
           );
         })}
       </div>
+
+      {/* Smart Party Synergy / Swap Hints */}
+      {swapHints.length > 0 && (
+        <div className="mt-3 rounded-md border border-[#5865f2]/40 bg-[#5865f2]/10 px-3 py-2">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#c9cdfb]">
+            <Lightbulb size={13} className="text-[#8ea1e1]" />
+            <span>Party Synergy Hints</span>
+          </div>
+          <div className="space-y-1.5">
+            {swapHints.map((hint) => {
+              const raiderA = raiderMap.get(hint.raiderAId);
+              const raiderB = raiderMap.get(hint.raiderBId);
+              if (!raiderA || !raiderB) return null;
+              return (
+                <div
+                  key={hint.id}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 text-[#dbdee1]">
+                    <span>Swap</span>
+                    <strong style={{ color: WOW_CLASSES[raiderA.classId].color }}>
+                      {raiderA.name}
+                    </strong>
+                    <span className="text-[11px] text-[#949ba4]">
+                      (P{hint.partyAIndex + 1})
+                    </span>
+                    <ArrowLeftRight size={12} className="text-[#8ea1e1]" />
+                    <strong style={{ color: WOW_CLASSES[raiderB.classId].color }}>
+                      {raiderB.name}
+                    </strong>
+                    <span className="text-[11px] text-[#949ba4]">
+                      (P{hint.partyBIndex + 1})
+                    </span>
+                    <span className="text-[11px] text-[#949ba4]">
+                      — {hint.reason}
+                    </span>
+                  </div>
+
+                  {!readOnly && onApplySwapHint && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onApplySwapHint(raid.id, hint);
+                      }}
+                      className="rounded bg-[#5865f2] px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#4752c4]"
+                    >
+                      Apply Swap
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Live Per-Raid Class & Spec Buff Coverage */}
       <BuffCoveragePanel metrics={metrics} compact={compactBuffs} />

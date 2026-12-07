@@ -7,10 +7,12 @@ import {
   Download,
   Edit3,
   Eraser,
+  History,
   LayoutGrid,
   Lock,
   Minus,
   Plus,
+  Send,
   ShieldAlert,
   Shuffle,
   Trash2,
@@ -23,6 +25,7 @@ import { BenchPanel } from './components/BenchPanel';
 import { GuildEmblem } from './components/GuildEmblem';
 import { OfficerLockModal } from './components/OfficerLockModal';
 import { RaidGroupCard } from './components/RaidGroupCard';
+import { RaidHistoryModal } from './components/RaidHistoryModal';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
 import { RosterSidebar } from './components/RosterSidebar';
 import { isFlexActive, RAID_SIZE_META, SAMPLE_20_ROSTER } from './data/wowForever';
@@ -34,11 +37,16 @@ import {
   type OnlinePresence,
   rpcCreateRaidPreset,
   rpcDeleteRaider,
+  rpcDeleteRaidHistory,
   rpcDeleteRaidPreset,
+  rpcHasDiscordWebhook,
+  rpcLogRaidHistory,
+  rpcPostDiscordWebhook,
   rpcRenameRaidPreset,
   rpcReplaceEntirePlan,
   rpcSaveRaidDraft,
   rpcSaveRaidGroups,
+  rpcSetDiscordWebhook,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
@@ -47,15 +55,21 @@ import {
 } from './lib/supabaseSync';
 import type {
   DragPayload,
+  PartySwapHint,
   Raider,
   RaidGroup,
+  RaidHistoryEntry,
   RaidPreset,
   RaidSize,
 } from './types';
 import {
   autoBalanceDraft,
+  buildDiscordWebhookPayload,
+  buildSingleRaidWebhookPayload,
+  computeBenchStats,
   createId,
   createRaidPreset,
+  findAltConflicts,
   formatAllRaidsDiscordMarkdown,
   syncBenchIds,
   syncRaidGroups,
@@ -69,6 +83,7 @@ interface SavedStateV2 {
   raiders: Raider[];
   presets: RaidPreset[];
   activePresetId: string;
+  history?: RaidHistoryEntry[];
 }
 
 interface LegacySavedStateV1 {
@@ -129,7 +144,8 @@ function loadInitialState(): SavedStateV2 {
       const activePresetId = presets.some((p) => p.id === parsed.activePresetId)
         ? parsed.activePresetId!
         : presets[0].id;
-      return { raiders, presets, activePresetId };
+      const history = Array.isArray(parsed.history) ? parsed.history : [];
+      return { raiders, presets, activePresetId, history };
     }
 
     // Migrate cleanly from v1 storage if present
@@ -199,6 +215,8 @@ export function App() {
   const [raiders, setRaiders] = useState<Raider[]>(initial.raiders);
   const [presets, setPresets] = useState<RaidPreset[]>(initial.presets);
   const [activePresetId, setActivePresetId] = useState<string>(initial.activePresetId);
+  const [history, setHistory] = useState<RaidHistoryEntry[]>(initial.history ?? []);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
 
   const activePreset = useMemo(
     () => presets.find((p) => p.id === activePresetId) ?? presets[0],
@@ -223,6 +241,9 @@ export function App() {
   const [editingPresetName, setEditingPresetName] = useState(false);
   const [draftPresetName, setDraftPresetName] = useState('');
   const [copiedAllDiscord, setCopiedAllDiscord] = useState(false);
+  const [postingAllDiscord, setPostingAllDiscord] = useState(false);
+  const [postedAllDiscord, setPostedAllDiscord] = useState(false);
+  const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
 
   const [showImportExport, setShowImportExport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
@@ -256,13 +277,13 @@ export function App() {
 
   // Persist to localStorage as local cache / offline fallback
   useEffect(() => {
-    const payload: SavedStateV2 = { raiders, presets, activePresetId };
+    const payload: SavedStateV2 = { raiders, presets, activePresetId, history };
     try {
       localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
     } catch {
       // ignore storage quota errors
     }
-  }, [raiders, presets, activePresetId]);
+  }, [raiders, presets, activePresetId, history]);
 
   const applyCloudGuild = useCallback(async () => {
     if (!isSupabaseConfigured) return;
@@ -276,6 +297,7 @@ export function App() {
       const normalized = normalizePresets(snap.presets, validIds);
       setRaiders(snap.raiders);
       setPresets(normalized);
+      setHistory(snap.history ?? []);
       setActivePresetId((curr) =>
         normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
       );
@@ -303,6 +325,7 @@ export function App() {
         const normalized = normalizePresets(snap.presets, validIds);
         setRaiders(snap.raiders);
         setPresets(normalized);
+        setHistory(snap.history ?? []);
         setActivePresetId((curr) =>
           normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
         );
@@ -332,6 +355,10 @@ export function App() {
           if (!cancelled) setIsUnlocked(false);
         });
     }
+
+    void rpcHasDiscordWebhook().then((has) => {
+      if (!cancelled) setHasDiscordWebhook(has);
+    });
 
     return () => {
       cancelled = true;
@@ -406,7 +433,7 @@ export function App() {
         const msg = err instanceof Error ? err.message : 'Cloud sync failed';
         setSyncError(msg);
         setSyncStatus('error');
-        if (msg.toLowerCase().includes('passcode')) {
+        if (msg.toLowerCase().includes('invalid officer passcode')) {
           setIsUnlocked(false);
           setOfficerPasscode('');
           sessionStorage.removeItem(OFFICER_AUTH_KEY);
@@ -479,14 +506,89 @@ export function App() {
     );
   };
 
-  const effectiveActiveRaidId = raidGroups.some((g) => g.id === activeRaidId)
-    ? activeRaidId
-    : (raidGroups[0]?.id ?? '');
-
   const raiderMap = useMemo(
     () => new Map(raiders.map((r) => [r.id, r])),
     [raiders],
   );
+
+  const handleSaveDiscordWebhook = async (webhookUrl: string): Promise<boolean> => {
+    const saved = await rpcSetDiscordWebhook(
+      DEFAULT_PLAN_ID,
+      officerPasscode,
+      webhookUrl,
+    );
+    setHasDiscordWebhook(saved);
+    return saved;
+  };
+
+  const handleTestDiscordWebhook = async () => {
+    await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, {
+      username: '<Smilers> Raid Planner',
+      embeds: [
+        {
+          title: '<Smilers> — Webhook Connected',
+          url: 'https://raidplanner.blackl1st.com',
+          color: 0x23a559,
+          description: `Discord rich embeds are ready for **${activePreset.name}** (${raidSize}-Man).`,
+          footer: { text: `Tested by ${officerName}` },
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+  };
+
+  const handlePostAllDiscord = async () => {
+    if (!canEdit || !isSupabaseConfigured) return;
+    if (!hasDiscordWebhook) {
+      setShowOfficerModal(true);
+      return;
+    }
+    setPostingAllDiscord(true);
+    setSyncError(null);
+    try {
+      const payload = buildDiscordWebhookPayload(
+        activePreset.name,
+        raidGroups,
+        raiderMap,
+        raidSize,
+        benchIds,
+        officerName,
+      );
+      await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+      setPostedAllDiscord(true);
+      setTimeout(() => setPostedAllDiscord(false), 2500);
+    } catch (err) {
+      setSyncError(
+        err instanceof Error ? err.message : 'Failed to post embed to Discord',
+      );
+    } finally {
+      setPostingAllDiscord(false);
+    }
+  };
+
+  const handlePostSingleRaidDiscord = async (raid: RaidGroup) => {
+    if (!canEdit || !isSupabaseConfigured || !hasDiscordWebhook) return;
+    setSyncError(null);
+    try {
+      const payload = buildSingleRaidWebhookPayload(
+        raid,
+        raiderMap,
+        raidSize,
+        officerName,
+        raidGroups.length > 1 ? activePreset.name : undefined,
+      );
+      await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+    } catch (err) {
+      setSyncError(
+        err instanceof Error ? err.message : 'Failed to post raid embed to Discord',
+      );
+      throw err;
+    }
+  };
+
+  const effectiveActiveRaidId = raidGroups.some((g) => g.id === activeRaidId)
+    ? activeRaidId
+    : (raidGroups[0]?.id ?? '');
 
   const assignedRaiderToRaidName = useMemo(() => {
     const map = new Map<string, string>();
@@ -497,6 +599,17 @@ export function App() {
     }
     return map;
   }, [raidGroups]);
+
+  const nightAltConflicts = useMemo(
+    () =>
+      findAltConflicts(
+        Array.from(assignedRaiderToRaidName.keys()),
+        raiderMap,
+      ),
+    [assignedRaiderToRaidName, raiderMap],
+  );
+
+  const benchStats = useMemo(() => computeBenchStats(history), [history]);
 
   const totalSlots = raidSize * groupCount;
   const totalDrafted = assignedRaiderToRaidName.size;
@@ -641,7 +754,7 @@ export function App() {
     updates: Partial<
       Pick<
         Raider,
-        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned'
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned' | 'mainId'
       >
     >,
   ) => {
@@ -649,6 +762,7 @@ export function App() {
     const target = raiders.find((r) => r.id === raiderId);
     if (!target) return;
     const updated = { ...target, ...updates };
+    if (updated.mainId === raiderId) updated.mainId = undefined;
     setRaiders((prev) => prev.map((r) => (r.id === raiderId ? updated : r)));
     void runCloudWrite(() =>
       rpcUpsertRaider(activePreset.id, officerPasscode, officerName, updated),
@@ -674,7 +788,11 @@ export function App() {
 
   const handleDeleteRaider = (raiderId: string) => {
     if (!canEdit) return;
-    setRaiders((prev) => prev.filter((r) => r.id !== raiderId));
+    setRaiders((prev) =>
+      prev
+        .filter((r) => r.id !== raiderId)
+        .map((r) => (r.mainId === raiderId ? { ...r, mainId: undefined } : r)),
+    );
     setPresets((prev) =>
       prev.map((p) => ({
         ...p,
@@ -803,6 +921,53 @@ export function App() {
         nextGroups.map((group, position) => ({ group, position })),
       ),
     );
+  };
+
+  const handleApplySwapHint = (raidId: string, hint: PartySwapHint) => {
+    if (!canEdit) return;
+    const idx = raidGroups.findIndex((g) => g.id === raidId);
+    if (idx === -1) return;
+    const nextGroups = raidGroups.map((g, gIdx) => {
+      if (gIdx !== idx) return g;
+      const nextSlots = [...g.slots];
+      const temp = nextSlots[hint.slotAIndex] ?? null;
+      nextSlots[hint.slotAIndex] = nextSlots[hint.slotBIndex] ?? null;
+      nextSlots[hint.slotBIndex] = temp;
+      return { ...g, slots: nextSlots };
+    });
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
+    void runCloudWrite(() =>
+      rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
+        { group: nextGroups[idx], position: idx },
+      ]),
+    );
+  };
+
+  const handleLogCurrentNight = () => {
+    if (!canEdit) return;
+    const entry: RaidHistoryEntry = {
+      id: createId('hist'),
+      presetId: activePreset.id,
+      presetName: activePreset.name,
+      raidSize,
+      raids: raidGroups.map((g) => ({
+        name: g.name,
+        raiderIds: g.slots.filter((id): id is string => Boolean(id)),
+      })),
+      benchIds: [...benchIds],
+      loggedBy: officerName,
+      loggedAt: new Date().toISOString(),
+    };
+    setHistory((prev) => [entry, ...prev]);
+    void runCloudWrite(() =>
+      rpcLogRaidHistory(officerPasscode, officerName, entry),
+    );
+  };
+
+  const handleDeleteHistoryEntry = (entryId: string) => {
+    if (!canEdit) return;
+    setHistory((prev) => prev.filter((e) => e.id !== entryId));
+    void runCloudWrite(() => rpcDeleteRaidHistory(officerPasscode, entryId));
   };
 
   const placeRaiderInSlot = (
@@ -1293,16 +1458,43 @@ export function App() {
               type="button"
               onClick={handleCopyAllDiscord}
               disabled={totalDrafted === 0}
-              className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
                 copiedAllDiscord
-                  ? 'bg-[#23a559] text-white'
-                  : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
+                  ? 'border-[#23a559]/50 bg-[#23a559]/15 text-[#6ee7a0]'
+                  : 'border-[#3f4147] bg-[#313338] text-[#dbdee1] hover:bg-[#383a40] hover:text-white'
               }`}
-              title="Copy all raids in this night as formatted Discord Markdown"
+              title="Copy all raids in this night as compact Discord Markdown"
             >
               {copiedAllDiscord ? <Check size={13} /> : <Copy size={13} />}
-              {copiedAllDiscord ? 'Copied Discord!' : 'Copy Discord'}
+              {copiedAllDiscord ? 'Copied!' : 'Copy'}
             </button>
+
+            {canEdit && isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={handlePostAllDiscord}
+                disabled={postingAllDiscord || (hasDiscordWebhook && totalDrafted === 0)}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                  postedAllDiscord
+                    ? 'bg-[#23a559] text-white'
+                    : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
+                }`}
+                title={
+                  hasDiscordWebhook
+                    ? 'Post 3-column rich embeds for this raid night straight to your Discord channel'
+                    : 'Set up your Discord Webhook in Officer Settings to post directly'
+                }
+              >
+                {postedAllDiscord ? <Check size={13} /> : <Send size={13} />}
+                {postingAllDiscord
+                  ? 'Posting...'
+                  : postedAllDiscord
+                    ? 'Posted!'
+                    : hasDiscordWebhook
+                      ? 'Post Discord'
+                      : 'Setup Webhook'}
+              </button>
+            )}
 
             {canEdit && (
               <>
@@ -1329,6 +1521,21 @@ export function App() {
                 </button>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowHistoryModal(true)}
+              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
+              title="View raid history & fair bench rotation"
+            >
+              <History size={13} />
+              <span>History</span>
+              {history.length > 0 && (
+                <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-semibold text-[#dbdee1] tabular-nums">
+                  {history.length}
+                </span>
+              )}
+            </button>
 
             <button
               type="button"
@@ -1525,6 +1732,8 @@ export function App() {
             readOnly={!canEdit}
             assignedRaiderToRaidName={assignedRaiderToRaidName}
             benchedRaiderIds={benchIdSet}
+            benchStats={benchStats}
+            altConflicts={nightAltConflicts}
             selectedPoolRaiderId={selectedPoolRaiderId}
             activeRaidName={activeRaidName}
             onSelectPoolRaider={setSelectedPoolRaiderId}
@@ -1587,6 +1796,7 @@ export function App() {
               benchIds={benchIds}
               raidSize={raidSize}
               raiderMap={raiderMap}
+              benchStats={benchStats}
               selectedPoolRaiderId={selectedPoolRaiderId}
               readOnly={!canEdit}
               onDropOnBench={handleDropOnBench}
@@ -1612,6 +1822,7 @@ export function App() {
                   raid={raid}
                   raidSize={raidSize}
                   raiderMap={raiderMap}
+                  altConflicts={nightAltConflicts}
                   nightTitle={raidGroups.length > 1 ? activePreset.name : undefined}
                   isActiveTarget={raid.id === effectiveActiveRaidId}
                   selectedPoolRaiderId={selectedPoolRaiderId}
@@ -1624,6 +1835,12 @@ export function App() {
                   onClickEmptySlot={handleClickEmptySlot}
                   onRemoveFromSlot={handleRemoveFromSlot}
                   onToggleFlexForSize={handleToggleFlexForSize}
+                  onApplySwapHint={handleApplySwapHint}
+                  onPostDiscord={
+                    canEdit && isSupabaseConfigured && hasDiscordWebhook
+                      ? handlePostSingleRaidDiscord
+                      : undefined
+                  }
                   onDragStartSlot={(sourceRaidId, sourceSlotIndex, raiderId) =>
                     setDraggingPayload({
                       type: 'slot',
@@ -1640,6 +1857,21 @@ export function App() {
         </main>
       )}
 
+      {/* Raid History & Bench Fairness Modal */}
+      <RaidHistoryModal
+        isOpen={showHistoryModal}
+        canEdit={canEdit}
+        activePresetName={activePreset.name}
+        draftedCount={totalDrafted}
+        benchCount={benchIds.length}
+        raiders={raiders}
+        raiderMap={raiderMap}
+        history={history}
+        onClose={() => setShowHistoryModal(false)}
+        onLogCurrentNight={handleLogCurrentNight}
+        onDeleteEntry={handleDeleteHistoryEntry}
+      />
+
       {/* Officer Lock & Cloud Sync Modal */}
       <OfficerLockModal
         isOpen={showOfficerModal}
@@ -1652,11 +1884,14 @@ export function App() {
         lastUpdatedAt={activePreset.updatedAt ?? null}
         syncError={syncError}
         localRaiderCount={raiders.length}
+        hasDiscordWebhook={hasDiscordWebhook}
         onClose={() => setShowOfficerModal(false)}
         onUnlock={handleUnlockOfficer}
         onLock={handleLockOfficer}
         onChangePasscode={handleChangeOfficerPasscode}
         onPushLocalToCloud={handlePushLocalToCloud}
+        onSaveDiscordWebhook={handleSaveDiscordWebhook}
+        onTestDiscordWebhook={handleTestDiscordWebhook}
       />
 
       {/* Import / Export Modal */}
