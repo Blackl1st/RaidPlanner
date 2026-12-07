@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS public.raid_plans (
   sort_order INTEGER NOT NULL DEFAULT 0,
   raid_size INTEGER NOT NULL DEFAULT 10 CHECK (raid_size IN (10, 20, 40)),
   group_count INTEGER NOT NULL DEFAULT 2 CHECK (group_count BETWEEN 1 AND 8),
-  attendance JSONB NOT NULL DEFAULT '{}'::jsonb,
+  bench_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_by TEXT NOT NULL DEFAULT 'System',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.raid_plans (
 
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Main Raid';
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS attendance JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS bench_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS public.guild_secrets (
@@ -368,8 +368,57 @@ BEGIN
   updated_at = NOW()
   WHERE slots @> to_jsonb(ARRAY[p_raider_id]);
 
+  -- Also remove deleted raider from any preset bench list
+  UPDATE public.raid_plans
+  SET bench_ids = COALESCE(bench_ids, '[]'::jsonb) - p_raider_id,
+      updated_at = NOW()
+  WHERE COALESCE(bench_ids, '[]'::jsonb) ? p_raider_id;
+
   UPDATE public.raid_plans
   SET updated_by = COALESCE(NULLIF(trim(p_officer_name), ''), 'Officer'),
+      updated_at = NOW()
+  WHERE id = p_plan_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.save_raid_draft(
+  p_plan_id TEXT,
+  p_passcode TEXT,
+  p_officer_name TEXT,
+  p_groups JSONB,
+  p_bench_ids JSONB
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_grp JSONB;
+BEGIN
+  PERFORM public._assert_officer_passcode('default', p_passcode);
+
+  FOR v_grp IN SELECT * FROM jsonb_array_elements(COALESCE(p_groups, '[]'::jsonb))
+  LOOP
+    INSERT INTO public.raid_groups (id, plan_id, position, name, slots, updated_at)
+    VALUES (
+      v_grp->>'id',
+      p_plan_id,
+      COALESCE((v_grp->>'position')::INTEGER, 0),
+      v_grp->>'name',
+      v_grp->'slots',
+      NOW()
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      position = EXCLUDED.position,
+      name = EXCLUDED.name,
+      slots = EXCLUDED.slots,
+      updated_at = NOW();
+  END LOOP;
+
+  UPDATE public.raid_plans
+  SET bench_ids = COALESCE(p_bench_ids, '[]'::jsonb),
+      updated_by = COALESCE(NULLIF(trim(p_officer_name), ''), 'Officer'),
       updated_at = NOW()
   WHERE id = p_plan_id;
 END;
@@ -476,7 +525,8 @@ CREATE OR REPLACE FUNCTION public.create_raid_preset(
   p_name TEXT,
   p_raid_size INTEGER,
   p_group_count INTEGER,
-  p_groups JSONB
+  p_groups JSONB,
+  p_bench_ids JSONB DEFAULT '[]'::jsonb
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -491,13 +541,14 @@ BEGIN
 
   SELECT COALESCE(MAX(sort_order), 0) + 1 INTO v_next_order FROM public.raid_plans;
 
-  INSERT INTO public.raid_plans (id, name, sort_order, raid_size, group_count, updated_by, updated_at)
+  INSERT INTO public.raid_plans (id, name, sort_order, raid_size, group_count, bench_ids, updated_by, updated_at)
   VALUES (
     p_new_plan_id,
     COALESCE(NULLIF(trim(p_name), ''), 'New Raid Night'),
     v_next_order,
     p_raid_size,
     p_group_count,
+    COALESCE(p_bench_ids, '[]'::jsonb),
     COALESCE(NULLIF(trim(p_officer_name), ''), 'Officer'),
     NOW()
   );
@@ -566,7 +617,8 @@ CREATE OR REPLACE FUNCTION public.replace_entire_plan(
   p_raid_size INTEGER,
   p_group_count INTEGER,
   p_raiders JSONB,
-  p_groups JSONB
+  p_groups JSONB,
+  p_bench_ids JSONB DEFAULT '[]'::jsonb
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -626,28 +678,7 @@ BEGIN
   UPDATE public.raid_plans
   SET raid_size = p_raid_size,
       group_count = p_group_count,
-      updated_by = COALESCE(NULLIF(trim(p_officer_name), ''), 'Officer'),
-      updated_at = NOW()
-  WHERE id = p_plan_id;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.update_plan_attendance(
-  p_passcode TEXT,
-  p_officer_name TEXT,
-  p_plan_id TEXT,
-  p_attendance JSONB
-)
-RETURNS VOID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, extensions
-AS $$
-BEGIN
-  PERFORM public._assert_officer_passcode('default', p_passcode);
-
-  UPDATE public.raid_plans
-  SET attendance = COALESCE(p_attendance, '{}'::jsonb),
+      bench_ids = COALESCE(p_bench_ids, '[]'::jsonb),
       updated_by = COALESCE(NULLIF(trim(p_officer_name), ''), 'Officer'),
       updated_at = NOW()
   WHERE id = p_plan_id;
@@ -660,9 +691,9 @@ GRANT EXECUTE ON FUNCTION public.upsert_raider(TEXT, TEXT, TEXT, JSONB) TO anon,
 GRANT EXECUTE ON FUNCTION public.upsert_raiders_bulk(TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_raider(TEXT, TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.save_raid_groups(TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_raid_draft(TEXT, TEXT, TEXT, JSONB, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.update_plan_config(TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.update_plan_attendance(TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.create_raid_preset(TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_raid_preset(TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rename_raid_preset(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_raid_preset(TEXT, TEXT) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.replace_entire_plan(TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB, JSONB) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.replace_entire_plan(TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB, JSONB, JSONB) TO anon, authenticated;

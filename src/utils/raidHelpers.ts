@@ -4,14 +4,12 @@ import {
   getEffectiveSpecDef,
   getEffectiveSpecId,
   getRaiderRole,
-  getRaiderStatus,
   getSpecDef,
   isFlexActive,
   WOW_CLASSES,
   WOW_FOREVER_BUFFS,
 } from '../data/wowForever';
 import type {
-  AttendanceStatus,
   RaidBuffDefinition,
   Raider,
   RaidGroup,
@@ -47,7 +45,30 @@ export function createRaidPreset(
     raidGroups: Array.from({ length: groupCount }, (_, i) =>
       createEmptyRaidGroup(i, raidSize),
     ),
+    benchIds: [],
   };
+}
+
+export function syncBenchIds(
+  benchIds: string[] | undefined,
+  validRaiderIds: Set<string>,
+  draftedIds: Set<string>,
+): string[] {
+  if (!Array.isArray(benchIds)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const id of benchIds) {
+    if (
+      typeof id === 'string' &&
+      validRaiderIds.has(id) &&
+      !draftedIds.has(id) &&
+      !seen.has(id)
+    ) {
+      seen.add(id);
+      result.push(id);
+    }
+  }
+  return result;
 }
 
 export function syncRaidGroups(
@@ -257,15 +278,6 @@ export function parseBulkRaiders(rawText: string): {
       }
     }
 
-    let status: AttendanceStatus = 'confirmed';
-    if (remainder.includes('absent') || remainder.includes('out')) {
-      status = 'absent';
-    } else if (remainder.includes('bench')) {
-      status = 'bench';
-    } else if (remainder.includes('tentative') || remainder.includes('late')) {
-      status = 'tentative';
-    }
-
     const onyAttuned =
       remainder.includes('ony') ||
       remainder.includes('attuned') ||
@@ -275,7 +287,6 @@ export function parseBulkRaiders(rawText: string): {
       name,
       classId: matchedClass,
       specId: matchedSpec,
-      status,
       ...(onyAttuned ? { onyAttuned: true } : {}),
     });
   }
@@ -284,13 +295,13 @@ export function parseBulkRaiders(rawText: string): {
 }
 
 /**
- * Distributes confirmed/tentative raiders evenly across raid splits while balancing roles and spreading buff classes.
+ * Distributes non-benched raiders evenly across raid splits while balancing roles and spreading buff classes.
  */
 export function autoBalanceDraft(
   raiders: Raider[],
   groups: RaidGroup[],
   raidSize: RaidSize,
-  attendance?: Record<string, AttendanceStatus>,
+  benchIds: string[] = [],
 ): RaidGroup[] {
   const fresh: RaidGroup[] = groups.map((g) => ({
     ...g,
@@ -298,10 +309,8 @@ export function autoBalanceDraft(
   }));
   if (fresh.length === 0 || raiders.length === 0) return fresh;
 
-  const eligible = raiders.filter((r) => {
-    const st = getRaiderStatus(r, attendance);
-    return st === 'confirmed' || st === 'tentative';
-  });
+  const benchSet = new Set(benchIds);
+  const eligible = raiders.filter((r) => !benchSet.has(r.id));
   if (eligible.length === 0) return fresh;
 
   const roleOrder: RaidRole[] = ['tank', 'healer', 'melee', 'ranged'];
@@ -309,16 +318,7 @@ export function autoBalanceDraft(
   for (const role of roleOrder) {
     const groupOfRole = eligible
       .filter((r) => getRaiderRole(r, raidSize) === role)
-      .sort((a, b) => {
-        const stDiff =
-          (getRaiderStatus(a, attendance) === 'confirmed' ? 0 : 1) -
-          (getRaiderStatus(b, attendance) === 'confirmed' ? 0 : 1);
-        return (
-          stDiff ||
-          a.classId.localeCompare(b.classId) ||
-          a.name.localeCompare(b.name)
-        );
-      });
+      .sort((a, b) => a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name));
     orderedPool.push(...groupOfRole);
   }
 
@@ -401,24 +401,17 @@ function formatSlotLine(
   raider: Raider,
   slotIdx: number,
   raidSize: RaidSize,
-  attendance?: Record<string, AttendanceStatus>,
 ): string {
   const spec = getEffectiveSpecDef(raider, raidSize);
   const partyNum = Math.floor(slotIdx / 5) + 1;
-  const tags = [
-    isFlexActive(raider, raidSize) ? 'FLEX' : null,
-    getRaiderStatus(raider, attendance) === 'tentative' ? 'Tentative' : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
-  return `\`${slotIdx + 1}\` **${raider.name}** *(${spec.shortLabel} • P${partyNum}${tags ? ` • ${tags}` : ''})*`;
+  const flexTag = isFlexActive(raider, raidSize) ? ' • FLEX' : '';
+  return `\`${slotIdx + 1}\` **${raider.name}** *(${spec.shortLabel} • P${partyNum}${flexTag})*`;
 }
 
 export function formatRaidDiscordMarkdown(
   raid: RaidGroup,
   raiderMap: Map<string, Raider>,
   raidSize: RaidSize,
-  attendance?: Record<string, AttendanceStatus>,
   nightTitle?: string,
 ): string {
   const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
@@ -436,7 +429,7 @@ export function formatRaidDiscordMarkdown(
     if (!id) return;
     const r = raiderMap.get(id);
     if (!r || getRaiderRole(r, raidSize) !== 'tank') return;
-    tankLines.push(formatSlotLine(r, slotIdx, raidSize, attendance));
+    tankLines.push(formatSlotLine(r, slotIdx, raidSize));
   });
   if (tankLines.length > 0) {
     lines.push('');
@@ -453,7 +446,7 @@ export function formatRaidDiscordMarkdown(
       if (!r || r.classId !== cls.id || getRaiderRole(r, raidSize) === 'tank') {
         return;
       }
-      classLines.push(formatSlotLine(r, slotIdx, raidSize, attendance));
+      classLines.push(formatSlotLine(r, slotIdx, raidSize));
     });
     if (classLines.length > 0) {
       lines.push('');
@@ -485,15 +478,13 @@ export function formatAllRaidsDiscordMarkdown(
   raidGroups: RaidGroup[],
   raiderMap: Map<string, Raider>,
   raidSize: RaidSize,
-  raiders?: Raider[],
-  attendance?: Record<string, AttendanceStatus>,
+  benchIds: string[] = [],
 ): string {
   const sections = raidGroups.map((g) =>
     formatRaidDiscordMarkdown(
       g,
       raiderMap,
       raidSize,
-      attendance,
       raidGroups.length > 1 ? presetName : undefined,
     ),
   );
@@ -505,13 +496,13 @@ export function formatAllRaidsDiscordMarkdown(
     );
   }
 
-  if (raiders && raiders.length > 0) {
-    const benchNames = raiders
-      .filter((r) => getRaiderStatus(r, attendance) === 'bench')
-      .map((r) => `${r.name} *(${getEffectiveSpecDef(r, raidSize).shortLabel})*`);
-    if (benchNames.length > 0) {
-      sections.push(`🪑 **Bench (${benchNames.length}):** ${benchNames.join(', ')}`);
-    }
+  const benchNames = benchIds
+    .map((id) => raiderMap.get(id))
+    .filter((r): r is Raider => Boolean(r))
+    .map((r) => `${r.name} *(${getEffectiveSpecDef(r, raidSize).shortLabel})*`);
+
+  if (benchNames.length > 0) {
+    sections.push(`🪑 **Bench (${benchNames.length}):** ${benchNames.join(', ')}`);
   }
 
   return sections.join('\n\n');

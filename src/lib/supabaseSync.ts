@@ -1,6 +1,5 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type {
-  AttendanceStatus,
   Raider,
   RaidGroup,
   RaidPreset,
@@ -53,7 +52,7 @@ interface DbPlanRow {
   sort_order?: number | null;
   raid_size: number;
   group_count: number;
-  attendance?: Record<string, AttendanceStatus> | null;
+  bench_ids?: string[] | null;
   updated_by: string;
   updated_at: string;
 }
@@ -89,20 +88,12 @@ function mapDbRaider(row: DbRaiderRow): Raider {
   const flexSizes = row.flex_in_sizes?.filter(
     (s): s is RaidSize => s === 10 || s === 20 || s === 40,
   );
-  const status: AttendanceStatus =
-    row.status === 'tentative' ||
-    row.status === 'bench' ||
-    row.status === 'absent' ||
-    row.status === 'confirmed'
-      ? row.status
-      : 'confirmed';
 
   return {
     id: row.id,
     name: row.name,
     classId: row.class_id as WowClassId,
     specId: row.spec_id,
-    status,
     onyAttuned: Boolean(row.ony_attuned),
     ...(row.flex_spec_id ? { flexSpecId: row.flex_spec_id } : {}),
     ...(flexSizes && flexSizes.length > 0 ? { flexInSizes: flexSizes } : {}),
@@ -167,7 +158,9 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
       raidSize,
       groupCount: p.group_count,
       raidGroups,
-      attendance: p.attendance && typeof p.attendance === 'object' ? p.attendance : {},
+      benchIds: Array.isArray(p.bench_ids)
+        ? p.bench_ids.filter((id): id is string => typeof id === 'string')
+        : [],
       updatedBy: p.updated_by,
       updatedAt: p.updated_at,
     };
@@ -335,6 +328,25 @@ export async function rpcSaveRaidGroups(
   if (error) throw toError(error);
 }
 
+export async function rpcSaveRaidDraft(
+  planId: string,
+  passcode: string,
+  officerName: string,
+  groups: Array<{ group: RaidGroup; position: number }>,
+  benchIds: string[],
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('save_raid_draft', {
+    p_plan_id: planId,
+    p_passcode: passcode,
+    p_officer_name: officerName,
+    p_groups: groups.map(({ group, position }) => ({ ...group, position })),
+    p_bench_ids: benchIds,
+  });
+  if (error) throw toError(error);
+}
+
 export async function rpcUpdatePlanConfig(
   planId: string,
   passcode: string,
@@ -371,6 +383,7 @@ export async function rpcCreateRaidPreset(
     p_raid_size: preset.raidSize,
     p_group_count: preset.groupCount,
     p_groups: preset.raidGroups.map((g, position) => ({ ...g, position })),
+    p_bench_ids: preset.benchIds ?? [],
   });
   if (error) throw toError(error);
 }
@@ -388,23 +401,6 @@ export async function rpcRenameRaidPreset(
     p_officer_name: officerName,
     p_plan_id: planId,
     p_name: name,
-  });
-  if (error) throw toError(error);
-}
-
-export async function rpcUpdatePlanAttendance(
-  passcode: string,
-  officerName: string,
-  planId: string,
-  attendance: Record<string, AttendanceStatus>,
-): Promise<void> {
-  const client = getSupabaseClient();
-  if (!client) return;
-  const { error } = await client.rpc('update_plan_attendance', {
-    p_passcode: passcode,
-    p_officer_name: officerName,
-    p_plan_id: planId,
-    p_attendance: attendance,
   });
   if (error) throw toError(error);
 }
@@ -430,6 +426,7 @@ export async function rpcReplaceEntirePlan(
   groupCount: number,
   raiders: Raider[],
   groups: RaidGroup[],
+  benchIds: string[] = [],
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
@@ -441,6 +438,7 @@ export async function rpcReplaceEntirePlan(
     p_group_count: groupCount,
     p_raiders: raiders,
     p_groups: groups.map((g, position) => ({ ...g, position })),
+    p_bench_ids: benchIds,
   });
   if (error) throw toError(error);
 }

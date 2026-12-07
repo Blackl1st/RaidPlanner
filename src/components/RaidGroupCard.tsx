@@ -9,17 +9,14 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import {
-  ATTENDANCE_META,
   getEffectiveSpecDef,
   getRaiderRole,
-  getRaiderStatus,
   getSpecDef,
   isFlexActive,
   RAID_SIZE_META,
   WOW_CLASSES,
 } from '../data/wowForever';
 import type {
-  AttendanceStatus,
   DragPayload,
   Raider,
   RaidGroup,
@@ -33,7 +30,6 @@ interface RaidGroupCardProps {
   raid: RaidGroup;
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
-  attendance?: Record<string, AttendanceStatus>;
   nightTitle?: string;
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
@@ -54,7 +50,6 @@ export function RaidGroupCard({
   raid,
   raidSize,
   raiderMap,
-  attendance,
   nightTitle,
   isActiveTarget,
   selectedPoolRaiderId,
@@ -93,7 +88,6 @@ export function RaidGroupCard({
       raid,
       raiderMap,
       raidSize,
-      attendance,
       nightTitle,
     );
     try {
@@ -375,7 +369,6 @@ export function RaidGroupCard({
                   const spec = getEffectiveSpecDef(raider, raidSize);
                   const mainSpec = getSpecDef(raider.classId, raider.specId);
                   const role = getRaiderRole(raider, raidSize);
-                  const status = getRaiderStatus(raider, attendance);
                   const missingOnyIn40 = raidSize === 40 && !raider.onyAttuned;
                   const flexingNow = isFlexActive(raider, raidSize);
                   const hasFlexSpec = Boolean(
@@ -460,14 +453,6 @@ export function RaidGroupCard({
                         >
                           {raider.name}
                         </span>
-                        {status !== 'confirmed' && (
-                          <span
-                            className={`rounded border px-1 py-0.5 text-[8px] font-bold ${ATTENDANCE_META[status].badgeClass}`}
-                            title={`Status: ${ATTENDANCE_META[status].label}`}
-                          >
-                            {ATTENDANCE_META[status].short}
-                          </span>
-                        )}
                         {missingOnyIn40 && (
                           <span
                             className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[8px] font-bold text-rose-300"

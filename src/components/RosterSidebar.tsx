@@ -11,19 +11,15 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import {
-  ATTENDANCE_LIST,
-  ATTENDANCE_META,
   CLASS_LIST,
   getEffectiveSpecDef,
   getRaiderRole,
-  getRaiderStatus,
   getSpecDef,
   isFlexActive,
   ROLE_META,
   WOW_CLASSES,
 } from '../data/wowForever';
 import type {
-  AttendanceStatus,
   DragPayload,
   Raider,
   RaidRole,
@@ -38,9 +34,9 @@ const RAID_SIZES: RaidSize[] = [10, 20, 40];
 interface RosterSidebarProps {
   raiders: Raider[];
   raidSize: RaidSize;
-  attendance?: Record<string, AttendanceStatus>;
   readOnly?: boolean;
   assignedRaiderToRaidName: Map<string, string>;
+  benchedRaiderIds: Set<string>;
   selectedPoolRaiderId: string | null;
   activeRaidName: string;
   onSelectPoolRaider: (raiderId: string | null) => void;
@@ -55,7 +51,6 @@ interface RosterSidebarProps {
       >
     >,
   ) => void;
-  onUpdateAttendance: (raiderId: string, status: AttendanceStatus) => void;
   onDeleteRaider: (raiderId: string) => void;
   onQuickAssign: (raiderId: string) => void;
   onLoadSampleRoster: () => void;
@@ -67,16 +62,15 @@ interface RosterSidebarProps {
 export function RosterSidebar({
   raiders,
   raidSize,
-  attendance,
   readOnly = false,
   assignedRaiderToRaidName,
+  benchedRaiderIds,
   selectedPoolRaiderId,
   activeRaidName,
   onSelectPoolRaider,
   onAddRaider,
   onAddBulkRaiders,
   onUpdateRaider,
-  onUpdateAttendance,
   onDeleteRaider,
   onQuickAssign,
   onLoadSampleRoster,
@@ -89,12 +83,10 @@ export function RosterSidebar({
   const [specId, setSpecId] = useState<string>(WOW_CLASSES.warrior.specs[0].id);
   const [flexSpecId, setFlexSpecId] = useState<string>('');
   const [flexInSizes, setFlexInSizes] = useState<RaidSize[]>([10]);
-  const [newStatus, setNewStatus] = useState<AttendanceStatus>('confirmed');
   const [newOnyAttuned, setNewOnyAttuned] = useState<boolean>(false);
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RaidRole | 'all'>('all');
-  const [statusFilter, setStatusFilter] = useState<AttendanceStatus | 'all'>('all');
   const [onyOnlyFilter, setOnyOnlyFilter] = useState<boolean>(false);
   const [poolView, setPoolView] = useState<'undrafted' | 'all'>('undrafted');
   const [showBulk, setShowBulk] = useState(false);
@@ -123,7 +115,6 @@ export function RosterSidebar({
       name: trimmed,
       classId,
       specId,
-      status: newStatus,
       onyAttuned: newOnyAttuned,
       ...(flexSpecId && flexSpecId !== specId
         ? { flexSpecId, flexInSizes }
@@ -132,7 +123,6 @@ export function RosterSidebar({
     setName('');
     setFlexSpecId('');
     setFlexInSizes([10]);
-    setNewStatus('confirmed');
     setNewOnyAttuned(false);
   };
 
@@ -148,14 +138,15 @@ export function RosterSidebar({
     }
   };
 
-  const undraftedCount = raiders.filter((r) => !assignedRaiderToRaidName.has(r.id)).length;
+  const undraftedCount = raiders.filter(
+    (r) => !assignedRaiderToRaidName.has(r.id) && !benchedRaiderIds.has(r.id),
+  ).length;
 
   const filteredRaiders = raiders.filter((r) => {
     const isAssigned = assignedRaiderToRaidName.has(r.id);
-    if (poolView === 'undrafted' && isAssigned) return false;
+    const isBenched = benchedRaiderIds.has(r.id);
+    if (poolView === 'undrafted' && (isAssigned || isBenched)) return false;
     if (roleFilter !== 'all' && getRaiderRole(r, raidSize) !== roleFilter) return false;
-    if (statusFilter !== 'all' && getRaiderStatus(r, attendance) !== statusFilter)
-      return false;
     if (onyOnlyFilter && !r.onyAttuned) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -193,7 +184,7 @@ export function RosterSidebar({
         if (!raw) return;
         try {
           const payload = JSON.parse(raw) as DragPayload;
-          if (payload.type === 'slot') {
+          if (payload.type === 'slot' || payload.type === 'bench') {
             onDropToUnassign(payload);
           }
         } catch {
@@ -322,30 +313,15 @@ export function RosterSidebar({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <select
-            value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as AttendanceStatus)}
-            className="rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none"
-            title="Sign-up status"
-          >
-            {ATTENDANCE_LIST.map((st) => (
-              <option key={st} value={st}>
-                {ATTENDANCE_META[st].label}
-              </option>
-            ))}
-          </select>
-
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 text-[11px] text-slate-300 hover:border-slate-700">
-            <input
-              type="checkbox"
-              checked={newOnyAttuned}
-              onChange={(e) => setNewOnyAttuned(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-950"
-            />
-            <span>Ony Attuned</span>
-          </label>
-        </div>
+        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-slate-700">
+          <span>Onyxia Attuned (Drakefire Amulet)</span>
+          <input
+            type="checkbox"
+            checked={newOnyAttuned}
+            onChange={(e) => setNewOnyAttuned(e.target.checked)}
+            className="rounded border-slate-700 bg-slate-950"
+          />
+        </label>
 
         <button
           type="submit"
@@ -360,13 +336,13 @@ export function RosterSidebar({
           <div className="mt-2 space-y-2 border-t border-slate-800 pt-2.5">
             <p className="text-[11px] text-slate-400">
               Paste one player per line (
-              <code className="text-slate-300">Name, Class, Spec, Status, Ony</code>):
+              <code className="text-slate-300">Name, Class, Spec, Ony</code>):
             </p>
             <textarea
               rows={4}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              placeholder={'Thorgar, Warrior, Protection, Confirmed, Ony\nMirabel, Priest, Holy, Tentative\nAshwind - Enhancement Shaman'}
+              placeholder={'Thorgar, Warrior, Protection, Ony\nMirabel, Priest, Holy\nAshwind - Enhancement Shaman'}
               className="w-full rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-amber-500/60 focus:outline-none"
             />
             {bulkErrors.length > 0 && (
@@ -426,7 +402,7 @@ export function RosterSidebar({
           />
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setRoleFilter('all')}
@@ -451,35 +427,6 @@ export function RosterSidebar({
             >
               <RoleIcon role={role} size={11} />
               <span>{roleCounts[role]}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Attendance & Attunement Filters */}
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('all')}
-            className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
-              statusFilter === 'all'
-                ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Any Status
-          </button>
-          {ATTENDANCE_LIST.map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === st ? 'all' : st)}
-              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
-                statusFilter === st
-                  ? ATTENDANCE_META[st].badgeClass
-                  : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {ATTENDANCE_META[st].short}
             </button>
           ))}
           <button
@@ -521,11 +468,10 @@ export function RosterSidebar({
             const cls = WOW_CLASSES[raider.classId];
             const spec = getEffectiveSpecDef(raider, raidSize);
             const role = getRaiderRole(raider, raidSize);
-            const status = getRaiderStatus(raider, attendance);
-            const nextStatus =
-              ATTENDANCE_LIST[(ATTENDANCE_LIST.indexOf(status) + 1) % ATTENDANCE_LIST.length];
             const flexingNow = isFlexActive(raider, raidSize);
             const assignedRaidName = assignedRaiderToRaidName.get(raider.id);
+            const isBenched = benchedRaiderIds.has(raider.id);
+            const isAccountedFor = Boolean(assignedRaidName) || isBenched;
             const isSelected = selectedPoolRaiderId === raider.id;
             const isEditing = editingRaiderId === raider.id;
 
@@ -545,7 +491,7 @@ export function RosterSidebar({
                 }}
                 onDragEnd={onDragEnd}
                 onClick={() => {
-                  if (!readOnly && !assignedRaidName) {
+                  if (!readOnly && !isAccountedFor) {
                     onSelectPoolRaider(isSelected ? null : raider.id);
                   }
                 }}
@@ -556,7 +502,7 @@ export function RosterSidebar({
                 className={`group rounded-lg border px-2.5 py-2 transition-all ${
                   readOnly
                     ? 'cursor-default'
-                    : assignedRaidName
+                    : isAccountedFor
                       ? 'opacity-65 cursor-grab'
                       : 'cursor-grab hover:brightness-110 active:cursor-grabbing'
                 } ${isSelected ? 'ring-1 ring-amber-400' : ''}`}
@@ -573,32 +519,6 @@ export function RosterSidebar({
                     >
                       {raider.name}
                     </span>
-                    {!readOnly ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onUpdateAttendance(raider.id, nextStatus);
-                        }}
-                        className={`rounded border px-1 py-0.5 text-[9px] font-bold transition ${
-                          status === 'confirmed'
-                            ? 'border-slate-800 bg-slate-950/60 text-slate-400 opacity-70 hover:opacity-100 hover:text-emerald-300'
-                            : ATTENDANCE_META[status].badgeClass
-                        }`}
-                        title={`This night's status: ${ATTENDANCE_META[status].label} (click to cycle)`}
-                      >
-                        {ATTENDANCE_META[status].short}
-                      </button>
-                    ) : (
-                      status !== 'confirmed' && (
-                        <span
-                          className={`rounded border px-1 py-0.5 text-[9px] font-bold ${ATTENDANCE_META[status].badgeClass}`}
-                          title={`Status: ${ATTENDANCE_META[status].label}`}
-                        >
-                          {ATTENDANCE_META[status].short}
-                        </span>
-                      )
-                    )}
                     {raidSize === 40 && !raider.onyAttuned && (
                       <span
                         className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[9px] font-bold text-rose-300"
@@ -636,7 +556,15 @@ export function RosterSidebar({
                       </button>
                     )}
 
-                    {!assignedRaidName ? (
+                    {assignedRaidName ? (
+                      <span className="rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        {assignedRaidName}
+                      </span>
+                    ) : isBenched ? (
+                      <span className="rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                        Bench
+                      </span>
+                    ) : (
                       !readOnly && (
                         <button
                           type="button"
@@ -650,10 +578,6 @@ export function RosterSidebar({
                           <Plus size={12} />
                         </button>
                       )
-                    ) : (
-                      <span className="rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        {assignedRaidName}
-                      </span>
                     )}
 
                     {!readOnly && (
@@ -776,37 +700,17 @@ export function RosterSidebar({
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <select
-                        value={status}
+                    <label className="flex cursor-pointer items-center gap-1.5 pt-0.5 text-[11px] text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(raider.onyAttuned)}
                         onChange={(e) =>
-                          onUpdateAttendance(
-                            raider.id,
-                            e.target.value as AttendanceStatus,
-                          )
+                          onUpdateRaider(raider.id, { onyAttuned: e.target.checked })
                         }
-                        className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
-                        title="Attendance status for this raid night"
-                      >
-                        {ATTENDANCE_LIST.map((st) => (
-                          <option key={st} value={st}>
-                            {ATTENDANCE_META[st].label}
-                          </option>
-                        ))}
-                      </select>
-
-                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-300">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(raider.onyAttuned)}
-                          onChange={(e) =>
-                            onUpdateRaider(raider.id, { onyAttuned: e.target.checked })
-                          }
-                          className="rounded border-slate-700 bg-slate-950"
-                        />
-                        <span>Onyxia Attuned</span>
-                      </label>
-                    </div>
+                        className="rounded border-slate-700 bg-slate-950"
+                      />
+                      <span>Onyxia Attuned</span>
+                    </label>
                   </div>
                 )}
               </div>

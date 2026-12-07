@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BenchPanel } from './components/BenchPanel';
 import { OfficerLockModal } from './components/OfficerLockModal';
 import { RaidGroupCard } from './components/RaidGroupCard';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
@@ -38,8 +39,8 @@ import {
   rpcDeleteRaidPreset,
   rpcRenameRaidPreset,
   rpcReplaceEntirePlan,
+  rpcSaveRaidDraft,
   rpcSaveRaidGroups,
-  rpcUpdatePlanAttendance,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
@@ -47,7 +48,6 @@ import {
   verifyOfficerPasscode,
 } from './lib/supabaseSync';
 import type {
-  AttendanceStatus,
   DragPayload,
   Raider,
   RaidGroup,
@@ -59,6 +59,7 @@ import {
   createId,
   createRaidPreset,
   formatAllRaidsDiscordMarkdown,
+  syncBenchIds,
   syncRaidGroups,
 } from './utils/raidHelpers';
 
@@ -95,18 +96,26 @@ function normalizePresets(rawPresets: RaidPreset[], validIds: Set<string>): Raid
       typeof p.groupCount === 'number' && p.groupCount >= 1 && p.groupCount <= 8
         ? p.groupCount
         : 2;
+    const raidGroups = syncRaidGroups(
+      Array.isArray(p.raidGroups) ? p.raidGroups : [],
+      groupCount,
+      raidSize,
+      validIds,
+    );
+    const draftedIds = new Set<string>();
+    for (const g of raidGroups) {
+      for (const id of g.slots) {
+        if (id) draftedIds.add(id);
+      }
+    }
     return {
       ...p,
       id: p.id || (idx === 0 ? 'default' : createId('plan')),
       name: p.name?.trim() || `Raid Night ${idx + 1}`,
       raidSize,
       groupCount,
-      raidGroups: syncRaidGroups(
-        Array.isArray(p.raidGroups) ? p.raidGroups : [],
-        groupCount,
-        raidSize,
-        validIds,
-      ),
+      raidGroups,
+      benchIds: syncBenchIds(p.benchIds, validIds, draftedIds),
     };
   });
 }
@@ -200,6 +209,8 @@ export function App() {
   const raidSize = activePreset.raidSize;
   const groupCount = activePreset.groupCount;
   const raidGroups = activePreset.raidGroups;
+  const benchIds = useMemo(() => activePreset.benchIds ?? [], [activePreset.benchIds]);
+  const benchIdSet = useMemo(() => new Set(benchIds), [benchIds]);
 
   const [activeRaidId, setActiveRaidId] = useState<string>(
     activePreset.raidGroups[0]?.id ?? '',
@@ -465,6 +476,7 @@ export function App() {
         groupCount,
         raiders,
         raidGroups,
+        benchIds,
       ),
     );
   };
@@ -538,8 +550,7 @@ export function App() {
       raidGroups,
       raiderMap,
       raidSize,
-      raiders,
-      activePreset.attendance,
+      benchIds,
     );
     try {
       await navigator.clipboard.writeText(md);
@@ -632,7 +643,7 @@ export function App() {
     updates: Partial<
       Pick<
         Raider,
-        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'status' | 'onyAttuned'
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned'
       >
     >,
   ) => {
@@ -663,27 +674,6 @@ export function App() {
     );
   };
 
-  const handleUpdateAttendance = (raiderId: string, status: AttendanceStatus) => {
-    if (!canEdit) return;
-    const nextAttendance: Record<string, AttendanceStatus> = {
-      ...(activePreset.attendance ?? {}),
-    };
-    if (status === 'confirmed') {
-      delete nextAttendance[raiderId];
-    } else {
-      nextAttendance[raiderId] = status;
-    }
-    updateActivePreset((p) => ({ ...p, attendance: nextAttendance }));
-    void runCloudWrite(() =>
-      rpcUpdatePlanAttendance(
-        officerPasscode,
-        officerName,
-        activePreset.id,
-        nextAttendance,
-      ),
-    );
-  };
-
   const handleDeleteRaider = (raiderId: string) => {
     if (!canEdit) return;
     setRaiders((prev) => prev.filter((r) => r.id !== raiderId));
@@ -694,6 +684,7 @@ export function App() {
           ...g,
           slots: g.slots.map((id) => (id === raiderId ? null : id)),
         })),
+        benchIds: (p.benchIds ?? []).filter((id) => id !== raiderId),
       })),
     );
     if (selectedPoolRaiderId === raiderId) {
@@ -728,6 +719,7 @@ export function App() {
           ...g,
           slots: Array<string | null>(p.raidSize).fill(null),
         })),
+        benchIds: [],
       })),
     );
     setSelectedPoolRaiderId(null);
@@ -740,6 +732,7 @@ export function App() {
         groupCount,
         [],
         clearedActiveGroups,
+        [],
       ),
     );
   };
@@ -782,13 +775,14 @@ export function App() {
       ...g,
       slots: Array<string | null>(raidSize).fill(null),
     }));
-    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups, benchIds: [] }));
     void runCloudWrite(() =>
-      rpcSaveRaidGroups(
+      rpcSaveRaidDraft(
         activePreset.id,
         officerPasscode,
         officerName,
         nextGroups.map((group, position) => ({ group, position })),
+        [],
       ),
     );
   };
@@ -799,7 +793,7 @@ export function App() {
       raiders,
       raidGroups,
       raidSize,
-      activePreset.attendance,
+      benchIds,
     );
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     setSelectedPoolRaiderId(null);
@@ -855,19 +849,37 @@ export function App() {
     }
 
     targetGroup.slots[targetSlotIndex] = payload.raiderId;
-    updateActivePreset((p) => ({ ...p, raidGroups: next }));
+    const benchChanged = benchIdSet.has(payload.raiderId);
+    const nextBenchIds = benchChanged
+      ? benchIds.filter((id) => id !== payload.raiderId)
+      : benchIds;
+
+    updateActivePreset((p) => ({
+      ...p,
+      raidGroups: next,
+      benchIds: nextBenchIds,
+    }));
     setSelectedPoolRaiderId(null);
 
+    const changedGroups = Array.from(changedIndices).map((position) => ({
+      group: next[position],
+      position,
+    }));
     void runCloudWrite(() =>
-      rpcSaveRaidGroups(
-        activePreset.id,
-        officerPasscode,
-        officerName,
-        Array.from(changedIndices).map((position) => ({
-          group: next[position],
-          position,
-        })),
-      ),
+      benchChanged
+        ? rpcSaveRaidDraft(
+            activePreset.id,
+            officerPasscode,
+            officerName,
+            changedGroups,
+            nextBenchIds,
+          )
+        : rpcSaveRaidGroups(
+            activePreset.id,
+            officerPasscode,
+            officerName,
+            changedGroups,
+          ),
     );
   };
 
@@ -905,21 +917,39 @@ export function App() {
     });
 
     next[fallbackIdx].slots[emptySlot] = raiderId;
-    updateActivePreset((p) => ({ ...p, raidGroups: next }));
+    const benchChanged = benchIdSet.has(raiderId);
+    const nextBenchIds = benchChanged
+      ? benchIds.filter((id) => id !== raiderId)
+      : benchIds;
+
+    updateActivePreset((p) => ({
+      ...p,
+      raidGroups: next,
+      benchIds: nextBenchIds,
+    }));
     if (selectedPoolRaiderId === raiderId) {
       setSelectedPoolRaiderId(null);
     }
 
+    const changedGroups = Array.from(changedIndices).map((position) => ({
+      group: next[position],
+      position,
+    }));
     void runCloudWrite(() =>
-      rpcSaveRaidGroups(
-        activePreset.id,
-        officerPasscode,
-        officerName,
-        Array.from(changedIndices).map((position) => ({
-          group: next[position],
-          position,
-        })),
-      ),
+      benchChanged
+        ? rpcSaveRaidDraft(
+            activePreset.id,
+            officerPasscode,
+            officerName,
+            changedGroups,
+            nextBenchIds,
+          )
+        : rpcSaveRaidGroups(
+            activePreset.id,
+            officerPasscode,
+            officerName,
+            changedGroups,
+          ),
     );
   };
 
@@ -944,6 +974,81 @@ export function App() {
     }
   };
 
+  const handleDropOnBench = (payload: DragPayload) => {
+    if (!canEdit) return;
+    if (!raiderMap.has(payload.raiderId)) return;
+
+    const nextGroups = raidGroups.map((g) => ({ ...g, slots: [...g.slots] }));
+    const changedIndices = new Set<number>();
+
+    nextGroups.forEach((g, idx) => {
+      for (let i = 0; i < g.slots.length; i++) {
+        if (g.slots[i] === payload.raiderId) {
+          g.slots[i] = null;
+          changedIndices.add(idx);
+        }
+      }
+    });
+
+    const alreadyBenched = benchIdSet.has(payload.raiderId);
+    if (alreadyBenched && changedIndices.size === 0) return;
+
+    const nextBenchIds = alreadyBenched
+      ? benchIds
+      : [...benchIds, payload.raiderId];
+
+    updateActivePreset((p) => ({
+      ...p,
+      raidGroups: nextGroups,
+      benchIds: nextBenchIds,
+    }));
+    if (selectedPoolRaiderId === payload.raiderId) {
+      setSelectedPoolRaiderId(null);
+    }
+
+    const changedGroups = Array.from(changedIndices).map((position) => ({
+      group: nextGroups[position],
+      position,
+    }));
+    void runCloudWrite(() =>
+      rpcSaveRaidDraft(
+        activePreset.id,
+        officerPasscode,
+        officerName,
+        changedGroups,
+        nextBenchIds,
+      ),
+    );
+  };
+
+  const handleClickBench = () => {
+    if (!canEdit || !selectedPoolRaiderId) return;
+    handleDropOnBench({ type: 'pool', raiderId: selectedPoolRaiderId });
+  };
+
+  const handleRemoveFromBench = (raiderId: string) => {
+    if (!canEdit || !benchIdSet.has(raiderId)) return;
+    const nextBenchIds = benchIds.filter((id) => id !== raiderId);
+    updateActivePreset((p) => ({ ...p, benchIds: nextBenchIds }));
+    void runCloudWrite(() =>
+      rpcSaveRaidDraft(
+        activePreset.id,
+        officerPasscode,
+        officerName,
+        [],
+        nextBenchIds,
+      ),
+    );
+  };
+
+  const handleClearBench = () => {
+    if (!canEdit || benchIds.length === 0) return;
+    updateActivePreset((p) => ({ ...p, benchIds: [] }));
+    void runCloudWrite(() =>
+      rpcSaveRaidDraft(activePreset.id, officerPasscode, officerName, [], []),
+    );
+  };
+
   const handleDropToUnassign = (payload: DragPayload) => {
     if (!canEdit) return;
     if (
@@ -952,6 +1057,8 @@ export function App() {
       payload.sourceSlotIndex !== undefined
     ) {
       handleRemoveFromSlot(payload.sourceRaidId, payload.sourceSlotIndex);
+    } else if (payload.type === 'bench') {
+      handleRemoveFromBench(payload.raiderId);
     }
   };
 
@@ -985,6 +1092,7 @@ export function App() {
       let nextGroups: RaidGroup[];
       let nextSize: RaidSize = raidSize;
       let nextCount = groupCount;
+      let nextBenchIds: string[] = [];
 
       if (Array.isArray(parsed.presets) && parsed.presets.length > 0) {
         const normalized = normalizePresets(parsed.presets, validIds);
@@ -997,6 +1105,7 @@ export function App() {
         nextSize = nextActive.raidSize;
         nextCount = nextActive.groupCount;
         nextGroups = nextActive.raidGroups;
+        nextBenchIds = nextActive.benchIds ?? [];
       } else {
         nextSize =
           parsed.raidSize === 10 || parsed.raidSize === 20 || parsed.raidSize === 40
@@ -1014,12 +1123,20 @@ export function App() {
           nextSize,
           validIds,
         );
+        const draftedIds = new Set<string>();
+        for (const g of nextGroups) {
+          for (const id of g.slots) {
+            if (id) draftedIds.add(id);
+          }
+        }
+        nextBenchIds = syncBenchIds(undefined, validIds, draftedIds);
         setRaiders(parsed.raiders);
         updateActivePreset((p) => ({
           ...p,
           raidSize: nextSize,
           groupCount: nextCount,
           raidGroups: nextGroups,
+          benchIds: nextBenchIds,
         }));
       }
       setShowImportExport(false);
@@ -1033,6 +1150,7 @@ export function App() {
           nextCount,
           parsed.raiders!,
           nextGroups,
+          nextBenchIds,
         ),
       );
     } catch (err) {
@@ -1421,16 +1539,15 @@ export function App() {
           <RosterSidebar
             raiders={raiders}
             raidSize={raidSize}
-            attendance={activePreset.attendance}
             readOnly={!canEdit}
             assignedRaiderToRaidName={assignedRaiderToRaidName}
+            benchedRaiderIds={benchIdSet}
             selectedPoolRaiderId={selectedPoolRaiderId}
             activeRaidName={activeRaidName}
             onSelectPoolRaider={setSelectedPoolRaiderId}
             onAddRaider={handleAddRaider}
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
-            onUpdateAttendance={handleUpdateAttendance}
             onDeleteRaider={handleDeleteRaider}
             onQuickAssign={handleQuickAssign}
             onLoadSampleRoster={handleLoadSampleRoster}
@@ -1484,6 +1601,22 @@ export function App() {
               </div>
             )}
 
+            <BenchPanel
+              benchIds={benchIds}
+              raidSize={raidSize}
+              raiderMap={raiderMap}
+              selectedPoolRaiderId={selectedPoolRaiderId}
+              readOnly={!canEdit}
+              onDropOnBench={handleDropOnBench}
+              onClickBench={handleClickBench}
+              onRemoveFromBench={handleRemoveFromBench}
+              onClearBench={handleClearBench}
+              onDragStartBench={(raiderId) =>
+                setDraggingPayload({ type: 'bench', raiderId })
+              }
+              onDragEnd={() => setDraggingPayload(null)}
+            />
+
             <div
               className={`grid gap-5 ${
                 raidSize === 10 && groupCount >= 2
@@ -1497,7 +1630,6 @@ export function App() {
                   raid={raid}
                   raidSize={raidSize}
                   raiderMap={raiderMap}
-                  attendance={activePreset.attendance}
                   nightTitle={raidGroups.length > 1 ? activePreset.name : undefined}
                   isActiveTarget={raid.id === effectiveActiveRaidId}
                   selectedPoolRaiderId={selectedPoolRaiderId}
