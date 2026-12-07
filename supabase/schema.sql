@@ -68,6 +68,9 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 3. Row-Level Security (Read-Only for Public, Writes Only via Officer RPCs) -
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public.raid_plans, public.raiders, public.raid_groups TO anon, authenticated;
+
 ALTER TABLE public.raid_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guild_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.raiders ENABLE ROW LEVEL SECURITY;
