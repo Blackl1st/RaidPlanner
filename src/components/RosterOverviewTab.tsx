@@ -31,6 +31,7 @@ interface RosterOverviewTabProps {
   raiders: Raider[];
   raidGroups: RaidGroup[];
   raidSize: RaidSize;
+  readOnly?: boolean;
   assignedRaiderToRaidId: Map<string, string>;
   onAddRaider: (raider: Omit<Raider, 'id'>) => void;
   onAddBulkRaiders: (raiders: Omit<Raider, 'id'>[]) => void;
@@ -53,6 +54,7 @@ export function RosterOverviewTab({
   raiders,
   raidGroups,
   raidSize,
+  readOnly = false,
   assignedRaiderToRaidId,
   onAddRaider,
   onAddBulkRaiders,
@@ -237,17 +239,19 @@ export function RosterOverviewTab({
                     {raidSize}m → {activeSpec.shortLabel}
                   </span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingNameId(raider.id);
-                    setDraftName(raider.name);
-                  }}
-                  className="rounded p-0.5 text-slate-500 hover:bg-slate-900/70 hover:text-slate-200"
-                  title="Rename raider"
-                >
-                  <Edit3 size={11} />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingNameId(raider.id);
+                      setDraftName(raider.name);
+                    }}
+                    className="rounded p-0.5 text-slate-500 hover:bg-slate-900/70 hover:text-slate-200"
+                    title="Rename raider"
+                  >
+                    <Edit3 size={11} />
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -255,6 +259,7 @@ export function RosterOverviewTab({
           {/* Right: Main Spec + Raid assignment + Delete */}
           <div className="flex items-center gap-1.5">
             <select
+              disabled={readOnly}
               value={raider.specId}
               onChange={(e) => {
                 const nextMain = e.target.value;
@@ -263,7 +268,7 @@ export function RosterOverviewTab({
                   flexSpecId: raider.flexSpecId === nextMain ? undefined : raider.flexSpecId,
                 });
               }}
-              className="rounded-lg border border-slate-700/80 bg-slate-950/80 px-2 py-1 text-[11px] font-medium text-slate-200 focus:border-amber-500/60 focus:outline-none"
+              className="rounded-lg border border-slate-700/80 bg-slate-950/80 px-2 py-1 text-[11px] font-medium text-slate-200 focus:border-amber-500/60 focus:outline-none disabled:cursor-default disabled:opacity-80"
               title="Main specialization"
             >
               {cls.specs.map((s) => (
@@ -274,6 +279,7 @@ export function RosterOverviewTab({
             </select>
 
             <select
+              disabled={readOnly}
               value={assignedRaidId}
               onChange={(e) =>
                 onAssignRaiderToRaid(
@@ -281,7 +287,7 @@ export function RosterOverviewTab({
                   e.target.value ? e.target.value : null,
                 )
               }
-              className={`rounded-lg border px-2 py-1 text-[11px] font-semibold focus:outline-none ${
+              className={`rounded-lg border px-2 py-1 text-[11px] font-semibold focus:outline-none disabled:cursor-default disabled:opacity-90 ${
                 assignedRaidId
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                   : 'border-slate-700/80 bg-slate-950/80 text-slate-400'
@@ -301,24 +307,28 @@ export function RosterOverviewTab({
               })}
             </select>
 
-            <button
-              type="button"
-              onClick={() => onDeleteRaider(raider.id)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
-              title="Delete raider"
-            >
-              <Trash2 size={13} />
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => onDeleteRaider(raider.id)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
+                title="Delete raider"
+              >
+                <Trash2 size={13} />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Flex Spec & Size Triggers Row */}
+        {(!readOnly || raider.flexSpecId) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/60 pt-1.5 text-[11px]">
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Flex:
             </span>
             <select
+              disabled={readOnly}
               value={raider.flexSpecId ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
@@ -332,7 +342,7 @@ export function RosterOverviewTab({
                         : undefined,
                 });
               }}
-              className="rounded border border-slate-800 bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none"
+              className="rounded border border-slate-800 bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none disabled:cursor-default disabled:opacity-80"
               title="Optional flex spec played in selected raid sizes"
             >
               <option value="">No Flex</option>
@@ -353,8 +363,9 @@ export function RosterOverviewTab({
                   <button
                     key={sz}
                     type="button"
+                    disabled={readOnly}
                     onClick={() => toggleRaiderFlexSize(raider, sz)}
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default ${
                       active
                         ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
                         : 'border-slate-800 bg-slate-950/60 text-slate-500 hover:text-slate-300'
@@ -368,6 +379,7 @@ export function RosterOverviewTab({
             </div>
           )}
         </div>
+        )}
       </div>
     );
   };
@@ -480,6 +492,11 @@ export function RosterOverviewTab({
       <div className="rounded-2xl border border-slate-800 bg-[#121722] p-4 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Quick Add Inline */}
+          {readOnly ? (
+            <div className="text-xs font-medium text-slate-400">
+              Read-only guild roster view — unlock Officer Mode in the header to add or edit raiders.
+            </div>
+          ) : (
           <form
             onSubmit={handleAddSubmit}
             className="flex flex-wrap items-center gap-2"
@@ -582,6 +599,7 @@ export function RosterOverviewTab({
               Sample 20
             </button>
           </form>
+          )}
 
           {/* Search, Draft Filter & View Mode */}
           <div className="flex flex-wrap items-center gap-2">
@@ -843,6 +861,7 @@ export function RosterOverviewTab({
                       <td className="px-4 py-2.5 text-slate-300">{cls.name}</td>
                       <td className="px-4 py-2.5">
                         <select
+                          disabled={readOnly}
                           value={raider.specId}
                           onChange={(e) => {
                             const nextMain = e.target.value;
@@ -854,7 +873,7 @@ export function RosterOverviewTab({
                                   : raider.flexSpecId,
                             });
                           }}
-                          className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+                          className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 disabled:cursor-default disabled:opacity-80"
                         >
                           {cls.specs.map((s) => (
                             <option key={s.id} value={s.id}>
@@ -866,6 +885,7 @@ export function RosterOverviewTab({
                       <td className="px-4 py-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <select
+                            disabled={readOnly}
                             value={raider.flexSpecId ?? ''}
                             onChange={(e) => {
                               const val = e.target.value;
@@ -880,7 +900,7 @@ export function RosterOverviewTab({
                                       : undefined,
                               });
                             }}
-                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-300"
+                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-300 disabled:cursor-default disabled:opacity-80"
                           >
                             <option value="">No Flex</option>
                             {cls.specs
@@ -898,8 +918,9 @@ export function RosterOverviewTab({
                                 <button
                                   key={sz}
                                   type="button"
+                                  disabled={readOnly}
                                   onClick={() => toggleRaiderFlexSize(raider, sz)}
-                                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold disabled:cursor-default ${
                                     active
                                       ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
                                       : 'border-slate-700 bg-slate-900 text-slate-500 hover:text-slate-300'
@@ -916,6 +937,7 @@ export function RosterOverviewTab({
                       </td>
                       <td className="px-4 py-2.5">
                         <select
+                          disabled={readOnly}
                           value={assignedRaidId}
                           onChange={(e) =>
                             onAssignRaiderToRaid(
@@ -923,7 +945,7 @@ export function RosterOverviewTab({
                               e.target.value ? e.target.value : null,
                             )
                           }
-                          className={`rounded-md border px-2 py-1 text-xs font-semibold ${
+                          className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:cursor-default disabled:opacity-90 ${
                             assignedName
                               ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                               : 'border-slate-700 bg-slate-900 text-slate-400'
@@ -938,14 +960,16 @@ export function RosterOverviewTab({
                         </select>
                       </td>
                       <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onDeleteRaider(raider.id)}
-                          className="rounded p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
-                          title="Delete raider"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteRaider(raider.id)}
+                            className="rounded p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
+                            title="Delete raider"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

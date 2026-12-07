@@ -20,6 +20,7 @@ interface RaidGroupCardProps {
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
   compactBuffs?: boolean;
+  readOnly?: boolean;
   onSelectTarget: () => void;
   onRename: (name: string) => void;
   onClearRaid: () => void;
@@ -38,6 +39,7 @@ export function RaidGroupCard({
   isActiveTarget,
   selectedPoolRaiderId,
   compactBuffs = false,
+  readOnly = false,
   onSelectTarget,
   onRename,
   onClearRaid,
@@ -105,19 +107,21 @@ export function RaidGroupCard({
               <h3 className="text-base font-bold tracking-tight text-slate-100">
                 {raid.name}
               </h3>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDraftName(raid.name);
-                  setEditingName(true);
-                }}
-                className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-                title="Rename raid group"
-              >
-                <Edit3 size={13} />
-              </button>
-              {isActiveTarget && (
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDraftName(raid.name);
+                    setEditingName(true);
+                  }}
+                  className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                  title="Rename raid group"
+                >
+                  <Edit3 size={13} />
+                </button>
+              )}
+              {!readOnly && isActiveTarget && (
                 <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
                   Active Target
                 </span>
@@ -164,7 +168,7 @@ export function RaidGroupCard({
             {metrics.filledCount} / {metrics.capacity}
           </span>
 
-          {metrics.filledCount > 0 && (
+          {!readOnly && metrics.filledCount > 0 && (
             <button
               type="button"
               onClick={(e) => {
@@ -308,8 +312,9 @@ export function RaidGroupCard({
                   return (
                     <div
                       key={slotIdx}
-                      draggable
+                      draggable={!readOnly}
                       onDragStart={(e) => {
+                        if (readOnly) return;
                         const payload: DragPayload = {
                           type: 'slot',
                           raiderId: raider.id,
@@ -325,6 +330,7 @@ export function RaidGroupCard({
                         onDragEnd();
                       }}
                       onDragOver={(e) => {
+                        if (readOnly) return;
                         e.preventDefault();
                         e.dataTransfer.dropEffect = 'move';
                         if (dragOverSlot !== slotIdx) setDragOverSlot(slotIdx);
@@ -333,6 +339,7 @@ export function RaidGroupCard({
                         if (dragOverSlot === slotIdx) setDragOverSlot(null);
                       }}
                       onDrop={(e) => {
+                        if (readOnly) return;
                         e.preventDefault();
                         setDragOverSlot(null);
                         const raw = e.dataTransfer.getData('application/json');
@@ -353,20 +360,26 @@ export function RaidGroupCard({
                             ? 'rgba(245, 158, 11, 0.65)'
                             : cls.borderTint,
                       }}
-                      className="group flex h-9 cursor-grab items-center justify-between gap-1.5 rounded-lg border px-2 transition-all active:cursor-grabbing hover:brightness-110"
+                      className={`group flex h-9 items-center justify-between gap-1.5 rounded-lg border px-2 transition-all ${
+                        readOnly
+                          ? 'cursor-default'
+                          : 'cursor-grab active:cursor-grabbing hover:brightness-110'
+                      }`}
                       title={
                         flexingNow
                           ? `${raider.name} — Flexing ${spec.name} (Main: ${mainSpec.name})`
                           : hasFlexSpec
                             ? `${raider.name} — ${spec.name} (Flex: ${getSpecDef(raider.classId, raider.flexSpecId!).name})`
-                            : `${raider.name} — ${spec.name} ${cls.name} (Drag to move or swap)`
+                            : `${raider.name} — ${spec.name} ${cls.name}`
                       }
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <GripVertical
-                          size={12}
-                          className="shrink-0 text-slate-400/60 group-hover:text-slate-200"
-                        />
+                        {!readOnly && (
+                          <GripVertical
+                            size={12}
+                            className="shrink-0 text-slate-400/60 group-hover:text-slate-200"
+                          />
+                        )}
                         <RoleIcon role={role} size={13} />
                         <span
                           className="truncate text-xs font-bold"
@@ -377,7 +390,7 @@ export function RaidGroupCard({
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
-                        {hasFlexSpec ? (
+                        {hasFlexSpec && !readOnly ? (
                           <button
                             type="button"
                             onClick={() => onToggleFlexForSize(raider.id)}
@@ -392,18 +405,27 @@ export function RaidGroupCard({
                             {flexingNow ? ' · FLEX' : ''}
                           </button>
                         ) : (
-                          <span className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                              flexingNow
+                                ? 'border border-amber-400/40 bg-amber-500/20 text-amber-200'
+                                : 'bg-slate-950/60 text-slate-300'
+                            }`}
+                          >
                             {spec.shortLabel}
+                            {flexingNow ? ' · FLEX' : ''}
                           </span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => onRemoveFromSlot(raid.id, slotIdx)}
-                          className="rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-950/70 hover:text-rose-300 group-hover:opacity-100"
-                          title="Return to pool"
-                        >
-                          <X size={12} />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveFromSlot(raid.id, slotIdx)}
+                            className="rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-950/70 hover:text-rose-300 group-hover:opacity-100"
+                            title="Return to pool"
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );

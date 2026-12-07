@@ -28,6 +28,7 @@ const RAID_SIZES: RaidSize[] = [10, 20, 40];
 interface RosterSidebarProps {
   raiders: Raider[];
   raidSize: RaidSize;
+  readOnly?: boolean;
   assignedRaiderToRaidName: Map<string, string>;
   selectedPoolRaiderId: string | null;
   activeRaidName: string;
@@ -51,6 +52,7 @@ interface RosterSidebarProps {
 export function RosterSidebar({
   raiders,
   raidSize,
+  readOnly = false,
   assignedRaiderToRaidName,
   selectedPoolRaiderId,
   activeRaidName,
@@ -186,18 +188,21 @@ export function RosterSidebar({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onLoadSampleRoster}
-          className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20"
-          title="Load a sample 20-player guild roster"
-        >
-          <Sparkles size={12} />
-          Sample 20
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={onLoadSampleRoster}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20"
+            title="Load a sample 20-player guild roster"
+          >
+            <Sparkles size={12} />
+            Sample 20
+          </button>
+        )}
       </div>
 
       {/* Add Raider Form */}
+      {!readOnly && (
       <form onSubmit={handleCreate} className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-[#0d111a] p-3">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -327,6 +332,7 @@ export function RosterSidebar({
           </div>
         )}
       </form>
+      )}
 
       {/* Filters & View Switch */}
       <div className="mt-3 space-y-2">
@@ -428,8 +434,9 @@ export function RosterSidebar({
             return (
               <div
                 key={raider.id}
-                draggable
+                draggable={!readOnly}
                 onDragStart={(e) => {
+                  if (readOnly) return;
                   const payload: DragPayload = {
                     type: 'pool',
                     raiderId: raider.id,
@@ -440,7 +447,7 @@ export function RosterSidebar({
                 }}
                 onDragEnd={onDragEnd}
                 onClick={() => {
-                  if (!assignedRaidName) {
+                  if (!readOnly && !assignedRaidName) {
                     onSelectPoolRaider(isSelected ? null : raider.id);
                   }
                 }}
@@ -449,14 +456,18 @@ export function RosterSidebar({
                   borderColor: isSelected ? '#fbbf24' : cls.borderTint,
                 }}
                 className={`group rounded-lg border px-2.5 py-2 transition-all ${
-                  assignedRaidName
-                    ? 'opacity-65 cursor-grab'
-                    : 'cursor-grab hover:brightness-110 active:cursor-grabbing'
+                  readOnly
+                    ? 'cursor-default'
+                    : assignedRaidName
+                      ? 'opacity-65 cursor-grab'
+                      : 'cursor-grab hover:brightness-110 active:cursor-grabbing'
                 } ${isSelected ? 'ring-1 ring-amber-400' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <GripVertical size={13} className="shrink-0 text-slate-400/70" />
+                    {!readOnly && (
+                      <GripVertical size={13} className="shrink-0 text-slate-400/70" />
+                    )}
                     <RoleIcon role={role} size={13} />
                     <span
                       className="truncate text-xs font-bold"
@@ -475,47 +486,57 @@ export function RosterSidebar({
                         FLEX
                       </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingRaiderId(isEditing ? null : raider.id);
-                      }}
-                      className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300 hover:bg-slate-900 hover:text-amber-200"
-                      title="Click to edit spec or flex role"
-                    >
-                      {spec.name}
-                    </button>
-
-                    {!assignedRaidName ? (
+                    {readOnly ? (
+                      <span className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                        {spec.name}
+                      </span>
+                    ) : (
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onQuickAssign(raider.id);
+                          setEditingRaiderId(isEditing ? null : raider.id);
                         }}
-                        className="rounded bg-amber-500/20 p-1 text-amber-300 hover:bg-amber-500/35"
-                        title={`Quick-add to ${activeRaidName}`}
+                        className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300 hover:bg-slate-900 hover:text-amber-200"
+                        title="Click to edit spec or flex role"
                       >
-                        <Plus size={12} />
+                        {spec.name}
                       </button>
+                    )}
+
+                    {!assignedRaidName ? (
+                      !readOnly && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onQuickAssign(raider.id);
+                          }}
+                          className="rounded bg-amber-500/20 p-1 text-amber-300 hover:bg-amber-500/35"
+                          title={`Quick-add to ${activeRaidName}`}
+                        >
+                          <Plus size={12} />
+                        </button>
+                      )
                     ) : (
                       <span className="rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                         {assignedRaidName}
                       </span>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteRaider(raider.id);
-                      }}
-                      className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-950/70 hover:text-rose-300 group-hover:opacity-100"
-                      title="Delete raider from roster"
-                    >
-                      <Trash2 size={12} />
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteRaider(raider.id);
+                        }}
+                        className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-950/70 hover:text-rose-300 group-hover:opacity-100"
+                        title="Delete raider from roster"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
