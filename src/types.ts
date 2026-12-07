@@ -77,6 +77,52 @@ export interface RaidGroup {
   slots: Array<string | null>;
 }
 
+export interface SoftResEntry {
+  id: string;
+  playerName: string;
+  className?: string;
+  itemId?: number;
+  itemName: string;
+  boss?: string;
+  slot?: string;
+  note?: string;
+  bonusRoll?: number;
+  raidGroupId?: string;
+}
+
+export interface HardReserveRule {
+  id: string;
+  itemName: string;
+  recipient: string;
+  note?: string;
+}
+
+export interface ExternalLinkItem {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export interface LootRulesConfig {
+  systemTitle: string;
+  hardReserves: HardReserveRule[];
+  tieBreakerNote: string;
+}
+
+export interface SoftResConfig {
+  softresUrl?: string;
+  raidUrls?: Record<string, string>;
+  locked?: boolean;
+  cutoffNote?: string;
+  entries: SoftResEntry[];
+  rawGargulPayload?: Record<string, unknown> | null;
+  bonusRolls?: Record<string, number>;
+  importedAt?: string;
+  sourceLabel?: string;
+  lootRules: LootRulesConfig;
+  externalLinks: ExternalLinkItem[];
+}
+
 export interface RaidPreset {
   id: string;
   name: string;
@@ -85,6 +131,7 @@ export interface RaidPreset {
   raidGroups: RaidGroup[];
   /** Raider IDs placed on the bench for this raid night */
   benchIds?: string[];
+  softresConfig?: SoftResConfig;
   updatedBy?: string;
   updatedAt?: string;
 }

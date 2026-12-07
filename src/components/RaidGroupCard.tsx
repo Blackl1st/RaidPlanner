@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Check,
   Edit3,
+  ExternalLink,
   GripVertical,
   Lightbulb,
   Send,
@@ -24,6 +25,7 @@ import type {
   Raider,
   RaidGroup,
   RaidSize,
+  SoftResEntry,
 } from '../types';
 import {
   computePartySwapHints,
@@ -37,6 +39,8 @@ interface RaidGroupCardProps {
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
   altConflicts?: Map<string, Raider[]>;
+  playerSrMap?: Map<string, SoftResEntry[]>;
+  softresUrl?: string;
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
   compactBuffs?: boolean;
@@ -59,6 +63,8 @@ export function RaidGroupCard({
   raidSize,
   raiderMap,
   altConflicts,
+  playerSrMap,
+  softresUrl,
   isActiveTarget,
   selectedPoolRaiderId,
   compactBuffs = false,
@@ -232,6 +238,20 @@ export function RaidGroupCard({
             </span>
           )}
 
+          {softresUrl && (
+            <a
+              href={softresUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#c9cdfb] transition-colors hover:border-[#5865f2] hover:text-white"
+              title="Open Softres.it sheet for this raid"
+            >
+              <ExternalLink size={11} />
+              SR
+            </a>
+          )}
+
           {!readOnly && onPostDiscord && metrics.filledCount > 0 && (
             <button
               type="button"
@@ -391,6 +411,9 @@ export function RaidGroupCard({
                   const mainSpec = getSpecDef(raider.classId, raider.specId);
                   const role = getRaiderRole(raider, raidSize);
                   const missingOnyIn40 = raidSize === 40 && !raider.onyAttuned;
+                  const missingSr =
+                    Boolean(playerSrMap && playerSrMap.size > 0) &&
+                    (playerSrMap!.get(raider.name.trim().toLowerCase())?.length ?? 0) === 0;
                   const flexingNow = isFlexActive(raider, raidSize);
                   const hasFlexSpec = Boolean(
                     raider.flexSpecId && raider.flexSpecId !== raider.specId,
@@ -491,6 +514,14 @@ export function RaidGroupCard({
                             title="Missing Drakefire Amulet (Onyxia attunement)"
                           >
                             No Ony
+                          </span>
+                        )}
+                        {missingSr && (
+                          <span
+                            className="rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-semibold text-amber-300"
+                            title="No Soft-Reserves found on synced Softres.it sheet"
+                          >
+                            No SR
                           </span>
                         )}
                       </div>

@@ -5,6 +5,7 @@ import type {
   RaidHistoryEntry,
   RaidPreset,
   RaidSize,
+  SoftResConfig,
   WowClassId,
 } from '../types';
 
@@ -55,6 +56,7 @@ interface DbPlanRow {
   raid_size: number;
   group_count: number;
   bench_ids?: string[] | null;
+  softres_config?: SoftResConfig | null;
   updated_by: string;
   updated_at: string;
 }
@@ -193,6 +195,11 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
       benchIds: Array.isArray(p.bench_ids)
         ? p.bench_ids.filter((id): id is string => typeof id === 'string')
         : [],
+      ...(p.softres_config &&
+      typeof p.softres_config === 'object' &&
+      Object.keys(p.softres_config).length > 0
+        ? { softresConfig: p.softres_config }
+        : {}),
       updatedBy: p.updated_by,
       updatedAt: p.updated_at,
     };
@@ -550,4 +557,21 @@ export async function rpcPostDiscordWebhook(
   });
   if (error) throw toError(error);
   return typeof data === 'number' ? data : null;
+}
+
+export async function rpcSaveSoftresConfig(
+  planId: string,
+  passcode: string,
+  officerName: string,
+  config: SoftResConfig,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('save_softres_config', {
+    p_plan_id: planId,
+    p_passcode: passcode,
+    p_officer_name: officerName,
+    p_softres_config: config,
+  });
+  if (error) throw toError(error);
 }

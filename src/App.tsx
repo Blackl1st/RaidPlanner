@@ -6,6 +6,7 @@ import {
   Download,
   Edit3,
   Eraser,
+  Gavel,
   History,
   LayoutGrid,
   Lock,
@@ -22,6 +23,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BenchPanel } from './components/BenchPanel';
 import { GuildEmblem } from './components/GuildEmblem';
+import { LootSoftResTab } from './components/LootSoftResTab';
 import { OfficerLockModal } from './components/OfficerLockModal';
 import { RaidGroupCard } from './components/RaidGroupCard';
 import { RaidHistoryModal } from './components/RaidHistoryModal';
@@ -45,6 +47,7 @@ import {
   rpcReplaceEntirePlan,
   rpcSaveRaidDraft,
   rpcSaveRaidGroups,
+  rpcSaveSoftresConfig,
   rpcSetDiscordWebhook,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
@@ -60,10 +63,12 @@ import type {
   RaidHistoryEntry,
   RaidPreset,
   RaidSize,
+  SoftResConfig,
 } from './types';
 import {
   autoBalanceDraft,
   buildDiscordWebhookPayloads,
+  buildMissingSrWebhookPayload,
   buildSingleRaidWebhookPayload,
   computeBenchStats,
   createId,
@@ -72,6 +77,10 @@ import {
   syncBenchIds,
   syncRaidGroups,
 } from './utils/raidHelpers';
+import {
+  computeSoftResAnalysis,
+  createDefaultSoftResConfig,
+} from './utils/softresHelpers';
 
 const STORAGE_KEY_V2 = 'wow_forever_raid_planner_v2';
 const STORAGE_KEY_V1 = 'wow_forever_raid_planner_v1';
@@ -232,7 +241,7 @@ export function App() {
   const [selectedPoolRaiderId, setSelectedPoolRaiderId] = useState<string | null>(
     null,
   );
-  const [activeTab, setActiveTab] = useState<'draft' | 'roster'>('draft');
+  const [activeTab, setActiveTab] = useState<'draft' | 'roster' | 'loot'>('draft');
   const [, setDraggingPayload] = useState<DragPayload | null>(null);
 
   // Preset rename / create UI
@@ -534,6 +543,34 @@ export function App() {
     });
   };
 
+  const presetSoftresConfig = activePreset.softresConfig;
+  const softresConfig: SoftResConfig = useMemo(() => {
+    const defaults = createDefaultSoftResConfig();
+    if (!presetSoftresConfig) return defaults;
+    return {
+      ...defaults,
+      ...presetSoftresConfig,
+      lootRules: {
+        ...defaults.lootRules,
+        ...(presetSoftresConfig.lootRules ?? {}),
+        hardReserves: Array.isArray(presetSoftresConfig.lootRules?.hardReserves)
+          ? presetSoftresConfig.lootRules.hardReserves
+          : defaults.lootRules.hardReserves,
+      },
+      externalLinks: Array.isArray(presetSoftresConfig.externalLinks)
+        ? presetSoftresConfig.externalLinks
+        : defaults.externalLinks,
+      entries: Array.isArray(presetSoftresConfig.entries)
+        ? presetSoftresConfig.entries
+        : [],
+    };
+  }, [presetSoftresConfig]);
+
+  const softresAnalysis = useMemo(
+    () => computeSoftResAnalysis(softresConfig, raidGroups, raiderMap, 'all'),
+    [softresConfig, raidGroups, raiderMap],
+  );
+
   const handlePostAllDiscord = async () => {
     if (!canEdit || !isSupabaseConfigured) return;
     if (!hasDiscordWebhook) {
@@ -550,6 +587,12 @@ export function App() {
         raidSize,
         benchIds,
         officerName,
+        {
+          softresUrl: softresConfig.softresUrl,
+          raidUrls: softresConfig.raidUrls,
+          locked: softresConfig.locked,
+          cutoffNote: softresConfig.cutoffNote,
+        },
       );
       for (const payload of payloads) {
         await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
@@ -575,11 +618,53 @@ export function App() {
         raidSize,
         officerName,
         raidGroups.length > 1 ? activePreset.name : undefined,
+        {
+          softresUrl:
+            softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl,
+          locked: softresConfig.locked,
+          cutoffNote: softresConfig.cutoffNote,
+        },
       );
       await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
     } catch (err) {
       setSyncError(
         err instanceof Error ? err.message : 'Failed to post raid embed to Discord',
+      );
+      throw err;
+    }
+  };
+
+  const handleUpdateSoftresConfig = (next: SoftResConfig) => {
+    if (!canEdit) return;
+    const targetPlanId = activePreset.id;
+    updateActivePreset((p) => ({
+      ...p,
+      softresConfig: next,
+    }));
+    void runCloudWrite(() =>
+      rpcSaveSoftresConfig(targetPlanId, officerPasscode, officerName, next),
+    );
+  };
+
+  const handlePingMissingSrDiscord = async (
+    missingRaiders: Raider[],
+    filterLabel: string,
+    softresUrl?: string,
+  ) => {
+    if (!canEdit || !isSupabaseConfigured || !hasDiscordWebhook) return;
+    setSyncError(null);
+    try {
+      const payload = buildMissingSrWebhookPayload(
+        activePreset.name,
+        filterLabel,
+        missingRaiders,
+        softresUrl,
+        officerName,
+      );
+      await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+    } catch (err) {
+      setSyncError(
+        err instanceof Error ? err.message : 'Failed to send SR reminder to Discord',
       );
       throw err;
     }
@@ -1561,6 +1646,31 @@ export function App() {
                 {raiders.length}
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('loot')}
+              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+                activeTab === 'loot'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              <Gavel size={13} />
+              Loot &amp; Soft-Res
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                  softresConfig.entries.length > 0 &&
+                  softresAnalysis.allDraftedMissingSr.length === 0 &&
+                  softresAnalysis.totalDraftedCount > 0
+                    ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                    : 'bg-[#1e1f22] text-[#b5bac1]'
+                }`}
+              >
+                {softresConfig.entries.length > 0
+                  ? `${softresAnalysis.draftedWithSrCount}/${softresAnalysis.totalDraftedCount}`
+                  : 'Rules'}
+              </span>
+            </button>
           </div>
 
           {/* Raid Night Preset Switcher */}
@@ -1691,6 +1801,19 @@ export function App() {
             onSwitchToDraft={() => setActiveTab('draft')}
           />
         </div>
+      ) : activeTab === 'loot' ? (
+        <div className="flex-1">
+          <LootSoftResTab
+            config={softresConfig}
+            raidGroups={raidGroups}
+            raiderMap={raiderMap}
+            canEdit={canEdit}
+            hasDiscordWebhook={hasDiscordWebhook}
+            isSupabaseConfigured={isSupabaseConfigured}
+            onUpdateConfig={handleUpdateSoftresConfig}
+            onPingMissingDiscord={handlePingMissingSrDiscord}
+          />
+        </div>
       ) : (
         <main className="mx-auto grid w-full max-w-[1720px] flex-1 grid-cols-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           <RosterSidebar
@@ -1790,6 +1913,10 @@ export function App() {
                   raidSize={raidSize}
                   raiderMap={raiderMap}
                   altConflicts={nightAltConflicts}
+                  playerSrMap={softresAnalysis.playerSrMap}
+                  softresUrl={
+                    softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl
+                  }
                   isActiveTarget={raid.id === effectiveActiveRaidId}
                   selectedPoolRaiderId={selectedPoolRaiderId}
                   compactBuffs={raidSize === 10 && groupCount >= 2}

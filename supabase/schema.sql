@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS public.raid_plans (
   raid_size INTEGER NOT NULL DEFAULT 10 CHECK (raid_size IN (10, 20, 40)),
   group_count INTEGER NOT NULL DEFAULT 2 CHECK (group_count BETWEEN 1 AND 8),
   bench_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  softres_config JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_by TEXT NOT NULL DEFAULT 'System',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS public.raid_plans (
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Main Raid';
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS bench_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS softres_config JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.raid_plans ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS public.guild_secrets (
@@ -865,6 +867,28 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.save_softres_config(
+  p_plan_id TEXT,
+  p_passcode TEXT,
+  p_officer_name TEXT,
+  p_softres_config JSONB
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  PERFORM public._assert_officer_passcode('default', p_passcode);
+
+  UPDATE public.raid_plans
+  SET softres_config = COALESCE(p_softres_config, '{}'::jsonb),
+      updated_by = COALESCE(NULLIF(trim(p_officer_name), ''), 'Officer'),
+      updated_at = NOW()
+  WHERE id = COALESCE(NULLIF(trim(p_plan_id), ''), 'default');
+END;
+$$;
+
 GRANT EXECUTE ON FUNCTION public.verify_officer_passcode(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_officer_passcode(TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.has_discord_webhook(TEXT) TO anon, authenticated;
@@ -882,5 +906,6 @@ GRANT EXECUTE ON FUNCTION public.delete_raid_preset(TEXT, TEXT) TO anon, authent
 GRANT EXECUTE ON FUNCTION public.replace_entire_plan(TEXT, TEXT, TEXT, INTEGER, INTEGER, JSONB, JSONB, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.log_raid_history(TEXT, TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_raid_history(TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_softres_config(TEXT, TEXT, TEXT, JSONB) TO anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';

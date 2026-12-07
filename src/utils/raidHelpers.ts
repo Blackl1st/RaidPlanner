@@ -733,6 +733,9 @@ export function buildRaidDiscordEmbed(
     nightTitle?: string;
     officerName?: string;
     benchIds?: string[];
+    softresUrl?: string;
+    softresLocked?: boolean;
+    cutoffNote?: string;
   },
 ): Record<string, unknown> {
   const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
@@ -794,6 +797,14 @@ export function buildRaidDiscordEmbed(
     });
   }
 
+  if (options?.softresUrl) {
+    fields.push({
+      name: options.softresLocked ? '🎲 Soft-Reserves (Locked)' : '🎲 Soft-Reserves',
+      value: `[Reserve Loot on Softres.it](${options.softresUrl})${options.cutoffNote ? ` · ${options.cutoffNote}` : ''}`,
+      inline: false,
+    });
+  }
+
   const missingCore = metrics.buffs
     .filter(
       (b) =>
@@ -842,6 +853,12 @@ export function buildDiscordWebhookPayloads(
   raidSize: RaidSize,
   benchIds: string[] = [],
   officerName?: string,
+  softresOptions?: {
+    softresUrl?: string;
+    raidUrls?: Record<string, string>;
+    locked?: boolean;
+    cutoffNote?: string;
+  },
 ): Record<string, unknown>[] {
   const nonEmptyRaids = raidGroups.filter((g) => g.slots.some(Boolean));
   const targetRaids = nonEmptyRaids.length > 0 ? nonEmptyRaids : raidGroups.slice(0, 1);
@@ -851,6 +868,10 @@ export function buildDiscordWebhookPayloads(
       nightTitle: presetName,
       officerName,
       benchIds: idx === targetRaids.length - 1 ? benchIds : [],
+      softresUrl:
+        softresOptions?.raidUrls?.[raid.id] || softresOptions?.softresUrl,
+      softresLocked: softresOptions?.locked,
+      cutoffNote: softresOptions?.cutoffNote,
     }),
   );
 
@@ -899,6 +920,11 @@ export function buildSingleRaidWebhookPayload(
   raidSize: RaidSize,
   officerName?: string,
   nightTitle?: string,
+  softresOptions?: {
+    softresUrl?: string;
+    locked?: boolean;
+    cutoffNote?: string;
+  },
 ): Record<string, unknown> {
   return {
     username: '<Smilers> Raid Planner',
@@ -906,7 +932,42 @@ export function buildSingleRaidWebhookPayload(
       buildRaidDiscordEmbed(raid, raiderMap, raidSize, {
         nightTitle,
         officerName,
+        softresUrl: softresOptions?.softresUrl,
+        softresLocked: softresOptions?.locked,
+        cutoffNote: softresOptions?.cutoffNote,
       }),
+    ],
+  };
+}
+
+export function buildMissingSrWebhookPayload(
+  presetName: string,
+  filterLabel: string,
+  missingRaiders: Raider[],
+  softresUrl?: string,
+  officerName?: string,
+): Record<string, unknown> {
+  const names = missingRaiders.map((r) => `**${r.name}**`).join(', ');
+  return {
+    username: '<Smilers> Raid Planner',
+    embeds: [
+      {
+        title: `🎲 Soft-Res Reminder — ${presetName} (${filterLabel})`,
+        color: 0xf59e0b,
+        description: [
+          `Still waiting on Soft-Reserves from **${missingRaiders.length}** drafted ${missingRaiders.length === 1 ? 'raider' : 'raiders'}:`,
+          names,
+          softresUrl ? `\n🔗 **[Submit Your Soft-Reserves on Softres.it](${softresUrl})**` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        footer: {
+          text: officerName
+            ? `Reminder sent by ${officerName} · Import ready for Gargul`
+            : 'Import ready for Gargul',
+        },
+        timestamp: new Date().toISOString(),
+      },
     ],
   };
 }
