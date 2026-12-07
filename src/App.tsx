@@ -1,7 +1,11 @@
 import {
+  CalendarPlus,
+  Check,
   Cloud,
   CloudOff,
+  Copy,
   Download,
+  Edit3,
   Eraser,
   LayoutGrid,
   Lock,
@@ -26,34 +30,45 @@ import { isFlexActive, RAID_SIZE_META, SAMPLE_20_ROSTER } from './data/wowForeve
 import {
   changeOfficerPasscode,
   DEFAULT_PLAN_ID,
-  fetchCloudPlan,
+  fetchCloudGuild,
   isSupabaseConfigured,
   type OnlinePresence,
+  rpcCreateRaidPreset,
   rpcDeleteRaider,
+  rpcDeleteRaidPreset,
+  rpcRenameRaidPreset,
   rpcReplaceEntirePlan,
   rpcSaveRaidGroups,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
-  subscribeToCloudPlan,
+  subscribeToCloudGuild,
   verifyOfficerPasscode,
 } from './lib/supabaseSync';
-import type { DragPayload, Raider, RaidGroup, RaidSize } from './types';
+import type { DragPayload, Raider, RaidGroup, RaidPreset, RaidSize } from './types';
 import {
   autoBalanceDraft,
-  createEmptyRaidGroup,
   createId,
+  createRaidPreset,
+  formatAllRaidsDiscordMarkdown,
   syncRaidGroups,
 } from './utils/raidHelpers';
 
-const STORAGE_KEY = 'wow_forever_raid_planner_v1';
+const STORAGE_KEY_V2 = 'wow_forever_raid_planner_v2';
+const STORAGE_KEY_V1 = 'wow_forever_raid_planner_v1';
 const OFFICER_AUTH_KEY = 'wow_forever_officer_auth_v1';
 
-interface SavedState {
+interface SavedStateV2 {
   raiders: Raider[];
-  raidSize: RaidSize;
-  groupCount: number;
-  raidGroups: RaidGroup[];
+  presets: RaidPreset[];
+  activePresetId: string;
+}
+
+interface LegacySavedStateV1 {
+  raiders?: Raider[];
+  raidSize?: RaidSize;
+  groupCount?: number;
+  raidGroups?: RaidGroup[];
 }
 
 interface SavedOfficerAuth {
@@ -61,11 +76,53 @@ interface SavedOfficerAuth {
   passcode: string;
 }
 
-function loadInitialState(): SavedState {
+function normalizePresets(rawPresets: RaidPreset[], validIds: Set<string>): RaidPreset[] {
+  if (!Array.isArray(rawPresets) || rawPresets.length === 0) {
+    return [createRaidPreset('Main Raid', 10, 2, 'default')];
+  }
+  return rawPresets.map((p, idx) => {
+    const raidSize: RaidSize =
+      p.raidSize === 10 || p.raidSize === 20 || p.raidSize === 40 ? p.raidSize : 10;
+    const groupCount =
+      typeof p.groupCount === 'number' && p.groupCount >= 1 && p.groupCount <= 8
+        ? p.groupCount
+        : 2;
+    return {
+      ...p,
+      id: p.id || (idx === 0 ? 'default' : createId('plan')),
+      name: p.name?.trim() || `Raid Night ${idx + 1}`,
+      raidSize,
+      groupCount,
+      raidGroups: syncRaidGroups(
+        Array.isArray(p.raidGroups) ? p.raidGroups : [],
+        groupCount,
+        raidSize,
+        validIds,
+      ),
+    };
+  });
+}
+
+function loadInitialState(): SavedStateV2 {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SavedState>;
+    const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as Partial<SavedStateV2>;
+      const raiders = Array.isArray(parsed.raiders) ? parsed.raiders : [];
+      const validIds = new Set(raiders.map((r) => r.id));
+      const presets = normalizePresets(parsed.presets ?? [], validIds);
+      const activePresetId = presets.some((p) => p.id === parsed.activePresetId)
+        ? parsed.activePresetId!
+        : presets[0].id;
+      return { raiders, presets, activePresetId };
+    }
+
+    // Migrate cleanly from v1 storage if present
+    const rawV1 = localStorage.getItem(STORAGE_KEY_V1);
+    if (rawV1) {
+      const parsed = JSON.parse(rawV1) as LegacySavedStateV1;
+      const raiders = Array.isArray(parsed.raiders) ? parsed.raiders : [];
+      const validIds = new Set(raiders.map((r) => r.id));
       const raidSize: RaidSize =
         parsed.raidSize === 10 || parsed.raidSize === 20 || parsed.raidSize === 40
           ? parsed.raidSize
@@ -76,24 +133,30 @@ function loadInitialState(): SavedState {
         parsed.groupCount <= 8
           ? parsed.groupCount
           : 2;
-      const raiders = Array.isArray(parsed.raiders) ? parsed.raiders : [];
-      const validIds = new Set(raiders.map((r) => r.id));
       const raidGroups = syncRaidGroups(
         Array.isArray(parsed.raidGroups) ? parsed.raidGroups : [],
         groupCount,
         raidSize,
         validIds,
       );
-      return { raiders, raidSize, groupCount, raidGroups };
+      const preset: RaidPreset = {
+        id: 'default',
+        name: 'Main Raid',
+        raidSize,
+        groupCount,
+        raidGroups,
+      };
+      return { raiders, presets: [preset], activePresetId: preset.id };
     }
   } catch {
     // Fallback to clean state
   }
+
+  const defaultPreset = createRaidPreset('Main Raid', 10, 2, 'default');
   return {
     raiders: [],
-    raidSize: 10,
-    groupCount: 2,
-    raidGroups: [createEmptyRaidGroup(0, 10), createEmptyRaidGroup(1, 10)],
+    presets: [defaultPreset],
+    activePresetId: defaultPreset.id,
   };
 }
 
@@ -117,20 +180,32 @@ function loadSavedOfficerAuth(): SavedOfficerAuth | null {
 }
 
 export function App() {
-  const [initial] = useState<SavedState>(() => loadInitialState());
+  const [initial] = useState<SavedStateV2>(() => loadInitialState());
   const [raiders, setRaiders] = useState<Raider[]>(initial.raiders);
-  const [raidSize, setRaidSize] = useState<RaidSize>(initial.raidSize);
-  const [groupCount, setGroupCount] = useState<number>(initial.groupCount);
-  const [raidGroups, setRaidGroups] = useState<RaidGroup[]>(initial.raidGroups);
+  const [presets, setPresets] = useState<RaidPreset[]>(initial.presets);
+  const [activePresetId, setActivePresetId] = useState<string>(initial.activePresetId);
+
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === activePresetId) ?? presets[0],
+    [presets, activePresetId],
+  );
+  const raidSize = activePreset.raidSize;
+  const groupCount = activePreset.groupCount;
+  const raidGroups = activePreset.raidGroups;
 
   const [activeRaidId, setActiveRaidId] = useState<string>(
-    initial.raidGroups[0]?.id ?? '',
+    activePreset.raidGroups[0]?.id ?? '',
   );
   const [selectedPoolRaiderId, setSelectedPoolRaiderId] = useState<string | null>(
     null,
   );
   const [activeTab, setActiveTab] = useState<'draft' | 'roster'>('draft');
   const [, setDraggingPayload] = useState<DragPayload | null>(null);
+
+  // Preset rename / create UI
+  const [editingPresetName, setEditingPresetName] = useState(false);
+  const [draftPresetName, setDraftPresetName] = useState('');
+  const [copiedAllDiscord, setCopiedAllDiscord] = useState(false);
 
   const [showImportExport, setShowImportExport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
@@ -151,8 +226,6 @@ export function App() {
     'local' | 'connecting' | 'synced' | 'saving' | 'error'
   >(isSupabaseConfigured ? 'connecting' : 'local');
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [lastUpdatedBy, setLastUpdatedBy] = useState<string | null>(null);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [presence, setPresence] = useState<OnlinePresence>({
     total: 1,
     officers: 0,
@@ -166,35 +239,29 @@ export function App() {
 
   // Persist to localStorage as local cache / offline fallback
   useEffect(() => {
-    const payload: SavedState = { raiders, raidSize, groupCount, raidGroups };
+    const payload: SavedStateV2 = { raiders, presets, activePresetId };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
     } catch {
       // ignore storage quota errors
     }
-  }, [raiders, raidSize, groupCount, raidGroups]);
+  }, [raiders, presets, activePresetId]);
 
-  const applyCloudSnapshot = useCallback(async () => {
+  const applyCloudGuild = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     try {
-      const snap = await fetchCloudPlan(DEFAULT_PLAN_ID);
-      if (!snap) {
+      const snap = await fetchCloudGuild();
+      if (!snap || snap.presets.length === 0) {
         setSyncStatus('synced');
         return;
       }
       const validIds = new Set(snap.raiders.map((r) => r.id));
-      const syncedGroups = syncRaidGroups(
-        snap.raidGroups,
-        snap.groupCount,
-        snap.raidSize,
-        validIds,
-      );
+      const normalized = normalizePresets(snap.presets, validIds);
       setRaiders(snap.raiders);
-      setRaidSize(snap.raidSize);
-      setGroupCount(snap.groupCount);
-      setRaidGroups(syncedGroups);
-      setLastUpdatedBy(snap.updatedBy);
-      setLastUpdatedAt(snap.updatedAt);
+      setPresets(normalized);
+      setActivePresetId((curr) =>
+        normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
+      );
       setSyncError(null);
       setSyncStatus('synced');
     } catch (err) {
@@ -208,26 +275,20 @@ export function App() {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
 
-    fetchCloudPlan(DEFAULT_PLAN_ID)
+    fetchCloudGuild()
       .then((snap) => {
         if (cancelled) return;
-        if (!snap) {
+        if (!snap || snap.presets.length === 0) {
           setSyncStatus('synced');
           return;
         }
         const validIds = new Set(snap.raiders.map((r) => r.id));
-        const syncedGroups = syncRaidGroups(
-          snap.raidGroups,
-          snap.groupCount,
-          snap.raidSize,
-          validIds,
-        );
+        const normalized = normalizePresets(snap.presets, validIds);
         setRaiders(snap.raiders);
-        setRaidSize(snap.raidSize);
-        setGroupCount(snap.groupCount);
-        setRaidGroups(syncedGroups);
-        setLastUpdatedBy(snap.updatedBy);
-        setLastUpdatedAt(snap.updatedAt);
+        setPresets(normalized);
+        setActivePresetId((curr) =>
+          normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
+        );
         setSyncError(null);
         setSyncStatus('synced');
       })
@@ -264,8 +325,7 @@ export function App() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
-    const unsubscribe = subscribeToCloudPlan(
-      DEFAULT_PLAN_ID,
+    const unsubscribe = subscribeToCloudGuild(
       {
         name: isUnlocked ? officerName : 'Raider (Read-Only)',
         isOfficer: isUnlocked,
@@ -277,7 +337,7 @@ export function App() {
         }
         remoteDebounceRef.current = window.setTimeout(() => {
           if (pendingWritesRef.current === 0) {
-            void applyCloudSnapshot();
+            void applyCloudGuild();
           }
         }, 120);
       },
@@ -297,7 +357,16 @@ export function App() {
       }
       unsubscribe();
     };
-  }, [applyCloudSnapshot, isUnlocked, officerName]);
+  }, [applyCloudGuild, isUnlocked, officerName]);
+
+  const updateActivePreset = useCallback(
+    (updater: (preset: RaidPreset) => RaidPreset) => {
+      setPresets((prev) =>
+        prev.map((p) => (p.id === activePreset.id ? updater(p) : p)),
+      );
+    },
+    [activePreset.id],
+  );
 
   const runCloudWrite = useCallback(
     async (fn: () => Promise<void>) => {
@@ -307,8 +376,14 @@ export function App() {
       setSyncError(null);
       try {
         await fn();
-        setLastUpdatedBy(officerName);
-        setLastUpdatedAt(new Date().toISOString());
+        const nowIso = new Date().toISOString();
+        setPresets((prev) =>
+          prev.map((p) =>
+            p.id === activePreset.id
+              ? { ...p, updatedBy: officerName, updatedAt: nowIso }
+              : p,
+          ),
+        );
         setSyncStatus('synced');
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Cloud sync failed';
@@ -321,13 +396,13 @@ export function App() {
           localStorage.removeItem(OFFICER_AUTH_KEY);
           setShowOfficerModal(true);
         } else {
-          void applyCloudSnapshot();
+          void applyCloudGuild();
         }
       } finally {
         pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
       }
     },
-    [applyCloudSnapshot, isUnlocked, officerName, officerPasscode],
+    [activePreset.id, applyCloudGuild, isUnlocked, officerName, officerPasscode],
   );
 
   const handleUnlockOfficer = async (
@@ -375,7 +450,7 @@ export function App() {
   const handlePushLocalToCloud = async () => {
     await runCloudWrite(() =>
       rpcReplaceEntirePlan(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         raidSize,
@@ -418,15 +493,75 @@ export function App() {
   const totalSlots = raidSize * groupCount;
   const totalDrafted = assignedRaiderToRaidName.size;
 
+  // Preset Management Handlers
+  const handleCreatePreset = () => {
+    if (!canEdit) return;
+    const nextNum = presets.length + 1;
+    const newPreset = createRaidPreset(`Raid Night ${nextNum}`, raidSize, groupCount);
+    setPresets((prev) => [...prev, newPreset]);
+    setActivePresetId(newPreset.id);
+    setDraftPresetName(newPreset.name);
+    setEditingPresetName(true);
+    setSelectedPoolRaiderId(null);
+
+    void runCloudWrite(() =>
+      rpcCreateRaidPreset(officerPasscode, officerName, newPreset),
+    );
+  };
+
+  const handleCommitPresetRename = () => {
+    if (!canEdit) {
+      setEditingPresetName(false);
+      return;
+    }
+    const trimmed = draftPresetName.trim();
+    if (trimmed && trimmed !== activePreset.name) {
+      updateActivePreset((p) => ({ ...p, name: trimmed }));
+      void runCloudWrite(() =>
+        rpcRenameRaidPreset(officerPasscode, officerName, activePreset.id, trimmed),
+      );
+    }
+    setEditingPresetName(false);
+  };
+
+  const handleDeletePreset = () => {
+    if (!canEdit || presets.length <= 1 || activePreset.id === 'default') return;
+    const deletingId = activePreset.id;
+    const remaining = presets.filter((p) => p.id !== deletingId);
+    setPresets(remaining);
+    setActivePresetId(remaining[0].id);
+    setSelectedPoolRaiderId(null);
+    void runCloudWrite(() => rpcDeleteRaidPreset(officerPasscode, deletingId));
+  };
+
+  const handleCopyAllDiscord = async () => {
+    const md = formatAllRaidsDiscordMarkdown(
+      activePreset.name,
+      raidGroups,
+      raiderMap,
+      raidSize,
+    );
+    try {
+      await navigator.clipboard.writeText(md);
+      setCopiedAllDiscord(true);
+      setTimeout(() => setCopiedAllDiscord(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const handleChangeRaidSize = (nextSize: RaidSize) => {
     if (!canEdit || nextSize === raidSize) return;
     const validIds = new Set(raiders.map((r) => r.id));
     const nextGroups = syncRaidGroups(raidGroups, groupCount, nextSize, validIds);
-    setRaidSize(nextSize);
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({
+      ...p,
+      raidSize: nextSize,
+      raidGroups: nextGroups,
+    }));
     void runCloudWrite(() =>
       rpcUpdatePlanConfig(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         nextSize,
@@ -442,11 +577,14 @@ export function App() {
     if (clamped === groupCount) return;
     const validIds = new Set(raiders.map((r) => r.id));
     const nextGroups = syncRaidGroups(raidGroups, clamped, raidSize, validIds);
-    setGroupCount(clamped);
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({
+      ...p,
+      groupCount: clamped,
+      raidGroups: nextGroups,
+    }));
     void runCloudWrite(() =>
       rpcUpdatePlanConfig(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         raidSize,
@@ -461,7 +599,7 @@ export function App() {
     const next: Raider = { ...input, id: createId('raider') };
     setRaiders((prev) => [...prev, next]);
     void runCloudWrite(() =>
-      rpcUpsertRaider(DEFAULT_PLAN_ID, officerPasscode, officerName, next),
+      rpcUpsertRaider(activePreset.id, officerPasscode, officerName, next),
     );
   };
 
@@ -471,7 +609,7 @@ export function App() {
     if (created.length === 0) return;
     setRaiders((prev) => [...prev, ...created]);
     void runCloudWrite(() =>
-      rpcUpsertRaidersBulk(DEFAULT_PLAN_ID, officerPasscode, officerName, created),
+      rpcUpsertRaidersBulk(activePreset.id, officerPasscode, officerName, created),
     );
   };
 
@@ -484,7 +622,7 @@ export function App() {
     if (fresh.length > 0) {
       setRaiders((prev) => [...prev, ...fresh]);
       void runCloudWrite(() =>
-        rpcUpsertRaidersBulk(DEFAULT_PLAN_ID, officerPasscode, officerName, fresh),
+        rpcUpsertRaidersBulk(activePreset.id, officerPasscode, officerName, fresh),
       );
     }
   };
@@ -492,7 +630,10 @@ export function App() {
   const handleUpdateRaider = (
     raiderId: string,
     updates: Partial<
-      Pick<Raider, 'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes'>
+      Pick<
+        Raider,
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'status' | 'onyAttuned'
+      >
     >,
   ) => {
     if (!canEdit) return;
@@ -501,7 +642,7 @@ export function App() {
     const updated = { ...target, ...updates };
     setRaiders((prev) => prev.map((r) => (r.id === raiderId ? updated : r)));
     void runCloudWrite(() =>
-      rpcUpsertRaider(DEFAULT_PLAN_ID, officerPasscode, officerName, updated),
+      rpcUpsertRaider(activePreset.id, officerPasscode, officerName, updated),
     );
   };
 
@@ -518,7 +659,7 @@ export function App() {
     const updated: Raider = { ...target, flexInSizes: nextSizes };
     setRaiders((prev) => prev.map((r) => (r.id === raiderId ? updated : r)));
     void runCloudWrite(() =>
-      rpcUpsertRaider(DEFAULT_PLAN_ID, officerPasscode, officerName, updated),
+      rpcUpsertRaider(activePreset.id, officerPasscode, officerName, updated),
     );
   };
 
@@ -535,10 +676,10 @@ export function App() {
       if (emptyIdx === -1) return;
       target.slots[emptyIdx] = raiderId;
     }
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         nextGroups.map((group, position) => ({ group, position })),
@@ -548,44 +689,60 @@ export function App() {
 
   const handleDeleteRaider = (raiderId: string) => {
     if (!canEdit) return;
-    const nextGroups = raidGroups.map((g) => ({
-      ...g,
-      slots: g.slots.map((id) => (id === raiderId ? null : id)),
-    }));
     setRaiders((prev) => prev.filter((r) => r.id !== raiderId));
-    setRaidGroups(nextGroups);
+    setPresets((prev) =>
+      prev.map((p) => ({
+        ...p,
+        raidGroups: p.raidGroups.map((g) => ({
+          ...g,
+          slots: g.slots.map((id) => (id === raiderId ? null : id)),
+        })),
+      })),
+    );
     if (selectedPoolRaiderId === raiderId) {
       setSelectedPoolRaiderId(null);
     }
+    const nextActiveGroups = raidGroups.map((g) => ({
+      ...g,
+      slots: g.slots.map((id) => (id === raiderId ? null : id)),
+    }));
     void runCloudWrite(() =>
       rpcDeleteRaider(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         raiderId,
-        nextGroups,
+        nextActiveGroups,
       ),
     );
   };
 
   const handleClearEntireRoster = () => {
     if (!canEdit) return;
-    const clearedGroups = raidGroups.map((g) => ({
+    const clearedActiveGroups = raidGroups.map((g) => ({
       ...g,
       slots: Array<string | null>(raidSize).fill(null),
     }));
     setRaiders([]);
-    setRaidGroups(clearedGroups);
+    setPresets((prev) =>
+      prev.map((p) => ({
+        ...p,
+        raidGroups: p.raidGroups.map((g) => ({
+          ...g,
+          slots: Array<string | null>(p.raidSize).fill(null),
+        })),
+      })),
+    );
     setSelectedPoolRaiderId(null);
     void runCloudWrite(() =>
       rpcReplaceEntirePlan(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         raidSize,
         groupCount,
         [],
-        clearedGroups,
+        clearedActiveGroups,
       ),
     );
   };
@@ -594,10 +751,10 @@ export function App() {
     if (!canEdit) return;
     const nextGroups = raidGroups.map((g) => (g.id === raidId ? { ...g, name } : g));
     const idx = nextGroups.findIndex((g) => g.id === raidId);
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     if (idx !== -1) {
       void runCloudWrite(() =>
-        rpcSaveRaidGroups(DEFAULT_PLAN_ID, officerPasscode, officerName, [
+        rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
           { group: nextGroups[idx], position: idx },
         ]),
       );
@@ -612,10 +769,10 @@ export function App() {
         : g,
     );
     const idx = nextGroups.findIndex((g) => g.id === raidId);
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     if (idx !== -1) {
       void runCloudWrite(() =>
-        rpcSaveRaidGroups(DEFAULT_PLAN_ID, officerPasscode, officerName, [
+        rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
           { group: nextGroups[idx], position: idx },
         ]),
       );
@@ -628,10 +785,10 @@ export function App() {
       ...g,
       slots: Array<string | null>(raidSize).fill(null),
     }));
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         nextGroups.map((group, position) => ({ group, position })),
@@ -642,11 +799,11 @@ export function App() {
   const handleAutoBalance = () => {
     if (!canEdit) return;
     const nextGroups = autoBalanceDraft(raiders, raidGroups, raidSize);
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     setSelectedPoolRaiderId(null);
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         nextGroups.map((group, position) => ({ group, position })),
@@ -696,12 +853,12 @@ export function App() {
     }
 
     targetGroup.slots[targetSlotIndex] = payload.raiderId;
-    setRaidGroups(next);
+    updateActivePreset((p) => ({ ...p, raidGroups: next }));
     setSelectedPoolRaiderId(null);
 
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         Array.from(changedIndices).map((position) => ({
@@ -746,14 +903,14 @@ export function App() {
     });
 
     next[fallbackIdx].slots[emptySlot] = raiderId;
-    setRaidGroups(next);
+    updateActivePreset((p) => ({ ...p, raidGroups: next }));
     if (selectedPoolRaiderId === raiderId) {
       setSelectedPoolRaiderId(null);
     }
 
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
-        DEFAULT_PLAN_ID,
+        activePreset.id,
         officerPasscode,
         officerName,
         Array.from(changedIndices).map((position) => ({
@@ -775,10 +932,10 @@ export function App() {
         : g,
     );
     const idx = nextGroups.findIndex((g) => g.id === raidId);
-    setRaidGroups(nextGroups);
+    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     if (idx !== -1) {
       void runCloudWrite(() =>
-        rpcSaveRaidGroups(DEFAULT_PLAN_ID, officerPasscode, officerName, [
+        rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
           { group: nextGroups[idx], position: idx },
         ]),
       );
@@ -797,7 +954,7 @@ export function App() {
   };
 
   const openExportModal = () => {
-    const data: SavedState = { raiders, raidSize, groupCount, raidGroups };
+    const data = { raiders, raidSize, groupCount, raidGroups, presets, activePresetId };
     setJsonInput(JSON.stringify(data, null, 2));
     setJsonError(null);
     setCopiedNotice(false);
@@ -817,37 +974,57 @@ export function App() {
   const handleImportJson = () => {
     if (!canEdit) return;
     try {
-      const parsed = JSON.parse(jsonInput) as Partial<SavedState>;
+      const parsed = JSON.parse(jsonInput) as Partial<SavedStateV2 & LegacySavedStateV1>;
       if (!Array.isArray(parsed.raiders)) {
         setJsonError('JSON must include a "raiders" array.');
         return;
       }
-      const nextSize: RaidSize =
-        parsed.raidSize === 10 || parsed.raidSize === 20 || parsed.raidSize === 40
-          ? parsed.raidSize
-          : raidSize;
-      const nextCount =
-        typeof parsed.groupCount === 'number' &&
-        parsed.groupCount >= 1 &&
-        parsed.groupCount <= 8
-          ? parsed.groupCount
-          : groupCount;
       const validIds = new Set(parsed.raiders.map((r) => r.id));
-      const nextGroups = syncRaidGroups(
-        Array.isArray(parsed.raidGroups) ? parsed.raidGroups : [],
-        nextCount,
-        nextSize,
-        validIds,
-      );
-      setRaiders(parsed.raiders);
-      setRaidSize(nextSize);
-      setGroupCount(nextCount);
-      setRaidGroups(nextGroups);
+      let nextGroups: RaidGroup[];
+      let nextSize: RaidSize = raidSize;
+      let nextCount = groupCount;
+
+      if (Array.isArray(parsed.presets) && parsed.presets.length > 0) {
+        const normalized = normalizePresets(parsed.presets, validIds);
+        setRaiders(parsed.raiders);
+        setPresets(normalized);
+        const nextActive = normalized.some((p) => p.id === parsed.activePresetId)
+          ? normalized.find((p) => p.id === parsed.activePresetId)!
+          : normalized[0];
+        setActivePresetId(nextActive.id);
+        nextSize = nextActive.raidSize;
+        nextCount = nextActive.groupCount;
+        nextGroups = nextActive.raidGroups;
+      } else {
+        nextSize =
+          parsed.raidSize === 10 || parsed.raidSize === 20 || parsed.raidSize === 40
+            ? parsed.raidSize
+            : raidSize;
+        nextCount =
+          typeof parsed.groupCount === 'number' &&
+          parsed.groupCount >= 1 &&
+          parsed.groupCount <= 8
+            ? parsed.groupCount
+            : groupCount;
+        nextGroups = syncRaidGroups(
+          Array.isArray(parsed.raidGroups) ? parsed.raidGroups : [],
+          nextCount,
+          nextSize,
+          validIds,
+        );
+        setRaiders(parsed.raiders);
+        updateActivePreset((p) => ({
+          ...p,
+          raidSize: nextSize,
+          groupCount: nextCount,
+          raidGroups: nextGroups,
+        }));
+      }
       setShowImportExport(false);
 
       void runCloudWrite(() =>
         rpcReplaceEntirePlan(
-          DEFAULT_PLAN_ID,
+          activePreset.id,
           officerPasscode,
           officerName,
           nextSize,
@@ -892,7 +1069,6 @@ export function App() {
 
           {/* Raid Size + Group Split Controls */}
           <div className="flex flex-wrap items-center gap-3">
-            {/* Raid Size Selector */}
             <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-[#090c12] p-1">
               {([10, 20, 40] as RaidSize[]).map((size) => {
                 const meta = RAID_SIZE_META[size];
@@ -916,7 +1092,6 @@ export function App() {
               })}
             </div>
 
-            {/* Number of Raid Groups */}
             <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#090c12] px-3 py-1.5">
               <span className="text-xs font-medium text-slate-400">Raids:</span>
               <button
@@ -942,7 +1117,6 @@ export function App() {
               </button>
             </div>
 
-            {/* Capacity Summary Pill */}
             <div className="rounded-xl border border-slate-800 bg-[#090c12] px-3 py-1.5 text-xs">
               <span className="font-bold text-slate-200">
                 ({groupCount}) × {raidSize}-Man
@@ -1013,6 +1187,21 @@ export function App() {
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={handleCopyAllDiscord}
+              disabled={totalDrafted === 0}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${
+                copiedAllDiscord
+                  ? 'border-emerald-500/45 bg-emerald-500/20 text-emerald-200'
+                  : 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25'
+              }`}
+              title="Copy all raids in this night as formatted Discord Markdown"
+            >
+              {copiedAllDiscord ? <Check size={13} /> : <Copy size={13} />}
+              {copiedAllDiscord ? 'Copied Discord!' : 'Copy Discord'}
+            </button>
+
             {canEdit && (
               <>
                 <button
@@ -1020,7 +1209,7 @@ export function App() {
                   onClick={handleAutoBalance}
                   disabled={raiders.length === 0}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-40"
-                  title="Automatically distribute raiders across raid groups balancing tanks, healers, and buffs"
+                  title="Distribute Confirmed & Tentative raiders across splits balancing roles and buffs"
                 >
                   <Wand2 size={13} />
                   Auto-Balance
@@ -1063,44 +1252,129 @@ export function App() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-2 border-t border-slate-800/70 px-4 pt-2 sm:px-6">
-          <button
-            type="button"
-            onClick={() => setActiveTab('draft')}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
-              activeTab === 'draft'
-                ? 'border-amber-400 text-amber-300'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <LayoutGrid size={14} />
-            Raid Draft
-            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
-              {totalDrafted}/{totalSlots}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('roster')}
-            className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
-              activeTab === 'roster'
-                ? 'border-amber-400 text-amber-300'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Users size={14} />
-            Guild Roster
-            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
-              {raiders.length}
-            </span>
-          </button>
+        {/* Navigation Tabs + Raid Night Presets Bar */}
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-3 border-t border-slate-800/70 px-4 pt-2 sm:px-6">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('draft')}
+              className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
+                activeTab === 'draft'
+                  ? 'border-amber-400 text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <LayoutGrid size={14} />
+              Raid Draft
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
+                {totalDrafted}/{totalSlots}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('roster')}
+              className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
+                activeTab === 'roster'
+                  ? 'border-amber-400 text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Users size={14} />
+              Guild Roster
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
+                {raiders.length}
+              </span>
+            </button>
+          </div>
 
-          <div className="ml-auto mb-1 flex flex-wrap items-center gap-2">
-            {lastUpdatedBy && isSupabaseConfigured && (
+          {/* Raid Night Preset Switcher */}
+          <div className="flex flex-wrap items-center gap-1.5 border-l border-slate-800 pl-3 pb-1.5">
+            <span className="text-[11px] font-semibold text-slate-400">
+              Raid Night:
+            </span>
+
+            {editingPresetName ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleCommitPresetRename();
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  type="text"
+                  value={draftPresetName}
+                  onChange={(e) => setDraftPresetName(e.target.value)}
+                  onBlur={handleCommitPresetRename}
+                  autoFocus
+                  className="w-44 rounded-lg border border-amber-500/60 bg-slate-900 px-2 py-1 text-xs font-semibold text-slate-100 outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded bg-amber-500/20 p-1 text-amber-300 hover:bg-amber-500/30"
+                >
+                  <Check size={12} />
+                </button>
+              </form>
+            ) : (
+              <select
+                value={activePreset.id}
+                onChange={(e) => {
+                  setActivePresetId(e.target.value);
+                  setSelectedPoolRaiderId(null);
+                }}
+                className="rounded-lg border border-slate-700 bg-[#090c12] px-2.5 py-1 text-xs font-semibold text-slate-100 focus:border-amber-500/60 focus:outline-none"
+                title="Switch between saved raid night drafts"
+              >
+                {presets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.groupCount}×{p.raidSize}m)
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftPresetName(activePreset.name);
+                    setEditingPresetName(true);
+                  }}
+                  className="rounded-lg border border-slate-800 bg-slate-900/80 p-1.5 text-slate-400 hover:text-slate-100"
+                  title="Rename current raid night"
+                >
+                  <Edit3 size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreatePreset}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/70 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-slate-700"
+                  title="Create a new raid night preset sharing your guild roster"
+                >
+                  <CalendarPlus size={12} />
+                  New Night
+                </button>
+                {presets.length > 1 && activePreset.id !== 'default' && (
+                  <button
+                    type="button"
+                    onClick={handleDeletePreset}
+                    className="rounded-lg border border-slate-800 bg-slate-900/80 p-1.5 text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+                    title="Delete this raid night preset"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="ml-auto mb-1.5 flex flex-wrap items-center gap-2">
+            {activePreset.updatedBy && isSupabaseConfigured && (
               <span className="hidden md:inline text-[11px] text-slate-400">
                 Synced • Last edit by{' '}
-                <strong className="text-slate-200">{lastUpdatedBy}</strong>
+                <strong className="text-slate-200">{activePreset.updatedBy}</strong>
               </span>
             )}
             {activeFlexCount > 0 && (
@@ -1257,8 +1531,8 @@ export function App() {
         officerName={officerName}
         presence={presence}
         syncStatus={syncStatus}
-        lastUpdatedBy={lastUpdatedBy}
-        lastUpdatedAt={lastUpdatedAt}
+        lastUpdatedBy={activePreset.updatedBy ?? null}
+        lastUpdatedAt={activePreset.updatedAt ?? null}
         syncError={syncError}
         localRaiderCount={raiders.length}
         onClose={() => setShowOfficerModal(false)}

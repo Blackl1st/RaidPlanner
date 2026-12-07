@@ -1,16 +1,21 @@
 import {
   CLASS_LIST,
   doesRaiderProvideBuff,
+  getEffectiveSpecDef,
   getEffectiveSpecId,
   getRaiderRole,
+  getRaiderStatus,
   getSpecDef,
+  isFlexActive,
   WOW_CLASSES,
   WOW_FOREVER_BUFFS,
 } from '../data/wowForever';
 import type {
+  AttendanceStatus,
   RaidBuffDefinition,
   Raider,
   RaidGroup,
+  RaidPreset,
   RaidRole,
   RaidSize,
   WowClassId,
@@ -25,6 +30,23 @@ export function createEmptyRaidGroup(index: number, raidSize: RaidSize): RaidGro
     id: createId('raid'),
     name: `Raid ${index + 1}`,
     slots: Array<string | null>(raidSize).fill(null),
+  };
+}
+
+export function createRaidPreset(
+  name: string,
+  raidSize: RaidSize = 10,
+  groupCount = 2,
+  id?: string,
+): RaidPreset {
+  return {
+    id: id ?? createId('plan'),
+    name,
+    raidSize,
+    groupCount,
+    raidGroups: Array.from({ length: groupCount }, (_, i) =>
+      createEmptyRaidGroup(i, raidSize),
+    ),
   };
 }
 
@@ -235,10 +257,26 @@ export function parseBulkRaiders(rawText: string): {
       }
     }
 
+    let status: AttendanceStatus = 'confirmed';
+    if (remainder.includes('absent') || remainder.includes('out')) {
+      status = 'absent';
+    } else if (remainder.includes('bench')) {
+      status = 'bench';
+    } else if (remainder.includes('tentative') || remainder.includes('late')) {
+      status = 'tentative';
+    }
+
+    const onyAttuned =
+      remainder.includes('ony') ||
+      remainder.includes('attuned') ||
+      remainder.includes('drakefire');
+
     parsed.push({
       name,
       classId: matchedClass,
       specId: matchedSpec,
+      status,
+      ...(onyAttuned ? { onyAttuned: true } : {}),
     });
   }
 
@@ -246,7 +284,7 @@ export function parseBulkRaiders(rawText: string): {
 }
 
 /**
- * Distributes raiders evenly across raid splits while balancing roles and spreading buff classes.
+ * Distributes confirmed/tentative raiders evenly across raid splits while balancing roles and spreading buff classes.
  */
 export function autoBalanceDraft(
   raiders: Raider[],
@@ -259,12 +297,27 @@ export function autoBalanceDraft(
   }));
   if (fresh.length === 0 || raiders.length === 0) return fresh;
 
+  const eligible = raiders.filter((r) => {
+    const st = getRaiderStatus(r);
+    return st === 'confirmed' || st === 'tentative';
+  });
+  if (eligible.length === 0) return fresh;
+
   const roleOrder: RaidRole[] = ['tank', 'healer', 'melee', 'ranged'];
   const orderedPool: Raider[] = [];
   for (const role of roleOrder) {
-    const groupOfRole = raiders
+    const groupOfRole = eligible
       .filter((r) => getRaiderRole(r, raidSize) === role)
-      .sort((a, b) => a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name));
+      .sort((a, b) => {
+        const stDiff =
+          (getRaiderStatus(a) === 'confirmed' ? 0 : 1) -
+          (getRaiderStatus(b) === 'confirmed' ? 0 : 1);
+        return (
+          stDiff ||
+          a.classId.localeCompare(b.classId) ||
+          a.name.localeCompare(b.name)
+        );
+      });
     orderedPool.push(...groupOfRole);
   }
 
@@ -329,4 +382,77 @@ export function formatRaiderSummary(raider: Raider): string {
   const cls = WOW_CLASSES[raider.classId];
   const spec = getSpecDef(raider.classId, raider.specId);
   return `${raider.name} (${spec.name} ${cls.name})`;
+}
+
+export function formatRaidDiscordMarkdown(
+  raid: RaidGroup,
+  raiderMap: Map<string, Raider>,
+  raidSize: RaidSize,
+): string {
+  const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
+  const roleGroups: Array<{ role: RaidRole; label: string }> = [
+    { role: 'tank', label: '🛡️ Tanks' },
+    { role: 'healer', label: '💚 Healers' },
+    { role: 'melee', label: '⚔️ Melee DPS' },
+    { role: 'ranged', label: '🏹 Ranged DPS' },
+  ];
+
+  const lines: string[] = [];
+  lines.push(
+    `### ${raid.name} (${raidSize}-Man • ${metrics.filledCount}/${metrics.capacity})`,
+  );
+
+  for (const rg of roleGroups) {
+    const entries: string[] = [];
+    raid.slots.forEach((id, slotIdx) => {
+      if (!id) return;
+      const r = raiderMap.get(id);
+      if (!r || getRaiderRole(r, raidSize) !== rg.role) return;
+      const cls = WOW_CLASSES[r.classId];
+      const spec = getEffectiveSpecDef(r, raidSize);
+      const partyNum = Math.floor(slotIdx / 5) + 1;
+      const tags = [
+        isFlexActive(r, raidSize) ? 'FLEX' : null,
+        getRaiderStatus(r) === 'tentative' ? 'Tentative' : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      entries.push(
+        `• **${r.name}** (${spec.shortLabel} ${cls.name}) [P${partyNum}]${tags ? ` *(${tags})*` : ''}`,
+      );
+    });
+    if (entries.length > 0) {
+      lines.push(`**${rg.label} (${entries.length})**`);
+      lines.push(...entries);
+    }
+  }
+
+  const missingCore = metrics.buffs
+    .filter(
+      (b) =>
+        !b.covered &&
+        (b.buff.category === 'raid_aura' || b.buff.category === 'core_stat'),
+    )
+    .map((b) => b.buff.shortName);
+
+  lines.push(
+    missingCore.length > 0
+      ? `> Missing Raid Buffs: ${missingCore.join(', ')}`
+      : `> ✅ All raid-wide & core buffs covered`,
+  );
+
+  return lines.join('\n');
+}
+
+export function formatAllRaidsDiscordMarkdown(
+  presetName: string,
+  raidGroups: RaidGroup[],
+  raiderMap: Map<string, Raider>,
+  raidSize: RaidSize,
+): string {
+  const header = `## ⚔️ WoW: Forever — ${presetName} (${raidGroups.length} × ${raidSize}-Man)`;
+  const sections = raidGroups.map((g) =>
+    formatRaidDiscordMarkdown(g, raiderMap, raidSize),
+  );
+  return [header, ...sections].join('\n\n');
 }

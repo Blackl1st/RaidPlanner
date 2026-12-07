@@ -1,5 +1,12 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
-import type { Raider, RaidGroup, RaidSize, WowClassId } from '../types';
+import type {
+  AttendanceStatus,
+  Raider,
+  RaidGroup,
+  RaidPreset,
+  RaidSize,
+  WowClassId,
+} from '../types';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -29,13 +36,9 @@ export function getSupabaseClient(): SupabaseClient | null {
   return clientInstance;
 }
 
-export interface CloudPlanSnapshot {
-  raidSize: RaidSize;
-  groupCount: number;
+export interface CloudGuildSnapshot {
   raiders: Raider[];
-  raidGroups: RaidGroup[];
-  updatedBy: string;
-  updatedAt: string;
+  presets: RaidPreset[];
 }
 
 export interface OnlinePresence {
@@ -46,6 +49,8 @@ export interface OnlinePresence {
 
 interface DbPlanRow {
   id: string;
+  name?: string | null;
+  sort_order?: number | null;
   raid_size: number;
   group_count: number;
   updated_by: string;
@@ -60,6 +65,8 @@ interface DbRaiderRow {
   spec_id: string;
   flex_spec_id: string | null;
   flex_in_sizes: number[] | null;
+  status?: string | null;
+  ony_attuned?: boolean | null;
   note: string | null;
   created_at: string;
 }
@@ -72,77 +79,102 @@ interface DbRaidGroupRow {
   slots: Array<string | null>;
 }
 
+function toError(err: { message?: string; code?: string; details?: string }): Error {
+  const parts = [err.message, err.code ? `(${err.code})` : '', err.details].filter(Boolean);
+  return new Error(parts.join(' ') || 'Supabase request failed');
+}
+
 function mapDbRaider(row: DbRaiderRow): Raider {
   const flexSizes = row.flex_in_sizes?.filter(
     (s): s is RaidSize => s === 10 || s === 20 || s === 40,
   );
+  const status: AttendanceStatus =
+    row.status === 'tentative' ||
+    row.status === 'bench' ||
+    row.status === 'absent' ||
+    row.status === 'confirmed'
+      ? row.status
+      : 'confirmed';
+
   return {
     id: row.id,
     name: row.name,
     classId: row.class_id as WowClassId,
     specId: row.spec_id,
+    status,
+    onyAttuned: Boolean(row.ony_attuned),
     ...(row.flex_spec_id ? { flexSpecId: row.flex_spec_id } : {}),
     ...(flexSizes && flexSizes.length > 0 ? { flexInSizes: flexSizes } : {}),
     ...(row.note ? { note: row.note } : {}),
   };
 }
 
-function toError(err: { message?: string; code?: string; details?: string }): Error {
-  const parts = [err.message, err.code ? `(${err.code})` : '', err.details].filter(Boolean);
-  return new Error(parts.join(' ') || 'Supabase request failed');
-}
-
-export async function fetchCloudPlan(
-  planId = DEFAULT_PLAN_ID,
-): Promise<CloudPlanSnapshot | null> {
+export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
   const client = getSupabaseClient();
   if (!client) return null;
 
-  const [planRes, raidersRes, groupsRes] = await Promise.all([
-    client.from('raid_plans').select('*').eq('id', planId).maybeSingle(),
+  const [plansRes, raidersRes, groupsRes] = await Promise.all([
+    client
+      .from('raid_plans')
+      .select('*')
+      .order('sort_order', { ascending: true }),
     client
       .from('raiders')
       .select('*')
-      .eq('plan_id', planId)
       .order('created_at', { ascending: true }),
     client
       .from('raid_groups')
       .select('*')
-      .eq('plan_id', planId)
       .order('position', { ascending: true }),
   ]);
 
-  if (planRes.error) throw toError(planRes.error);
+  if (plansRes.error) throw toError(plansRes.error);
   if (raidersRes.error) throw toError(raidersRes.error);
   if (groupsRes.error) throw toError(groupsRes.error);
 
-  const plan = planRes.data as DbPlanRow | null;
-  if (!plan) return null;
-
-  const raidSize: RaidSize =
-    plan.raid_size === 10 || plan.raid_size === 20 || plan.raid_size === 40
-      ? plan.raid_size
-      : 10;
-
+  const planRows = (plansRes.data ?? []) as DbPlanRow[];
   const raiders = ((raidersRes.data ?? []) as DbRaiderRow[]).map(mapDbRaider);
-  const raidGroups = ((groupsRes.data ?? []) as DbRaidGroupRow[]).map((g) => ({
-    id: g.id,
-    name: g.name,
-    slots: Array.isArray(g.slots) ? g.slots : Array<string | null>(raidSize).fill(null),
-  }));
+  const groupRows = (groupsRes.data ?? []) as DbRaidGroupRow[];
 
-  return {
-    raidSize,
-    groupCount: plan.group_count,
-    raiders,
-    raidGroups,
-    updatedBy: plan.updated_by,
-    updatedAt: plan.updated_at,
-  };
+  const groupsByPlan = new Map<string, RaidGroup[]>();
+  for (const g of groupRows) {
+    const list = groupsByPlan.get(g.plan_id) ?? [];
+    list.push({
+      id: g.id,
+      name: g.name,
+      slots: Array.isArray(g.slots) ? g.slots : [],
+    });
+    groupsByPlan.set(g.plan_id, list);
+  }
+
+  const presets: RaidPreset[] = planRows.map((p) => {
+    const raidSize: RaidSize =
+      p.raid_size === 10 || p.raid_size === 20 || p.raid_size === 40
+        ? p.raid_size
+        : 10;
+    const rawGroups = groupsByPlan.get(p.id) ?? [];
+    const raidGroups = rawGroups.map((g) => ({
+      ...g,
+      slots:
+        g.slots.length === raidSize
+          ? g.slots
+          : Array.from({ length: raidSize }, (_, i) => g.slots[i] ?? null),
+    }));
+    return {
+      id: p.id,
+      name: p.name?.trim() || (p.id === 'default' ? 'Main Raid' : 'Raid Night'),
+      raidSize,
+      groupCount: p.group_count,
+      raidGroups,
+      updatedBy: p.updated_by,
+      updatedAt: p.updated_at,
+    };
+  });
+
+  return { raiders, presets };
 }
 
-export function subscribeToCloudPlan(
-  planId: string,
+export function subscribeToCloudGuild(
   presencePayload: { name: string; isOfficer: boolean },
   onRemoteChange: () => void,
   onPresenceChange: (presence: OnlinePresence) => void,
@@ -152,24 +184,24 @@ export function subscribeToCloudPlan(
   if (!client) return () => {};
 
   const presenceKey = `user_${Math.random().toString(36).slice(2, 10)}`;
-  const channel: RealtimeChannel = client.channel(`raid_plan_${planId}`, {
+  const channel: RealtimeChannel = client.channel('guild_raid_planner', {
     config: { presence: { key: presenceKey } },
   });
 
   channel
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raid_plans', filter: `id=eq.${planId}` },
+      { event: '*', schema: 'public', table: 'raid_plans' },
       () => onRemoteChange(),
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raiders', filter: `plan_id=eq.${planId}` },
+      { event: '*', schema: 'public', table: 'raiders' },
       () => onRemoteChange(),
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raid_groups', filter: `plan_id=eq.${planId}` },
+      { event: '*', schema: 'public', table: 'raid_groups' },
       () => onRemoteChange(),
     )
     .on('presence', { event: 'sync' }, () => {
@@ -318,6 +350,55 @@ export async function rpcUpdatePlanConfig(
     p_raid_size: raidSize,
     p_group_count: groupCount,
     p_groups: groups.map((g, position) => ({ ...g, position })),
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcCreateRaidPreset(
+  passcode: string,
+  officerName: string,
+  preset: RaidPreset,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('create_raid_preset', {
+    p_passcode: passcode,
+    p_officer_name: officerName,
+    p_new_plan_id: preset.id,
+    p_name: preset.name,
+    p_raid_size: preset.raidSize,
+    p_group_count: preset.groupCount,
+    p_groups: preset.raidGroups.map((g, position) => ({ ...g, position })),
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcRenameRaidPreset(
+  passcode: string,
+  officerName: string,
+  planId: string,
+  name: string,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('rename_raid_preset', {
+    p_passcode: passcode,
+    p_officer_name: officerName,
+    p_plan_id: planId,
+    p_name: name,
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcDeleteRaidPreset(
+  passcode: string,
+  planId: string,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('delete_raid_preset', {
+    p_passcode: passcode,
+    p_plan_id: planId,
   });
   if (error) throw toError(error);
 }

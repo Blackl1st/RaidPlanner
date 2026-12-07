@@ -1,4 +1,5 @@
 import type {
+  AttendanceStatus,
   ClassDefinition,
   RaidBuffDefinition,
   Raider,
@@ -150,6 +151,43 @@ export const ROLE_META: Record<
     badgeBg: 'bg-violet-500/15 border-violet-400/35 text-violet-300',
   },
 };
+
+export const ATTENDANCE_META: Record<
+  AttendanceStatus,
+  { label: string; short: string; badgeClass: string }
+> = {
+  confirmed: {
+    label: 'Confirmed',
+    short: 'In',
+    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  },
+  tentative: {
+    label: 'Tentative',
+    short: 'Tent',
+    badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
+  },
+  bench: {
+    label: 'Bench',
+    short: 'Bench',
+    badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  },
+  absent: {
+    label: 'Absent',
+    short: 'Out',
+    badgeClass: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  },
+};
+
+export const ATTENDANCE_LIST: AttendanceStatus[] = [
+  'confirmed',
+  'tentative',
+  'bench',
+  'absent',
+];
+
+export function getRaiderStatus(raider: Raider): AttendanceStatus {
+  return raider.status ?? 'confirmed';
+}
 
 export const RAID_SIZE_META: Record<
   RaidSize,
@@ -460,14 +498,16 @@ export function doesRaiderProvideBuff(
 }
 
 export const SAMPLE_20_ROSTER: Omit<Raider, 'id'>[] = [
-  { name: 'Thorgar', classId: 'warrior', specId: 'protection' },
-  { name: 'Baelen', classId: 'paladin', specId: 'protection' },
+  { name: 'Thorgar', classId: 'warrior', specId: 'protection', status: 'confirmed', onyAttuned: true },
+  { name: 'Baelen', classId: 'paladin', specId: 'protection', status: 'confirmed', onyAttuned: true },
   {
     name: 'Ursok',
     classId: 'druid',
     specId: 'feral_dps',
     flexSpecId: 'feral_tank',
     flexInSizes: [10],
+    status: 'confirmed',
+    onyAttuned: true,
   },
   {
     name: 'Kaelith',
@@ -475,21 +515,23 @@ export const SAMPLE_20_ROSTER: Omit<Raider, 'id'>[] = [
     specId: 'fury',
     flexSpecId: 'protection',
     flexInSizes: [10],
+    status: 'confirmed',
+    onyAttuned: true,
   },
-  { name: 'Mirabel', classId: 'priest', specId: 'holy' },
-  { name: 'Talia', classId: 'paladin', specId: 'holy' },
-  { name: 'Rehgar', classId: 'shaman', specId: 'restoration' },
-  { name: 'Sylva', classId: 'druid', specId: 'restoration' },
-  { name: 'Grommash', classId: 'warrior', specId: 'fury' },
-  { name: 'Vexis', classId: 'rogue', specId: 'combat' },
-  { name: 'Ashwind', classId: 'shaman', specId: 'enhancement' },
-  { name: 'Tirion', classId: 'paladin', specId: 'retribution' },
-  { name: 'Clawfang', classId: 'druid', specId: 'feral_dps' },
-  { name: 'Nightblade', classId: 'rogue', specId: 'assassination' },
-  { name: 'Windrunner', classId: 'hunter', specId: 'marksmanship' },
-  { name: 'Rextor', classId: 'hunter', specId: 'marksmanship' },
-  { name: 'Aeloria', classId: 'mage', specId: 'fire' },
-  { name: 'Frostweave', classId: 'mage', specId: 'frost' },
-  { name: 'Malakor', classId: 'warlock', specId: 'affliction' },
-  { name: 'Nyxara', classId: 'priest', specId: 'shadow' },
+  { name: 'Mirabel', classId: 'priest', specId: 'holy', status: 'confirmed', onyAttuned: true },
+  { name: 'Talia', classId: 'paladin', specId: 'holy', status: 'confirmed', onyAttuned: true },
+  { name: 'Rehgar', classId: 'shaman', specId: 'restoration', status: 'confirmed', onyAttuned: true },
+  { name: 'Sylva', classId: 'druid', specId: 'restoration', status: 'confirmed', onyAttuned: true },
+  { name: 'Grommash', classId: 'warrior', specId: 'fury', status: 'confirmed', onyAttuned: true },
+  { name: 'Vexis', classId: 'rogue', specId: 'combat', status: 'confirmed', onyAttuned: true },
+  { name: 'Ashwind', classId: 'shaman', specId: 'enhancement', status: 'confirmed', onyAttuned: true },
+  { name: 'Tirion', classId: 'paladin', specId: 'retribution', status: 'confirmed', onyAttuned: true },
+  { name: 'Clawfang', classId: 'druid', specId: 'feral_dps', status: 'confirmed', onyAttuned: true },
+  { name: 'Nightblade', classId: 'rogue', specId: 'assassination', status: 'confirmed', onyAttuned: false },
+  { name: 'Windrunner', classId: 'hunter', specId: 'marksmanship', status: 'confirmed', onyAttuned: true },
+  { name: 'Rextor', classId: 'hunter', specId: 'marksmanship', status: 'tentative', onyAttuned: true },
+  { name: 'Aeloria', classId: 'mage', specId: 'fire', status: 'confirmed', onyAttuned: true },
+  { name: 'Frostweave', classId: 'mage', specId: 'frost', status: 'confirmed', onyAttuned: true },
+  { name: 'Malakor', classId: 'warlock', specId: 'affliction', status: 'confirmed', onyAttuned: false },
+  { name: 'Nyxara', classId: 'priest', specId: 'shadow', status: 'confirmed', onyAttuned: true },
 ];

@@ -1,15 +1,25 @@
-import { Check, Edit3, GripVertical, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Edit3,
+  GripVertical,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import {
+  ATTENDANCE_META,
   getEffectiveSpecDef,
   getRaiderRole,
+  getRaiderStatus,
   getSpecDef,
   isFlexActive,
   RAID_SIZE_META,
   WOW_CLASSES,
 } from '../data/wowForever';
 import type { DragPayload, Raider, RaidGroup, RaidSize } from '../types';
-import { evaluateRaidGroup } from '../utils/raidHelpers';
+import { evaluateRaidGroup, formatRaidDiscordMarkdown } from '../utils/raidHelpers';
 import { BuffCoveragePanel } from './BuffCoveragePanel';
 import { RoleIcon } from './RoleIcon';
 
@@ -53,10 +63,31 @@ export function RaidGroupCard({
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(raid.name);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
+  const [copiedDiscord, setCopiedDiscord] = useState(false);
 
   const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
   const sizeMeta = RAID_SIZE_META[raidSize];
   const partyCount = Math.ceil(raid.slots.length / 5);
+
+  const unattunedMembers =
+    raidSize === 40
+      ? raid.slots
+          .map((id) => (id ? raiderMap.get(id) : undefined))
+          .filter((r): r is Raider => Boolean(r))
+          .filter((r) => !r.onyAttuned)
+      : [];
+
+  const handleCopyDiscord = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const md = formatRaidDiscordMarkdown(raid, raiderMap, raidSize);
+    try {
+      await navigator.clipboard.writeText(md);
+      setCopiedDiscord(true);
+      setTimeout(() => setCopiedDiscord(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const commitRename = () => {
     const trimmed = draftName.trim();
@@ -167,6 +198,30 @@ export function RaidGroupCard({
           >
             {metrics.filledCount} / {metrics.capacity}
           </span>
+
+          {unattunedMembers.length > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-200"
+              title={`Missing Drakefire Amulet: ${unattunedMembers.map((m) => m.name).join(', ')}`}
+            >
+              <AlertTriangle size={12} />
+              {unattunedMembers.length} No Ony
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleCopyDiscord}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${
+              copiedDiscord
+                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                : 'border-slate-700/80 bg-slate-800/60 text-slate-300 hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-indigo-200'
+            }`}
+            title="Copy this raid split as Discord Markdown"
+          >
+            {copiedDiscord ? <Check size={12} /> : <Copy size={12} />}
+            {copiedDiscord ? 'Copied' : 'Discord'}
+          </button>
 
           {!readOnly && metrics.filledCount > 0 && (
             <button
@@ -304,6 +359,8 @@ export function RaidGroupCard({
                   const spec = getEffectiveSpecDef(raider, raidSize);
                   const mainSpec = getSpecDef(raider.classId, raider.specId);
                   const role = getRaiderRole(raider, raidSize);
+                  const status = getRaiderStatus(raider);
+                  const missingOnyIn40 = raidSize === 40 && !raider.onyAttuned;
                   const flexingNow = isFlexActive(raider, raidSize);
                   const hasFlexSpec = Boolean(
                     raider.flexSpecId && raider.flexSpecId !== raider.specId,
@@ -387,6 +444,22 @@ export function RaidGroupCard({
                         >
                           {raider.name}
                         </span>
+                        {status !== 'confirmed' && (
+                          <span
+                            className={`rounded border px-1 py-0.5 text-[8px] font-bold ${ATTENDANCE_META[status].badgeClass}`}
+                            title={`Status: ${ATTENDANCE_META[status].label}`}
+                          >
+                            {ATTENDANCE_META[status].short}
+                          </span>
+                        )}
+                        {missingOnyIn40 && (
+                          <span
+                            className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[8px] font-bold text-rose-300"
+                            title="Missing Drakefire Amulet (Onyxia attunement)"
+                          >
+                            No Ony
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">

@@ -11,15 +11,25 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import {
+  ATTENDANCE_LIST,
+  ATTENDANCE_META,
   CLASS_LIST,
   getEffectiveSpecDef,
   getRaiderRole,
+  getRaiderStatus,
   getSpecDef,
   isFlexActive,
   ROLE_META,
   WOW_CLASSES,
 } from '../data/wowForever';
-import type { DragPayload, Raider, RaidRole, RaidSize, WowClassId } from '../types';
+import type {
+  AttendanceStatus,
+  DragPayload,
+  Raider,
+  RaidRole,
+  RaidSize,
+  WowClassId,
+} from '../types';
 import { parseBulkRaiders } from '../utils/raidHelpers';
 import { RoleIcon } from './RoleIcon';
 
@@ -38,7 +48,10 @@ interface RosterSidebarProps {
   onUpdateRaider: (
     raiderId: string,
     updates: Partial<
-      Pick<Raider, 'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes'>
+      Pick<
+        Raider,
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'status' | 'onyAttuned'
+      >
     >,
   ) => void;
   onDeleteRaider: (raiderId: string) => void;
@@ -72,9 +85,13 @@ export function RosterSidebar({
   const [specId, setSpecId] = useState<string>(WOW_CLASSES.warrior.specs[0].id);
   const [flexSpecId, setFlexSpecId] = useState<string>('');
   const [flexInSizes, setFlexInSizes] = useState<RaidSize[]>([10]);
+  const [newStatus, setNewStatus] = useState<AttendanceStatus>('confirmed');
+  const [newOnyAttuned, setNewOnyAttuned] = useState<boolean>(false);
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RaidRole | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<AttendanceStatus | 'all'>('all');
+  const [onyOnlyFilter, setOnyOnlyFilter] = useState<boolean>(false);
   const [poolView, setPoolView] = useState<'undrafted' | 'all'>('undrafted');
   const [showBulk, setShowBulk] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -102,6 +119,8 @@ export function RosterSidebar({
       name: trimmed,
       classId,
       specId,
+      status: newStatus,
+      onyAttuned: newOnyAttuned,
       ...(flexSpecId && flexSpecId !== specId
         ? { flexSpecId, flexInSizes }
         : {}),
@@ -109,6 +128,8 @@ export function RosterSidebar({
     setName('');
     setFlexSpecId('');
     setFlexInSizes([10]);
+    setNewStatus('confirmed');
+    setNewOnyAttuned(false);
   };
 
   const handleBulkSubmit = () => {
@@ -129,6 +150,8 @@ export function RosterSidebar({
     const isAssigned = assignedRaiderToRaidName.has(r.id);
     if (poolView === 'undrafted' && isAssigned) return false;
     if (roleFilter !== 'all' && getRaiderRole(r, raidSize) !== roleFilter) return false;
+    if (statusFilter !== 'all' && getRaiderStatus(r) !== statusFilter) return false;
+    if (onyOnlyFilter && !r.onyAttuned) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const cls = WOW_CLASSES[r.classId].name.toLowerCase();
@@ -294,6 +317,31 @@ export function RosterSidebar({
           )}
         </div>
 
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <select
+            value={newStatus}
+            onChange={(e) => setNewStatus(e.target.value as AttendanceStatus)}
+            className="rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none"
+            title="Sign-up status"
+          >
+            {ATTENDANCE_LIST.map((st) => (
+              <option key={st} value={st}>
+                {ATTENDANCE_META[st].label}
+              </option>
+            ))}
+          </select>
+
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 text-[11px] text-slate-300 hover:border-slate-700">
+            <input
+              type="checkbox"
+              checked={newOnyAttuned}
+              onChange={(e) => setNewOnyAttuned(e.target.checked)}
+              className="rounded border-slate-700 bg-slate-950"
+            />
+            <span>Ony Attuned</span>
+          </label>
+        </div>
+
         <button
           type="submit"
           disabled={!name.trim()}
@@ -306,13 +354,14 @@ export function RosterSidebar({
         {showBulk && (
           <div className="mt-2 space-y-2 border-t border-slate-800 pt-2.5">
             <p className="text-[11px] text-slate-400">
-              Paste one player per line (<code className="text-slate-300">Name, Class, Spec</code>):
+              Paste one player per line (
+              <code className="text-slate-300">Name, Class, Spec, Status, Ony</code>):
             </p>
             <textarea
               rows={4}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              placeholder={'Thorgar, Warrior, Protection\nMirabel, Priest, Holy\nAshwind - Enhancement Shaman'}
+              placeholder={'Thorgar, Warrior, Protection, Confirmed, Ony\nMirabel, Priest, Holy, Tentative\nAshwind - Enhancement Shaman'}
               className="w-full rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-amber-500/60 focus:outline-none"
             />
             {bulkErrors.length > 0 && (
@@ -400,6 +449,47 @@ export function RosterSidebar({
             </button>
           ))}
         </div>
+
+        {/* Attendance & Attunement Filters */}
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
+              statusFilter === 'all'
+                ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
+                : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Any Status
+          </button>
+          {ATTENDANCE_LIST.map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === st ? 'all' : st)}
+              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
+                statusFilter === st
+                  ? ATTENDANCE_META[st].badgeClass
+                  : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {ATTENDANCE_META[st].short}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setOnyOnlyFilter((v) => !v)}
+            className={`ml-auto rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+              onyOnlyFilter
+                ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
+                : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+            }`}
+            title="Show only raiders attuned for Onyxia's Lair (Drakefire Amulet)"
+          >
+            Ony ✓
+          </button>
+        </div>
       </div>
 
       {/* Draggable Raider List */}
@@ -426,6 +516,7 @@ export function RosterSidebar({
             const cls = WOW_CLASSES[raider.classId];
             const spec = getEffectiveSpecDef(raider, raidSize);
             const role = getRaiderRole(raider, raidSize);
+            const status = getRaiderStatus(raider);
             const flexingNow = isFlexActive(raider, raidSize);
             const assignedRaidName = assignedRaiderToRaidName.get(raider.id);
             const isSelected = selectedPoolRaiderId === raider.id;
@@ -475,6 +566,22 @@ export function RosterSidebar({
                     >
                       {raider.name}
                     </span>
+                    {status !== 'confirmed' && (
+                      <span
+                        className={`rounded border px-1 py-0.5 text-[9px] font-bold ${ATTENDANCE_META[status].badgeClass}`}
+                        title={`Status: ${ATTENDANCE_META[status].label}`}
+                      >
+                        {ATTENDANCE_META[status].short}
+                      </span>
+                    )}
+                    {raidSize === 40 && !raider.onyAttuned && (
+                      <span
+                        className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[9px] font-bold text-rose-300"
+                        title="Missing Drakefire Amulet (Onyxia attunement)"
+                      >
+                        No Ony
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
@@ -642,6 +749,36 @@ export function RosterSidebar({
                           })}
                         </div>
                       )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <select
+                        value={status}
+                        onChange={(e) =>
+                          onUpdateRaider(raider.id, {
+                            status: e.target.value as AttendanceStatus,
+                          })
+                        }
+                        className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                      >
+                        {ATTENDANCE_LIST.map((st) => (
+                          <option key={st} value={st}>
+                            {ATTENDANCE_META[st].label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(raider.onyAttuned)}
+                          onChange={(e) =>
+                            onUpdateRaider(raider.id, { onyAttuned: e.target.checked })
+                          }
+                          className="rounded border-slate-700 bg-slate-950"
+                        />
+                        <span>Onyxia Attuned</span>
+                      </label>
                     </div>
                   </div>
                 )}

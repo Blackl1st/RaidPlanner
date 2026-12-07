@@ -13,15 +13,25 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import {
+  ATTENDANCE_LIST,
+  ATTENDANCE_META,
   CLASS_LIST,
   getEffectiveSpecDef,
   getRaiderRole,
+  getRaiderStatus,
   getSpecDef,
   isFlexActive,
   ROLE_META,
   WOW_CLASSES,
 } from '../data/wowForever';
-import type { Raider, RaidGroup, RaidRole, RaidSize, WowClassId } from '../types';
+import type {
+  AttendanceStatus,
+  Raider,
+  RaidGroup,
+  RaidRole,
+  RaidSize,
+  WowClassId,
+} from '../types';
 import { parseBulkRaiders } from '../utils/raidHelpers';
 import { RoleIcon } from './RoleIcon';
 
@@ -38,7 +48,10 @@ interface RosterOverviewTabProps {
   onUpdateRaider: (
     raiderId: string,
     updates: Partial<
-      Pick<Raider, 'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes'>
+      Pick<
+        Raider,
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'status' | 'onyAttuned'
+      >
     >,
   ) => void;
   onDeleteRaider: (raiderId: string) => void;
@@ -66,6 +79,8 @@ export function RosterOverviewTab({
 }: RosterOverviewTabProps) {
   const [groupMode, setGroupMode] = useState<GroupMode>('class');
   const [draftFilter, setDraftFilter] = useState<DraftFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<AttendanceStatus | 'all'>('all');
+  const [onyOnlyFilter, setOnyOnlyFilter] = useState<boolean>(false);
   const [search, setSearch] = useState('');
 
   // Quick Add state
@@ -74,6 +89,8 @@ export function RosterOverviewTab({
   const [newSpecId, setNewSpecId] = useState<string>(WOW_CLASSES.warrior.specs[0].id);
   const [newFlexSpecId, setNewFlexSpecId] = useState<string>('');
   const [newFlexSizes, setNewFlexSizes] = useState<RaidSize[]>([10]);
+  const [newStatus, setNewStatus] = useState<AttendanceStatus>('confirmed');
+  const [newOnyAttuned, setNewOnyAttuned] = useState<boolean>(false);
 
   // Bulk Paste state
   const [showBulk, setShowBulk] = useState(false);
@@ -106,6 +123,8 @@ export function RosterOverviewTab({
       name: trimmed,
       classId: newClassId,
       specId: newSpecId,
+      status: newStatus,
+      onyAttuned: newOnyAttuned,
       ...(newFlexSpecId && newFlexSpecId !== newSpecId
         ? { flexSpecId: newFlexSpecId, flexInSizes: newFlexSizes }
         : {}),
@@ -113,6 +132,8 @@ export function RosterOverviewTab({
     setNewName('');
     setNewFlexSpecId('');
     setNewFlexSizes([10]);
+    setNewStatus('confirmed');
+    setNewOnyAttuned(false);
   };
 
   const handleBulkSubmit = () => {
@@ -143,6 +164,8 @@ export function RosterOverviewTab({
   };
 
   const flexingCount = raiders.filter((r) => isFlexActive(r, raidSize)).length;
+  const confirmedCount = raiders.filter((r) => getRaiderStatus(r) === 'confirmed').length;
+  const onyAttunedCount = raiders.filter((r) => Boolean(r.onyAttuned)).length;
   const draftedCount = raiders.filter((r) => assignedRaiderToRaidId.has(r.id)).length;
   const undraftedCount = raiders.length - draftedCount;
 
@@ -150,6 +173,8 @@ export function RosterOverviewTab({
     const assignedRaidId = assignedRaiderToRaidId.get(r.id);
     if (draftFilter === 'drafted' && !assignedRaidId) return false;
     if (draftFilter === 'undrafted' && assignedRaidId) return false;
+    if (statusFilter !== 'all' && getRaiderStatus(r) !== statusFilter) return false;
+    if (onyOnlyFilter && !r.onyAttuned) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const cls = WOW_CLASSES[r.classId].name.toLowerCase();
@@ -320,66 +345,103 @@ export function RosterOverviewTab({
           </div>
         </div>
 
-        {/* Flex Spec & Size Triggers Row */}
-        {(!readOnly || raider.flexSpecId) && (
+        {/* Flex Spec, Attendance & Onyxia Attunement Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/60 pt-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(!readOnly || raider.flexSpecId) && (
+              <>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Flex:
+                </span>
+                <select
+                  disabled={readOnly}
+                  value={raider.flexSpecId ?? ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onUpdateRaider(raider.id, {
+                      flexSpecId: val || undefined,
+                      flexInSizes:
+                        val && (!raider.flexInSizes || raider.flexInSizes.length === 0)
+                          ? [10]
+                          : val
+                            ? raider.flexInSizes
+                            : undefined,
+                    });
+                  }}
+                  className="rounded border border-slate-800 bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none disabled:cursor-default disabled:opacity-80"
+                  title="Optional flex spec played in selected raid sizes"
+                >
+                  <option value="">No Flex</option>
+                  {flexOptions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({ROLE_META[s.role].short})
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            {raider.flexSpecId && (
+              <div className="flex items-center gap-1">
+                {RAID_SIZES.map((sz) => {
+                  const active = raider.flexInSizes?.includes(sz) ?? false;
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      disabled={readOnly}
+                      onClick={() => toggleRaiderFlexSize(raider, sz)}
+                      className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default ${
+                        active
+                          ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                          : 'border-slate-800 bg-slate-950/60 text-slate-500 hover:text-slate-300'
+                      }`}
+                      title={`Automatically use flex spec in ${sz}-Man raids`}
+                    >
+                      {sz}m
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Flex:
-            </span>
             <select
               disabled={readOnly}
-              value={raider.flexSpecId ?? ''}
-              onChange={(e) => {
-                const val = e.target.value;
+              value={getRaiderStatus(raider)}
+              onChange={(e) =>
                 onUpdateRaider(raider.id, {
-                  flexSpecId: val || undefined,
-                  flexInSizes:
-                    val && (!raider.flexInSizes || raider.flexInSizes.length === 0)
-                      ? [10]
-                      : val
-                        ? raider.flexInSizes
-                        : undefined,
-                });
-              }}
-              className="rounded border border-slate-800 bg-slate-950/70 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none disabled:cursor-default disabled:opacity-80"
-              title="Optional flex spec played in selected raid sizes"
+                  status: e.target.value as AttendanceStatus,
+                })
+              }
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold focus:outline-none disabled:cursor-default ${ATTENDANCE_META[getRaiderStatus(raider)].badgeClass}`}
+              title="Attendance / sign-up status"
             >
-              <option value="">No Flex</option>
-              {flexOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({ROLE_META[s.role].short})
+              {ATTENDANCE_LIST.map((st) => (
+                <option key={st} value={st} className="bg-slate-900 text-slate-100">
+                  {ATTENDANCE_META[st].label}
                 </option>
               ))}
             </select>
-          </div>
 
-          {raider.flexSpecId && (
-            <div className="flex items-center gap-1">
-              <span className="text-[10px] text-slate-400">Play in:</span>
-              {RAID_SIZES.map((sz) => {
-                const active = raider.flexInSizes?.includes(sz) ?? false;
-                return (
-                  <button
-                    key={sz}
-                    type="button"
-                    disabled={readOnly}
-                    onClick={() => toggleRaiderFlexSize(raider, sz)}
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default ${
-                      active
-                        ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                        : 'border-slate-800 bg-slate-950/60 text-slate-500 hover:text-slate-300'
-                    }`}
-                    title={`Automatically use flex spec in ${sz}-Man raids`}
-                  >
-                    {sz}m
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={() =>
+                onUpdateRaider(raider.id, { onyAttuned: !raider.onyAttuned })
+              }
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition disabled:cursor-default ${
+                raider.onyAttuned
+                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
+                  : 'border-slate-800 bg-slate-950/60 text-slate-500 hover:text-slate-300'
+              }`}
+              title="Drakefire Amulet (Onyxia's Lair 40-Man attunement)"
+            >
+              {raider.onyAttuned ? 'Ony ✓' : 'No Ony'}
+            </button>
+          </div>
         </div>
-        )}
       </div>
     );
   };
@@ -397,16 +459,22 @@ export function RosterOverviewTab({
                 Guild Role Breakdown ({raidSize}-Man)
               </h2>
             </div>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               {flexingCount > 0 && (
                 <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-200">
                   {flexingCount} Flexing
                 </span>
               )}
+              <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-300">
+                {confirmedCount} Confirmed
+              </span>
+              <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-200">
+                {onyAttunedCount}/{raiders.length} Ony
+              </span>
               <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
                 {draftedCount} Drafted
               </span>
-              <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-300">
+              <span className="rounded-md bg-slate-800 px-2 py-0.5 font-semibold text-slate-300">
                 {undraftedCount} Undrafted
               </span>
             </div>
@@ -572,6 +640,27 @@ export function RosterOverviewTab({
                 ))}
               </div>
             )}
+            <select
+              value={newStatus}
+              onChange={(e) => setNewStatus(e.target.value as AttendanceStatus)}
+              className="rounded-lg border border-slate-700 bg-[#090c12] px-2 py-1.5 text-xs text-slate-200 focus:border-amber-500/60 focus:outline-none"
+              title="Attendance status"
+            >
+              {ATTENDANCE_LIST.map((st) => (
+                <option key={st} value={st}>
+                  {ATTENDANCE_META[st].label}
+                </option>
+              ))}
+            </select>
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-[#090c12] px-2.5 py-1.5 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={newOnyAttuned}
+                onChange={(e) => setNewOnyAttuned(e.target.checked)}
+                className="rounded border-slate-700 bg-slate-950"
+              />
+              <span>Ony ✓</span>
+            </label>
             <button
               type="submit"
               disabled={!newName.trim()}
@@ -633,6 +722,34 @@ export function RosterOverviewTab({
                 </button>
               ))}
             </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as AttendanceStatus | 'all')
+              }
+              className="rounded-lg border border-slate-800 bg-[#090c12] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:outline-none"
+            >
+              <option value="all">All Statuses</option>
+              {ATTENDANCE_LIST.map((st) => (
+                <option key={st} value={st}>
+                  {ATTENDANCE_META[st].label}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setOnyOnlyFilter((v) => !v)}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                onyOnlyFilter
+                  ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
+                  : 'border-slate-800 bg-[#090c12] text-slate-400 hover:text-slate-200'
+              }`}
+              title="Filter to Onyxia attuned raiders"
+            >
+              Ony ✓
+            </button>
 
             <div className="flex rounded-lg border border-slate-800 bg-[#090c12] p-0.5 text-xs">
               <button
@@ -825,6 +942,8 @@ export function RosterOverviewTab({
                 <th className="px-4 py-3">Main Spec</th>
                 <th className="px-4 py-3">Flex Spec &amp; Sizes</th>
                 <th className="px-4 py-3">Role ({raidSize}m)</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Onyxia</th>
                 <th className="px-4 py-3">Raid Assignment</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -934,6 +1053,44 @@ export function RosterOverviewTab({
                       </td>
                       <td className="px-4 py-2.5">
                         <RoleIcon role={role} size={13} showLabel />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <select
+                          disabled={readOnly}
+                          value={getRaiderStatus(raider)}
+                          onChange={(e) =>
+                            onUpdateRaider(raider.id, {
+                              status: e.target.value as AttendanceStatus,
+                            })
+                          }
+                          className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:cursor-default ${ATTENDANCE_META[getRaiderStatus(raider)].badgeClass}`}
+                        >
+                          {ATTENDANCE_LIST.map((st) => (
+                            <option
+                              key={st}
+                              value={st}
+                              className="bg-slate-900 text-slate-100"
+                            >
+                              {ATTENDANCE_META[st].label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <button
+                          type="button"
+                          disabled={readOnly}
+                          onClick={() =>
+                            onUpdateRaider(raider.id, { onyAttuned: !raider.onyAttuned })
+                          }
+                          className={`rounded-md border px-2 py-1 text-xs font-bold disabled:cursor-default ${
+                            raider.onyAttuned
+                              ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
+                              : 'border-slate-700 bg-slate-900 text-slate-500'
+                          }`}
+                        >
+                          {raider.onyAttuned ? 'Ony ✓' : 'No Ony'}
+                        </button>
                       </td>
                       <td className="px-4 py-2.5">
                         <select

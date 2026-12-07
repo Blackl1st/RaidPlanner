@@ -13,6 +13,8 @@ export type RaidRole = 'tank' | 'healer' | 'melee' | 'ranged';
 
 export type RaidSize = 10 | 20 | 40;
 
+export type AttendanceStatus = 'confirmed' | 'tentative' | 'bench' | 'absent';
+
 export interface SpecDefinition {
   id: string;
   name: string;
@@ -63,6 +65,10 @@ export interface Raider {
   flexSpecId?: string;
   /** Raid sizes (10, 20, 40) where this raider automatically plays their flexSpecId */
   flexInSizes?: RaidSize[];
+  /** Sign-up / attendance status (defaults to 'confirmed') */
+  status?: AttendanceStatus;
+  /** Whether the raider holds the Drakefire Amulet for Onyxia's Lair (40-man) */
+  onyAttuned?: boolean;
   note?: string;
 }
 
@@ -71,6 +77,16 @@ export interface RaidGroup {
   name: string;
   /** Array of length `raidSize` where each element is a raider ID or null */
   slots: Array<string | null>;
+}
+
+export interface RaidPreset {
+  id: string;
+  name: string;
+  raidSize: RaidSize;
+  groupCount: number;
+  raidGroups: RaidGroup[];
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export interface DragPayload {
