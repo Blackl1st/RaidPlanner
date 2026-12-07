@@ -185,8 +185,11 @@ export const ATTENDANCE_LIST: AttendanceStatus[] = [
   'absent',
 ];
 
-export function getRaiderStatus(raider: Raider): AttendanceStatus {
-  return raider.status ?? 'confirmed';
+export function getRaiderStatus(
+  raider: Raider,
+  attendance?: Record<string, AttendanceStatus>,
+): AttendanceStatus {
+  return attendance?.[raider.id] ?? raider.status ?? 'confirmed';
 }
 
 export const RAID_SIZE_META: Record<

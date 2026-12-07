@@ -39,13 +39,21 @@ import {
   rpcRenameRaidPreset,
   rpcReplaceEntirePlan,
   rpcSaveRaidGroups,
+  rpcUpdatePlanAttendance,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
   subscribeToCloudGuild,
   verifyOfficerPasscode,
 } from './lib/supabaseSync';
-import type { DragPayload, Raider, RaidGroup, RaidPreset, RaidSize } from './types';
+import type {
+  AttendanceStatus,
+  DragPayload,
+  Raider,
+  RaidGroup,
+  RaidPreset,
+  RaidSize,
+} from './types';
 import {
   autoBalanceDraft,
   createId,
@@ -480,16 +488,6 @@ export function App() {
     return map;
   }, [raidGroups]);
 
-  const assignedRaiderToRaidId = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const g of raidGroups) {
-      for (const id of g.slots) {
-        if (id) map.set(id, g.id);
-      }
-    }
-    return map;
-  }, [raidGroups]);
-
   const totalSlots = raidSize * groupCount;
   const totalDrafted = assignedRaiderToRaidName.size;
 
@@ -540,6 +538,8 @@ export function App() {
       raidGroups,
       raiderMap,
       raidSize,
+      raiders,
+      activePreset.attendance,
     );
     try {
       await navigator.clipboard.writeText(md);
@@ -663,26 +663,23 @@ export function App() {
     );
   };
 
-  const handleAssignRaiderToRaid = (raiderId: string, targetRaidId: string | null) => {
+  const handleUpdateAttendance = (raiderId: string, status: AttendanceStatus) => {
     if (!canEdit) return;
-    const nextGroups = raidGroups.map((g) => ({
-      ...g,
-      slots: g.slots.map((id) => (id === raiderId ? null : id)),
-    }));
-    if (targetRaidId) {
-      const target = nextGroups.find((g) => g.id === targetRaidId);
-      if (!target) return;
-      const emptyIdx = target.slots.findIndex((s) => s === null);
-      if (emptyIdx === -1) return;
-      target.slots[emptyIdx] = raiderId;
+    const nextAttendance: Record<string, AttendanceStatus> = {
+      ...(activePreset.attendance ?? {}),
+    };
+    if (status === 'confirmed') {
+      delete nextAttendance[raiderId];
+    } else {
+      nextAttendance[raiderId] = status;
     }
-    updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
+    updateActivePreset((p) => ({ ...p, attendance: nextAttendance }));
     void runCloudWrite(() =>
-      rpcSaveRaidGroups(
-        activePreset.id,
+      rpcUpdatePlanAttendance(
         officerPasscode,
         officerName,
-        nextGroups.map((group, position) => ({ group, position })),
+        activePreset.id,
+        nextAttendance,
       ),
     );
   };
@@ -798,7 +795,12 @@ export function App() {
 
   const handleAutoBalance = () => {
     if (!canEdit) return;
-    const nextGroups = autoBalanceDraft(raiders, raidGroups, raidSize);
+    const nextGroups = autoBalanceDraft(
+      raiders,
+      raidGroups,
+      raidSize,
+      activePreset.attendance,
+    );
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     setSelectedPoolRaiderId(null);
     void runCloudWrite(() =>
@@ -1405,15 +1407,12 @@ export function App() {
       {activeTab === 'roster' ? (
         <RosterOverviewTab
           raiders={raiders}
-          raidGroups={raidGroups}
           raidSize={raidSize}
           readOnly={!canEdit}
-          assignedRaiderToRaidId={assignedRaiderToRaidId}
           onAddRaider={handleAddRaider}
           onAddBulkRaiders={handleAddBulkRaiders}
           onUpdateRaider={handleUpdateRaider}
           onDeleteRaider={handleDeleteRaider}
-          onAssignRaiderToRaid={handleAssignRaiderToRaid}
           onLoadSampleRoster={handleLoadSampleRoster}
           onSwitchToDraft={() => setActiveTab('draft')}
         />
@@ -1422,6 +1421,7 @@ export function App() {
           <RosterSidebar
             raiders={raiders}
             raidSize={raidSize}
+            attendance={activePreset.attendance}
             readOnly={!canEdit}
             assignedRaiderToRaidName={assignedRaiderToRaidName}
             selectedPoolRaiderId={selectedPoolRaiderId}
@@ -1430,6 +1430,7 @@ export function App() {
             onAddRaider={handleAddRaider}
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
+            onUpdateAttendance={handleUpdateAttendance}
             onDeleteRaider={handleDeleteRaider}
             onQuickAssign={handleQuickAssign}
             onLoadSampleRoster={handleLoadSampleRoster}
@@ -1496,6 +1497,8 @@ export function App() {
                   raid={raid}
                   raidSize={raidSize}
                   raiderMap={raiderMap}
+                  attendance={activePreset.attendance}
+                  nightTitle={raidGroups.length > 1 ? activePreset.name : undefined}
                   isActiveTarget={raid.id === effectiveActiveRaidId}
                   selectedPoolRaiderId={selectedPoolRaiderId}
                   compactBuffs={raidSize === 10 && groupCount >= 2}

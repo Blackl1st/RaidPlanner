@@ -85,6 +85,8 @@ export interface RaidPreset {
   raidSize: RaidSize;
   groupCount: number;
   raidGroups: RaidGroup[];
+  /** Per-night attendance status keyed by raider ID (defaults to 'confirmed') */
+  attendance?: Record<string, AttendanceStatus>;
   updatedBy?: string;
   updatedAt?: string;
 }

@@ -18,7 +18,13 @@ import {
   RAID_SIZE_META,
   WOW_CLASSES,
 } from '../data/wowForever';
-import type { DragPayload, Raider, RaidGroup, RaidSize } from '../types';
+import type {
+  AttendanceStatus,
+  DragPayload,
+  Raider,
+  RaidGroup,
+  RaidSize,
+} from '../types';
 import { evaluateRaidGroup, formatRaidDiscordMarkdown } from '../utils/raidHelpers';
 import { BuffCoveragePanel } from './BuffCoveragePanel';
 import { RoleIcon } from './RoleIcon';
@@ -27,6 +33,8 @@ interface RaidGroupCardProps {
   raid: RaidGroup;
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
+  attendance?: Record<string, AttendanceStatus>;
+  nightTitle?: string;
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
   compactBuffs?: boolean;
@@ -46,6 +54,8 @@ export function RaidGroupCard({
   raid,
   raidSize,
   raiderMap,
+  attendance,
+  nightTitle,
   isActiveTarget,
   selectedPoolRaiderId,
   compactBuffs = false,
@@ -79,7 +89,13 @@ export function RaidGroupCard({
 
   const handleCopyDiscord = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const md = formatRaidDiscordMarkdown(raid, raiderMap, raidSize);
+    const md = formatRaidDiscordMarkdown(
+      raid,
+      raiderMap,
+      raidSize,
+      attendance,
+      nightTitle,
+    );
     try {
       await navigator.clipboard.writeText(md);
       setCopiedDiscord(true);
@@ -359,7 +375,7 @@ export function RaidGroupCard({
                   const spec = getEffectiveSpecDef(raider, raidSize);
                   const mainSpec = getSpecDef(raider.classId, raider.specId);
                   const role = getRaiderRole(raider, raidSize);
-                  const status = getRaiderStatus(raider);
+                  const status = getRaiderStatus(raider, attendance);
                   const missingOnyIn40 = raidSize === 40 && !raider.onyAttuned;
                   const flexingNow = isFlexActive(raider, raidSize);
                   const hasFlexSpec = Boolean(

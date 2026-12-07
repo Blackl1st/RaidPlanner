@@ -53,6 +53,7 @@ interface DbPlanRow {
   sort_order?: number | null;
   raid_size: number;
   group_count: number;
+  attendance?: Record<string, AttendanceStatus> | null;
   updated_by: string;
   updated_at: string;
 }
@@ -166,6 +167,7 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
       raidSize,
       groupCount: p.group_count,
       raidGroups,
+      attendance: p.attendance && typeof p.attendance === 'object' ? p.attendance : {},
       updatedBy: p.updated_by,
       updatedAt: p.updated_at,
     };
@@ -386,6 +388,23 @@ export async function rpcRenameRaidPreset(
     p_officer_name: officerName,
     p_plan_id: planId,
     p_name: name,
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcUpdatePlanAttendance(
+  passcode: string,
+  officerName: string,
+  planId: string,
+  attendance: Record<string, AttendanceStatus>,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('update_plan_attendance', {
+    p_passcode: passcode,
+    p_officer_name: officerName,
+    p_plan_id: planId,
+    p_attendance: attendance,
   });
   if (error) throw toError(error);
 }

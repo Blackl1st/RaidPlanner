@@ -38,6 +38,7 @@ const RAID_SIZES: RaidSize[] = [10, 20, 40];
 interface RosterSidebarProps {
   raiders: Raider[];
   raidSize: RaidSize;
+  attendance?: Record<string, AttendanceStatus>;
   readOnly?: boolean;
   assignedRaiderToRaidName: Map<string, string>;
   selectedPoolRaiderId: string | null;
@@ -50,10 +51,11 @@ interface RosterSidebarProps {
     updates: Partial<
       Pick<
         Raider,
-        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'status' | 'onyAttuned'
+        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned'
       >
     >,
   ) => void;
+  onUpdateAttendance: (raiderId: string, status: AttendanceStatus) => void;
   onDeleteRaider: (raiderId: string) => void;
   onQuickAssign: (raiderId: string) => void;
   onLoadSampleRoster: () => void;
@@ -65,6 +67,7 @@ interface RosterSidebarProps {
 export function RosterSidebar({
   raiders,
   raidSize,
+  attendance,
   readOnly = false,
   assignedRaiderToRaidName,
   selectedPoolRaiderId,
@@ -73,6 +76,7 @@ export function RosterSidebar({
   onAddRaider,
   onAddBulkRaiders,
   onUpdateRaider,
+  onUpdateAttendance,
   onDeleteRaider,
   onQuickAssign,
   onLoadSampleRoster,
@@ -150,7 +154,8 @@ export function RosterSidebar({
     const isAssigned = assignedRaiderToRaidName.has(r.id);
     if (poolView === 'undrafted' && isAssigned) return false;
     if (roleFilter !== 'all' && getRaiderRole(r, raidSize) !== roleFilter) return false;
-    if (statusFilter !== 'all' && getRaiderStatus(r) !== statusFilter) return false;
+    if (statusFilter !== 'all' && getRaiderStatus(r, attendance) !== statusFilter)
+      return false;
     if (onyOnlyFilter && !r.onyAttuned) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -516,7 +521,9 @@ export function RosterSidebar({
             const cls = WOW_CLASSES[raider.classId];
             const spec = getEffectiveSpecDef(raider, raidSize);
             const role = getRaiderRole(raider, raidSize);
-            const status = getRaiderStatus(raider);
+            const status = getRaiderStatus(raider, attendance);
+            const nextStatus =
+              ATTENDANCE_LIST[(ATTENDANCE_LIST.indexOf(status) + 1) % ATTENDANCE_LIST.length];
             const flexingNow = isFlexActive(raider, raidSize);
             const assignedRaidName = assignedRaiderToRaidName.get(raider.id);
             const isSelected = selectedPoolRaiderId === raider.id;
@@ -566,13 +573,31 @@ export function RosterSidebar({
                     >
                       {raider.name}
                     </span>
-                    {status !== 'confirmed' && (
-                      <span
-                        className={`rounded border px-1 py-0.5 text-[9px] font-bold ${ATTENDANCE_META[status].badgeClass}`}
-                        title={`Status: ${ATTENDANCE_META[status].label}`}
+                    {!readOnly ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateAttendance(raider.id, nextStatus);
+                        }}
+                        className={`rounded border px-1 py-0.5 text-[9px] font-bold transition ${
+                          status === 'confirmed'
+                            ? 'border-slate-800 bg-slate-950/60 text-slate-400 opacity-70 hover:opacity-100 hover:text-emerald-300'
+                            : ATTENDANCE_META[status].badgeClass
+                        }`}
+                        title={`This night's status: ${ATTENDANCE_META[status].label} (click to cycle)`}
                       >
                         {ATTENDANCE_META[status].short}
-                      </span>
+                      </button>
+                    ) : (
+                      status !== 'confirmed' && (
+                        <span
+                          className={`rounded border px-1 py-0.5 text-[9px] font-bold ${ATTENDANCE_META[status].badgeClass}`}
+                          title={`Status: ${ATTENDANCE_META[status].label}`}
+                        >
+                          {ATTENDANCE_META[status].short}
+                        </span>
+                      )
                     )}
                     {raidSize === 40 && !raider.onyAttuned && (
                       <span
@@ -755,11 +780,13 @@ export function RosterSidebar({
                       <select
                         value={status}
                         onChange={(e) =>
-                          onUpdateRaider(raider.id, {
-                            status: e.target.value as AttendanceStatus,
-                          })
+                          onUpdateAttendance(
+                            raider.id,
+                            e.target.value as AttendanceStatus,
+                          )
                         }
                         className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                        title="Attendance status for this raid night"
                       >
                         {ATTENDANCE_LIST.map((st) => (
                           <option key={st} value={st}>
