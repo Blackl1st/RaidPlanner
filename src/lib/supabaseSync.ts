@@ -87,6 +87,11 @@ function mapDbRaider(row: DbRaiderRow): Raider {
   };
 }
 
+function toError(err: { message?: string; code?: string; details?: string }): Error {
+  const parts = [err.message, err.code ? `(${err.code})` : '', err.details].filter(Boolean);
+  return new Error(parts.join(' ') || 'Supabase request failed');
+}
+
 export async function fetchCloudPlan(
   planId = DEFAULT_PLAN_ID,
 ): Promise<CloudPlanSnapshot | null> {
@@ -107,9 +112,9 @@ export async function fetchCloudPlan(
       .order('position', { ascending: true }),
   ]);
 
-  if (planRes.error) throw planRes.error;
-  if (raidersRes.error) throw raidersRes.error;
-  if (groupsRes.error) throw groupsRes.error;
+  if (planRes.error) throw toError(planRes.error);
+  if (raidersRes.error) throw toError(raidersRes.error);
+  if (groupsRes.error) throw toError(groupsRes.error);
 
   const plan = planRes.data as DbPlanRow | null;
   if (!plan) return null;
@@ -206,7 +211,7 @@ export async function verifyOfficerPasscode(
     p_plan_id: planId,
     p_passcode: passcode,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return Boolean(data);
 }
 
@@ -222,7 +227,7 @@ export async function changeOfficerPasscode(
     p_current_passcode: currentPasscode,
     p_new_passcode: newPasscode,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return Boolean(data);
 }
 
@@ -240,7 +245,7 @@ export async function rpcUpsertRaider(
     p_officer_name: officerName,
     p_raider: raider,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function rpcUpsertRaidersBulk(
@@ -257,7 +262,7 @@ export async function rpcUpsertRaidersBulk(
     p_officer_name: officerName,
     p_raiders: raiders,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function rpcDeleteRaider(
@@ -276,7 +281,7 @@ export async function rpcDeleteRaider(
     p_raider_id: raiderId,
     p_groups: updatedGroups.map((g, position) => ({ ...g, position })),
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function rpcSaveRaidGroups(
@@ -293,7 +298,7 @@ export async function rpcSaveRaidGroups(
     p_officer_name: officerName,
     p_groups: groups.map(({ group, position }) => ({ ...group, position })),
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function rpcUpdatePlanConfig(
@@ -314,7 +319,7 @@ export async function rpcUpdatePlanConfig(
     p_group_count: groupCount,
     p_groups: groups.map((g, position) => ({ ...g, position })),
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function rpcReplaceEntirePlan(
@@ -337,5 +342,5 @@ export async function rpcReplaceEntirePlan(
     p_raiders: raiders,
     p_groups: groups.map((g, position) => ({ ...g, position })),
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
