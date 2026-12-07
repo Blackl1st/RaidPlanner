@@ -127,21 +127,21 @@ export function OfficerLockModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#121722] p-5 shadow-2xl"
+        className="w-full max-w-lg rounded-lg border border-[#3f4147] bg-[#2b2d31] p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="flex items-center justify-between border-b border-[#3f4147] pb-3">
           <div className="flex items-center gap-2">
             {isConfigured ? (
               isUnlocked ? (
-                <ShieldCheck size={18} className="text-emerald-400" />
+                <ShieldCheck size={18} className="text-[#23a559]" />
               ) : (
-                <Lock size={18} className="text-amber-400" />
+                <Lock size={18} className="text-[#5865f2]" />
               )
             ) : (
-              <CloudOff size={18} className="text-slate-400" />
+              <CloudOff size={18} className="text-[#949ba4]" />
             )}
-            <h3 className="text-sm font-bold text-slate-100">
+            <h3 className="text-sm font-bold text-[#f2f3f5]">
               {isConfigured
                 ? 'Guild Cloud Sync & Officer Lock'
                 : 'Cloud Sync Not Configured (Local Mode)'}
@@ -150,57 +150,57 @@ export function OfficerLockModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
           >
             <X size={16} />
           </button>
         </div>
 
         {!isConfigured ? (
-          <div className="mt-4 space-y-3 text-xs text-slate-300">
-            <p className="text-slate-400">
+          <div className="mt-4 space-y-3 text-xs text-[#dbdee1]">
+            <p className="text-[#949ba4]">
               Currently running in local browser storage mode. To enable live multi-officer
               sync and read-only guild sharing via <strong>Supabase</strong>:
             </p>
-            <ol className="list-decimal space-y-2 pl-5 text-slate-300">
+            <ol className="list-decimal space-y-2 pl-5 text-[#dbdee1]">
               <li>
                 Create a free project at{' '}
-                <span className="font-semibold text-amber-300">supabase.com</span>.
+                <span className="font-semibold text-[#5865f2]">supabase.com</span>.
               </li>
               <li>
                 Open <strong>SQL Editor</strong> in Supabase and run{' '}
-                <code className="rounded bg-slate-900 px-1.5 py-0.5 text-amber-200">
+                <code className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[#f2f3f5]">
                   supabase/schema.sql
                 </code>{' '}
-                (remember to replace <code className="text-rose-300">'ChangeMe123!'</code> with
+                (remember to replace <code className="text-[#fda4af]">'ChangeMe123!'</code> with
                 your guild&apos;s officer passcode).
               </li>
               <li>
-                Add these environment variables in <strong>Cloudflare Pages → Settings → Environment Variables</strong> (and{' '}
-                <code className="text-slate-200">.env.local</code> for local dev):
-                <pre className="mt-1.5 rounded-lg border border-slate-800 bg-[#090c12] p-2.5 font-mono text-[11px] text-sky-300">
+                Add these environment variables in <strong>Cloudflare Workers → Settings → Variables</strong> (and{' '}
+                <code className="text-[#f2f3f5]">.env.local</code> for local dev):
+                <pre className="mt-1.5 rounded border border-[#3f4147] bg-[#1e1f22] p-2.5 font-mono text-[11px] text-[#c9cdfb]">
                   {`VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co\nVITE_SUPABASE_ANON_KEY=your_anon_key`}
                 </pre>
               </li>
-              <li>Redeploy your Cloudflare Pages site.</li>
+              <li>Redeploy your Cloudflare site.</li>
             </ol>
           </div>
         ) : (
           <div className="mt-4 space-y-4">
             {/* Live Status Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0d111a] p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
               <div className="flex items-center gap-2">
                 <Cloud
                   size={15}
                   className={
                     syncStatus === 'error'
-                      ? 'text-rose-400'
+                      ? 'text-[#f23f42]'
                       : syncStatus === 'saving'
                         ? 'text-amber-400'
-                        : 'text-emerald-400'
+                        : 'text-[#23a559]'
                   }
                 />
-                <span className="font-semibold text-slate-200">
+                <span className="font-semibold text-[#f2f3f5]">
                   {syncStatus === 'connecting'
                     ? 'Connecting...'
                     : syncStatus === 'saving'
@@ -211,19 +211,19 @@ export function OfficerLockModal({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 text-slate-400">
-                <Users size={13} className="text-sky-400" />
+              <div className="flex items-center gap-2 text-[#949ba4]">
+                <Users size={13} className="text-[#5865f2]" />
                 <span>
-                  <strong className="text-slate-200">{presence.total}</strong> online (
-                  <strong className="text-amber-300">{presence.officers}</strong> officer
+                  <strong className="text-[#f2f3f5]">{presence.total}</strong> online (
+                  <strong className="text-[#23a559]">{presence.officers}</strong> officer
                   {presence.officers === 1 ? '' : 's'})
                 </span>
               </div>
             </div>
 
             {lastUpdatedBy && (
-              <p className="text-[11px] text-slate-400">
-                Last saved by <strong className="text-slate-200">{lastUpdatedBy}</strong>
+              <p className="text-[11px] text-[#949ba4]">
+                Last saved by <strong className="text-[#f2f3f5]">{lastUpdatedBy}</strong>
                 {lastUpdatedAt
                   ? ` at ${new Date(lastUpdatedAt).toLocaleTimeString()}`
                   : ''}
@@ -231,13 +231,13 @@ export function OfficerLockModal({
             )}
 
             {(syncError || authError) && (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+              <div className="rounded border border-[#f23f42]/45 bg-[#f23f42]/10 p-2.5 text-xs text-[#fda4af]">
                 {authError ?? syncError}
               </div>
             )}
 
             {passMessage && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-300">
+              <div className="flex items-center gap-1.5 rounded border border-[#23a559]/45 bg-[#23a559]/10 p-2.5 text-xs text-[#6ee7a0]">
                 <CheckCircle2 size={14} />
                 {passMessage}
               </div>
@@ -245,13 +245,13 @@ export function OfficerLockModal({
 
             {!isUnlocked ? (
               <form onSubmit={handleUnlockSubmit} className="space-y-3">
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
+                <div className="rounded border border-[#5865f2]/40 bg-[#5865f2]/10 p-3 text-xs text-[#dbdee1]">
                   You are in <strong>Read-Only Mode</strong>. Enter your officer name and guild
                   passcode to edit the roster and drag raid slots.
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#b5bac1]">
                     Officer Name (shown to other officers)
                   </label>
                   <input
@@ -259,12 +259,12 @@ export function OfficerLockModal({
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     placeholder="e.g. Thorgar"
-                    className="w-full rounded-lg border border-slate-700 bg-[#090c12] px-3 py-2 text-xs text-slate-100 focus:border-amber-500/60 focus:outline-none"
+                    className="w-full rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#b5bac1]">
                     Officer Passcode
                   </label>
                   <input
@@ -272,16 +272,16 @@ export function OfficerLockModal({
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
                     placeholder="Enter guild officer passcode"
-                    className="w-full rounded-lg border border-slate-700 bg-[#090c12] px-3 py-2 text-xs text-slate-100 focus:border-amber-500/60 focus:outline-none"
+                    className="w-full rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-slate-400">
+                <label className="flex items-center gap-2 text-xs text-[#b5bac1]">
                   <input
                     type="checkbox"
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-900"
+                    className="rounded border-[#3f4147] bg-[#1e1f22]"
                   />
                   Remember on this browser
                 </label>
@@ -289,7 +289,7 @@ export function OfficerLockModal({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded bg-[#5865f2] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-50"
                 >
                   <Unlock size={14} />
                   {submitting ? 'Verifying...' : 'Unlock Officer Editing'}
@@ -297,19 +297,19 @@ export function OfficerLockModal({
               </form>
             ) : (
               <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3">
+                <div className="flex items-center justify-between rounded border border-[#23a559]/45 bg-[#23a559]/10 p-3">
                   <div className="text-xs">
-                    <div className="font-bold text-emerald-200">
+                    <div className="font-bold text-[#6ee7a0]">
                       Officer Editing Unlocked
                     </div>
-                    <div className="text-emerald-300/80">
-                      Signed in as <strong>{officerName}</strong>
+                    <div className="text-[#b5bac1]">
+                      Signed in as <strong className="text-[#f2f3f5]">{officerName}</strong>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={onLock}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] hover:bg-[#383a40]"
                   >
                     <Lock size={12} />
                     Lock (Read-Only)
@@ -320,7 +320,7 @@ export function OfficerLockModal({
                   <button
                     type="button"
                     onClick={() => setShowChangePass((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
                   >
                     <KeyRound size={13} />
                     Change Passcode
@@ -331,7 +331,7 @@ export function OfficerLockModal({
                       type="button"
                       disabled={pushing}
                       onClick={handlePushLocal}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded border border-[#5865f2]/50 bg-[#5865f2]/15 px-3 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/25 disabled:opacity-50"
                       title="Overwrite the cloud plan with your current screen state"
                     >
                       <UploadCloud size={13} />
@@ -343,26 +343,26 @@ export function OfficerLockModal({
                 {showChangePass && (
                   <form
                     onSubmit={handlePasscodeChangeSubmit}
-                    className="space-y-2 rounded-xl border border-slate-800 bg-[#0d111a] p-3"
+                    className="space-y-2 rounded border border-[#3f4147] bg-[#1e1f22] p-3"
                   >
                     <input
                       type="password"
                       value={currentPass}
                       onChange={(e) => setCurrentPass(e.target.value)}
                       placeholder="Current officer passcode"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
                     />
                     <input
                       type="password"
                       value={newPass}
                       onChange={(e) => setNewPass(e.target.value)}
                       placeholder="New officer passcode (min 4 chars)"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
                     />
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                      className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4]"
                     >
                       Update Passcode
                     </button>

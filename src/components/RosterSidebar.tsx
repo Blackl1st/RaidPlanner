@@ -4,10 +4,10 @@ import {
   GripVertical,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -89,6 +89,7 @@ export function RosterSidebar({
   const [roleFilter, setRoleFilter] = useState<RaidRole | 'all'>('all');
   const [onyOnlyFilter, setOnyOnlyFilter] = useState<boolean>(false);
   const [poolView, setPoolView] = useState<'undrafted' | 'all'>('undrafted');
+  const [showAddForm, setShowAddForm] = useState<boolean>(raiders.length === 0);
   const [showBulk, setShowBulk] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [bulkErrors, setBulkErrors] = useState<string[]>([]);
@@ -191,189 +192,216 @@ export function RosterSidebar({
           // ignore
         }
       }}
-      className={`flex flex-col rounded-2xl border bg-[#121722] p-4 shadow-xl transition-colors lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] ${
-        isPoolDropHover ? 'border-amber-400 bg-amber-500/5' : 'border-slate-800'
+      className={`flex flex-col rounded-lg border bg-[#2b2d31] p-3 transition-colors lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] ${
+        isPoolDropHover ? 'border-[#5865f2] bg-[#5865f2]/5' : 'border-[#3f4147]'
       }`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[#3f4147] pb-2.5">
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-100">
-            Raider Roster Pool
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
+            Roster Pool
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-[11px] text-[#949ba4] tabular-nums">
             {raiders.length} total ·{' '}
-            <span className="text-amber-300 font-semibold">{undraftedCount} undrafted</span>
+            <span className="font-semibold text-[#f2f3f5]">{undraftedCount} undrafted</span>
           </p>
         </div>
 
-        {!readOnly && (
-          <button
-            type="button"
-            onClick={onLoadSampleRoster}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20"
-            title="Load a sample 20-player guild roster"
-          >
-            <Sparkles size={12} />
-            Sample 20
-          </button>
-        )}
-      </div>
-
-      {/* Add Raider Form */}
-      {!readOnly && (
-      <form onSubmit={handleCreate} className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-[#0d111a] p-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Add Raider
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowBulk((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-400 hover:text-sky-300"
-          >
-            <Upload size={11} />
-            Bulk Paste
-            {showBulk ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-          </button>
-        </div>
-
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Player name (e.g. Thrall)"
-          className="w-full rounded-lg border border-slate-700/90 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500/60 focus:outline-none"
-        />
-
-        <div className="grid grid-cols-2 gap-2">
-          <select
-            value={classId}
-            onChange={(e) => handleClassChange(e.target.value as WowClassId)}
-            style={{ color: WOW_CLASSES[classId].color }}
-            className="rounded-lg border border-slate-700/90 bg-slate-900 px-2 py-1.5 text-xs font-semibold focus:border-amber-500/60 focus:outline-none"
-          >
-            {CLASS_LIST.map((cls) => (
-              <option key={cls.id} value={cls.id} style={{ color: cls.color, background: '#0f172a' }}>
-                {cls.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={specId}
-            onChange={(e) => {
-              setSpecId(e.target.value);
-              if (flexSpecId === e.target.value) setFlexSpecId('');
-            }}
-            className="rounded-lg border border-slate-700/90 bg-slate-900 px-2 py-1.5 text-xs text-slate-200 focus:border-amber-500/60 focus:outline-none"
-          >
-            {WOW_CLASSES[classId].specs.map((spec) => (
-              <option key={spec.id} value={spec.id}>
-                {spec.name} ({ROLE_META[spec.role].short})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <select
-            value={flexSpecId}
-            onChange={(e) => setFlexSpecId(e.target.value)}
-            className="flex-1 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 text-[11px] text-slate-300 focus:border-amber-500/60 focus:outline-none"
-            title="Optional flex spec for specific raid sizes"
-          >
-            <option value="">No Flex Spec</option>
-            {WOW_CLASSES[classId].specs
-              .filter((s) => s.id !== specId)
-              .map((spec) => (
-                <option key={spec.id} value={spec.id}>
-                  Flex: {spec.name} ({ROLE_META[spec.role].short})
-                </option>
-              ))}
-          </select>
-
-          {flexSpecId && (
-            <div className="flex items-center gap-1">
-              {RAID_SIZES.map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  onClick={() => toggleNewFlexSize(sz)}
-                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
-                    flexInSizes.includes(sz)
-                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                      : 'border-slate-800 bg-slate-900 text-slate-500'
-                  }`}
-                >
-                  {sz}m
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-slate-700">
-          <span>Onyxia Attuned (Drakefire Amulet)</span>
-          <input
-            type="checkbox"
-            checked={newOnyAttuned}
-            onChange={(e) => setNewOnyAttuned(e.target.checked)}
-            className="rounded border-slate-700 bg-slate-950"
-          />
-        </label>
-
-        <button
-          type="submit"
-          disabled={!name.trim()}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <UserPlus size={13} />
-          Add to Roster
-        </button>
-
-        {showBulk && (
-          <div className="mt-2 space-y-2 border-t border-slate-800 pt-2.5">
-            <p className="text-[11px] text-slate-400">
-              Paste one player per line (
-              <code className="text-slate-300">Name, Class, Spec, Ony</code>):
-            </p>
-            <textarea
-              rows={4}
-              value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
-              placeholder={'Thorgar, Warrior, Protection, Ony\nMirabel, Priest, Holy\nAshwind - Enhancement Shaman'}
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-amber-500/60 focus:outline-none"
-            />
-            {bulkErrors.length > 0 && (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-[11px] text-rose-300">
-                {bulkErrors.map((err, i) => (
-                  <div key={i}>{err}</div>
-                ))}
-              </div>
-            )}
+        <div className="flex items-center gap-1.5">
+          {!readOnly && (
             <button
               type="button"
-              onClick={handleBulkSubmit}
-              className="w-full rounded-lg border border-sky-500/40 bg-sky-500/15 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+              onClick={onLoadSampleRoster}
+              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
+              title="Load a sample 20-player guild roster"
             >
-              Import Lines
+              <Users size={11} />
+              Sample 20
             </button>
-          </div>
-        )}
-      </form>
+          )}
+        </div>
+      </div>
+
+      {/* Collapsible Add Raider Drawer */}
+      {!readOnly && (
+        <div className="mt-2.5">
+          <button
+            type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            className={`flex w-full items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
+              showAddForm
+                ? 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb]'
+                : 'border-[#3f4147] bg-[#313338] text-[#f2f3f5] hover:bg-[#383a40]'
+            }`}
+          >
+            <Plus size={14} className="text-[#5865f2]" />
+            <span>Add Raider</span>
+            {showAddForm ? (
+              <ChevronUp size={13} className="ml-auto text-[#949ba4]" />
+            ) : (
+              <ChevronDown size={13} className="ml-auto text-[#949ba4]" />
+            )}
+          </button>
+
+          {showAddForm && (
+            <form
+              onSubmit={handleCreate}
+              className="mt-2 space-y-2 rounded border border-[#3f4147] bg-[#1e1f22] p-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-[#949ba4]">
+                  New Character
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowBulk((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8ea1e1] hover:text-white"
+                >
+                  <Upload size={11} />
+                  Bulk Paste
+                  {showBulk ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+              </div>
+
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Player name (e.g. Thrall)"
+                className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder:text-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+              />
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  value={classId}
+                  onChange={(e) => handleClassChange(e.target.value as WowClassId)}
+                  style={{ color: WOW_CLASSES[classId].color }}
+                  className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs font-semibold focus:border-[#5865f2] focus:outline-none"
+                >
+                  {CLASS_LIST.map((cls) => (
+                    <option key={cls.id} value={cls.id} style={{ color: cls.color, background: '#1e1f22' }}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={specId}
+                  onChange={(e) => {
+                    setSpecId(e.target.value);
+                    if (flexSpecId === e.target.value) setFlexSpecId('');
+                  }}
+                  className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                >
+                  {WOW_CLASSES[classId].specs.map((spec) => (
+                    <option key={spec.id} value={spec.id}>
+                      {spec.name} ({ROLE_META[spec.role].short})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <select
+                  value={flexSpecId}
+                  onChange={(e) => setFlexSpecId(e.target.value)}
+                  className="flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] text-[#dbdee1] focus:border-[#5865f2] focus:outline-none"
+                  title="Optional flex spec for specific raid sizes"
+                >
+                  <option value="">No Flex Spec</option>
+                  {WOW_CLASSES[classId].specs
+                    .filter((s) => s.id !== specId)
+                    .map((spec) => (
+                      <option key={spec.id} value={spec.id}>
+                        Flex: {spec.name} ({ROLE_META[spec.role].short})
+                      </option>
+                    ))}
+                </select>
+
+                {flexSpecId && (
+                  <div className="flex items-center gap-1">
+                    {RAID_SIZES.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => toggleNewFlexSize(sz)}
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                          flexInSizes.includes(sz)
+                            ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#c9cdfb]'
+                            : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                        }`}
+                      >
+                        {sz}m
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#dbdee1] hover:border-[#4e5058]">
+                <span>Onyxia Attuned (Drakefire Amulet)</span>
+                <input
+                  type="checkbox"
+                  checked={newOnyAttuned}
+                  onChange={(e) => setNewOnyAttuned(e.target.checked)}
+                  className="rounded border-[#3f4147] bg-[#1e1f22]"
+                />
+              </label>
+
+              <button
+                type="submit"
+                disabled={!name.trim()}
+                className="flex w-full items-center justify-center gap-1.5 rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <UserPlus size={13} />
+                Add to Roster
+              </button>
+
+              {showBulk && (
+                <div className="mt-2 space-y-2 border-t border-[#3f4147] pt-2.5">
+                  <p className="text-[11px] text-[#949ba4]">
+                    Paste one player per line (
+                    <code className="text-[#f2f3f5]">Name, Class, Spec, Ony</code>):
+                  </p>
+                  <textarea
+                    rows={4}
+                    value={bulkText}
+                    onChange={(e) => setBulkText(e.target.value)}
+                    placeholder={'Thorgar, Warrior, Protection, Ony\nMirabel, Priest, Holy\nAshwind - Enhancement Shaman'}
+                    className="w-full rounded border border-[#3f4147] bg-[#2b2d31] p-2 font-mono text-[11px] text-[#f2f3f5] placeholder:text-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                  />
+                  {bulkErrors.length > 0 && (
+                    <div className="rounded border border-[#f23f42]/45 bg-[#f23f42]/10 p-2 text-[11px] text-[#fda4af]">
+                      {bulkErrors.map((err, i) => (
+                        <div key={i}>{err}</div>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleBulkSubmit}
+                    className="w-full rounded border border-[#5865f2]/50 bg-[#5865f2]/15 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/25"
+                  >
+                    Import Lines
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
+        </div>
       )}
 
       {/* Filters & View Switch */}
-      <div className="mt-3 space-y-2">
-        <div className="flex rounded-lg border border-slate-800 bg-[#0d111a] p-1 text-xs">
+      <div className="mt-2.5 space-y-2">
+        <div className="grid grid-cols-2 rounded border border-[#3f4147] bg-[#1e1f22] p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setPoolView('undrafted')}
-            className={`flex-1 rounded-md py-1 font-semibold transition ${
+            className={`rounded py-1 font-medium transition-colors tabular-nums ${
               poolView === 'undrafted'
-                ? 'bg-slate-800 text-amber-300'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#313338] font-semibold text-[#f2f3f5]'
+                : 'text-[#949ba4] hover:text-[#f2f3f5]'
             }`}
           >
             Undrafted ({undraftedCount})
@@ -381,10 +409,10 @@ export function RosterSidebar({
           <button
             type="button"
             onClick={() => setPoolView('all')}
-            className={`flex-1 rounded-md py-1 font-semibold transition ${
+            className={`rounded py-1 font-medium transition-colors tabular-nums ${
               poolView === 'all'
-                ? 'bg-slate-800 text-amber-300'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#313338] font-semibold text-[#f2f3f5]'
+                : 'text-[#949ba4] hover:text-[#f2f3f5]'
             }`}
           >
             Full Roster ({raiders.length})
@@ -392,13 +420,13 @@ export function RosterSidebar({
         </div>
 
         <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#949ba4]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by name, class, or spec..."
-            className="w-full rounded-lg border border-slate-800 bg-[#0d111a] py-1.5 pl-8 pr-2.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-slate-600 focus:outline-none"
+            placeholder="Search raider, class, spec..."
+            className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] placeholder:text-[#7c828d] focus:border-[#5865f2] focus:outline-none"
           />
         </div>
 
@@ -406,10 +434,10 @@ export function RosterSidebar({
           <button
             type="button"
             onClick={() => setRoleFilter('all')}
-            className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+            className={`rounded border px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors ${
               roleFilter === 'all'
-                ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-                : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                ? 'border-[#5865f2] bg-[#5865f2] font-semibold text-white'
+                : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1] hover:text-[#f2f3f5]'
             }`}
           >
             All ({raiders.length})
@@ -419,10 +447,10 @@ export function RosterSidebar({
               key={role}
               type="button"
               onClick={() => setRoleFilter(role)}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors ${
                 roleFilter === role
-                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-                  : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                  ? 'border-[#5865f2] bg-[#5865f2] font-semibold text-white'
+                  : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1] hover:text-[#f2f3f5]'
               }`}
             >
               <RoleIcon role={role} size={11} />
@@ -432,10 +460,10 @@ export function RosterSidebar({
           <button
             type="button"
             onClick={() => setOnyOnlyFilter((v) => !v)}
-            className={`ml-auto rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+            className={`ml-auto rounded border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
               onyOnlyFilter
-                ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                ? 'border-[#5865f2] bg-[#5865f2] text-white'
+                : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1] hover:text-[#f2f3f5]'
             }`}
             title="Show only raiders attuned for Onyxia's Lair (Drakefire Amulet)"
           >
@@ -445,19 +473,19 @@ export function RosterSidebar({
       </div>
 
       {/* Draggable Raider List */}
-      <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto pr-1 min-h-[220px]">
+      <div className="mt-2.5 flex-1 space-y-1 overflow-y-auto pr-0.5 min-h-[220px]">
         {filteredRaiders.length === 0 ? (
-          <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 px-4 text-center text-xs text-slate-500">
+          <div className="flex h-32 flex-col items-center justify-center rounded border border-dashed border-[#3f4147] bg-[#1e1f22] px-4 text-center text-xs text-[#949ba4]">
             {raiders.length === 0 ? (
               <>
-                <p>Your roster is empty.</p>
-                <p className="mt-1 text-slate-400">
-                  Add raiders above or click <strong>Sample 20</strong> to try drafting!
+                <p>Roster is empty.</p>
+                <p className="mt-1 text-[#b5bac1]">
+                  Click <strong>Add Raider</strong> or <strong>Sample 20</strong> above.
                 </p>
               </>
             ) : poolView === 'undrafted' && undraftedCount === 0 ? (
-              <p className="text-emerald-400 font-medium">
-                All {raiders.length} raiders have been drafted into raid slots!
+              <p className="font-medium text-[#23a559]">
+                All {raiders.length} raiders are drafted or benched.
               </p>
             ) : (
               <p>No raiders match your current filters.</p>
@@ -496,32 +524,35 @@ export function RosterSidebar({
                   }
                 }}
                 style={{
-                  backgroundColor: cls.bgTint,
-                  borderColor: isSelected ? '#fbbf24' : cls.borderTint,
+                  borderLeftColor: isSelected ? '#5865f2' : cls.color,
                 }}
-                className={`group rounded-lg border px-2.5 py-2 transition-all ${
+                className={`group rounded border border-[#3f4147]/80 border-l-4 px-2.5 py-1.5 transition-colors ${
+                  isSelected
+                    ? 'bg-[#5865f2]/15 ring-1 ring-[#5865f2]'
+                    : 'bg-[#313338] hover:bg-[#383a40]'
+                } ${
                   readOnly
                     ? 'cursor-default'
                     : isAccountedFor
-                      ? 'opacity-65 cursor-grab'
-                      : 'cursor-grab hover:brightness-110 active:cursor-grabbing'
-                } ${isSelected ? 'ring-1 ring-amber-400' : ''}`}
+                      ? 'opacity-70 cursor-grab'
+                      : 'cursor-grab active:cursor-grabbing'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     {!readOnly && (
-                      <GripVertical size={13} className="shrink-0 text-slate-400/70" />
+                      <GripVertical size={12} className="shrink-0 text-[#6d7480] group-hover:text-[#b5bac1]" />
                     )}
                     <RoleIcon role={role} size={13} />
                     <span
-                      className="truncate text-xs font-bold"
+                      className="truncate text-xs font-semibold"
                       style={{ color: cls.color }}
                     >
                       {raider.name}
                     </span>
                     {raidSize === 40 && !raider.onyAttuned && (
                       <span
-                        className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[9px] font-bold text-rose-300"
+                        className="rounded bg-[#f23f42]/15 px-1 py-0.5 text-[9px] font-bold text-[#fda4af]"
                         title="Missing Drakefire Amulet (Onyxia attunement)"
                       >
                         No Ony
@@ -532,15 +563,15 @@ export function RosterSidebar({
                   <div className="flex shrink-0 items-center gap-1">
                     {flexingNow && (
                       <span
-                        className="rounded border border-amber-400/40 bg-amber-500/20 px-1 py-0.5 text-[9px] font-extrabold text-amber-200"
+                        className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-300"
                         title={`Auto-flexing to ${spec.name} in ${raidSize}-Man`}
                       >
                         FLEX
                       </span>
                     )}
                     {readOnly ? (
-                      <span className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                        {spec.name}
+                      <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                        {spec.shortLabel}
                       </span>
                     ) : (
                       <button
@@ -549,19 +580,19 @@ export function RosterSidebar({
                           e.stopPropagation();
                           setEditingRaiderId(isEditing ? null : raider.id);
                         }}
-                        className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300 hover:bg-slate-900 hover:text-amber-200"
+                        className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] hover:text-[#f2f3f5]"
                         title="Click to edit spec or flex role"
                       >
-                        {spec.name}
+                        {spec.shortLabel}
                       </button>
                     )}
 
                     {assignedRaidName ? (
-                      <span className="rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#23a559]">
                         {assignedRaidName}
                       </span>
                     ) : isBenched ? (
-                      <span className="rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                      <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-semibold text-[#8ea1e1]">
                         Bench
                       </span>
                     ) : (
@@ -572,7 +603,7 @@ export function RosterSidebar({
                             e.stopPropagation();
                             onQuickAssign(raider.id);
                           }}
-                          className="rounded bg-amber-500/20 p-1 text-amber-300 hover:bg-amber-500/35"
+                          className="rounded bg-[#5865f2]/20 p-1 text-[#c9cdfb] hover:bg-[#5865f2] hover:text-white"
                           title={`Quick-add to ${activeRaidName}`}
                         >
                           <Plus size={12} />
@@ -587,7 +618,7 @@ export function RosterSidebar({
                           e.stopPropagation();
                           onDeleteRaider(raider.id);
                         }}
-                        className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-950/70 hover:text-rose-300 group-hover:opacity-100"
+                        className="rounded p-1 text-[#949ba4] opacity-0 transition-colors hover:bg-[#1e1f22] hover:text-[#f23f42] group-hover:opacity-100"
                         title="Delete raider from roster"
                       >
                         <Trash2 size={12} />
@@ -599,7 +630,7 @@ export function RosterSidebar({
                 {isEditing && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-2 space-y-1.5 border-t border-slate-800/80 pt-2"
+                    className="mt-2 space-y-1.5 border-t border-[#3f4147] pt-2"
                   >
                     <div className="grid grid-cols-2 gap-1.5">
                       <select
@@ -613,7 +644,7 @@ export function RosterSidebar({
                             flexInSizes: undefined,
                           });
                         }}
-                        className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-1 text-[11px] text-[#f2f3f5]"
                       >
                         {CLASS_LIST.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -633,7 +664,7 @@ export function RosterSidebar({
                                 : raider.flexSpecId,
                           });
                         }}
-                        className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-1 text-[11px] text-[#f2f3f5]"
                       >
                         {WOW_CLASSES[raider.classId].specs.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -659,7 +690,7 @@ export function RosterSidebar({
                                   : undefined,
                           });
                         }}
-                        className="flex-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-300"
+                        className="flex-1 rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-1 text-[11px] text-[#dbdee1]"
                       >
                         <option value="">No Flex Spec</option>
                         {WOW_CLASSES[raider.classId].specs
@@ -688,8 +719,8 @@ export function RosterSidebar({
                                 }}
                                 className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
                                   active
-                                    ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                                    : 'border-slate-700 bg-slate-900 text-slate-500'
+                                    ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#c9cdfb]'
+                                    : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
                                 }`}
                               >
                                 {sz}m
@@ -700,14 +731,14 @@ export function RosterSidebar({
                       )}
                     </div>
 
-                    <label className="flex cursor-pointer items-center gap-1.5 pt-0.5 text-[11px] text-slate-300">
+                    <label className="flex cursor-pointer items-center gap-1.5 pt-0.5 text-[11px] text-[#dbdee1]">
                       <input
                         type="checkbox"
                         checked={Boolean(raider.onyAttuned)}
                         onChange={(e) =>
                           onUpdateRaider(raider.id, { onyAttuned: e.target.checked })
                         }
-                        className="rounded border-slate-700 bg-slate-950"
+                        className="rounded border-[#3f4147] bg-[#1e1f22]"
                       />
                       <span>Onyxia Attuned</span>
                     </label>
@@ -719,8 +750,8 @@ export function RosterSidebar({
         )}
       </div>
 
-      <p className="mt-2.5 border-t border-slate-800/80 pt-2 text-[11px] text-slate-500">
-        Tip: Drag raiders into slots, drag between raids to swap, or click a raider then click an empty slot.
+      <p className="mt-2 border-t border-[#3f4147] pt-2 text-[11px] text-[#949ba4]">
+        Drag raiders into slots or Bench, or click a raider then click any slot.
       </p>
     </aside>
   );

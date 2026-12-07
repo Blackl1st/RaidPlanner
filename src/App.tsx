@@ -12,17 +12,15 @@ import {
   Minus,
   Plus,
   ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Swords,
+  Shuffle,
   Trash2,
   Upload,
   Users,
-  Wand2,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BenchPanel } from './components/BenchPanel';
+import { GuildEmblem } from './components/GuildEmblem';
 import { OfficerLockModal } from './components/OfficerLockModal';
 import { RaidGroupCard } from './components/RaidGroupCard';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
@@ -1164,32 +1162,25 @@ export function App() {
   const activeFlexCount = raiders.filter((r) => isFlexActive(r, raidSize)).length;
 
   return (
-    <div className="min-h-screen bg-[#090c12] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#1e1f22] text-[#f2f3f5]">
       {/* Top Command Bar */}
-      <header className="border-b border-slate-800/90 bg-[#0d111a]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/40 bg-gradient-to-br from-amber-500/20 to-amber-700/10 text-amber-300 shadow-inner">
-              <Swords size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-slate-100">
-                  WoW: Forever
-                </h1>
-                <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                  Raid Planner
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Level 60 Classic+ • Split Drafting &amp; Live Class Buff Matrix
-              </p>
+      <header className="border-b border-[#3f4147] bg-[#2b2d31]">
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <GuildEmblem size={34} className="shrink-0" />
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-base font-bold tracking-tight text-[#f2f3f5] sm:text-[17px]">
+                &lt;Smilers&gt;
+              </h1>
+              <span className="text-[11px] font-medium text-[#949ba4]">
+                WoW: Forever
+              </span>
             </div>
           </div>
 
           {/* Raid Size + Group Split Controls */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-[#090c12] p-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded border border-[#3f4147] bg-[#1e1f22] p-0.5">
               {([10, 20, 40] as RaidSize[]).map((size) => {
                 const meta = RAID_SIZE_META[size];
                 const active = raidSize === size;
@@ -1199,10 +1190,10 @@ export function App() {
                     type="button"
                     disabled={!canEdit}
                     onClick={() => handleChangeRaidSize(size)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:cursor-default ${
+                    className={`rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-default ${
                       active
-                        ? 'bg-amber-500 text-slate-950 shadow'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-slate-100 disabled:hover:bg-transparent'
+                        ? 'bg-[#5865f2] font-semibold text-white'
+                        : 'text-[#b5bac1] hover:text-[#f2f3f5] disabled:hover:text-[#b5bac1]'
                     }`}
                     title={`${meta.label} (${meta.exampleRaid}) — ${meta.parties} parties of 5`}
                   >
@@ -1212,60 +1203,51 @@ export function App() {
               })}
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#090c12] px-3 py-1.5">
-              <span className="text-xs font-medium text-slate-400">Raids:</span>
+            <div className="inline-flex items-center overflow-hidden rounded border border-[#3f4147] bg-[#1e1f22]">
               <button
                 type="button"
                 onClick={() => handleChangeGroupCount(groupCount - 1)}
                 disabled={!canEdit || groupCount <= 1}
-                className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-200 hover:bg-slate-700 disabled:opacity-35"
+                className="border-r border-[#3f4147] px-2 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
                 title="Remove raid group"
               >
                 <Minus size={12} />
               </button>
-              <span className="min-w-[1.5rem] text-center text-sm font-extrabold text-amber-300">
+              <span className="min-w-[2.2rem] px-2.5 py-1 text-center text-xs font-semibold text-[#f2f3f5] tabular-nums">
                 {groupCount}
               </span>
               <button
                 type="button"
                 onClick={() => handleChangeGroupCount(groupCount + 1)}
                 disabled={!canEdit || groupCount >= 8}
-                className="rounded-md border border-slate-700 bg-slate-800/80 p-1 text-slate-200 hover:bg-slate-700 disabled:opacity-35"
+                className="border-l border-[#3f4147] px-2 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
                 title="Add raid group"
               >
                 <Plus size={12} />
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-[#090c12] px-3 py-1.5 text-xs">
-              <span className="font-bold text-slate-200">
-                ({groupCount}) × {raidSize}-Man
+            <div className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-xs tabular-nums">
+              <span className="font-medium text-[#b5bac1]">
+                ({groupCount}) × {raidSize}m
               </span>
-              <span className="mx-1.5 text-slate-600">•</span>
+              <span className="mx-1.5 text-[#3f4147]">•</span>
               <span
                 className={`font-semibold ${
-                  totalDrafted === totalSlots
-                    ? 'text-emerald-300'
-                    : 'text-amber-300'
+                  totalDrafted === totalSlots ? 'text-[#23a559]' : 'text-[#f2f3f5]'
                 }`}
               >
-                {totalDrafted} / {totalSlots} Filled
+                {totalDrafted} / {totalSlots}
               </span>
             </div>
           </div>
 
           {/* Global Actions & Officer Lock */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowOfficerModal(true)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                !isSupabaseConfigured
-                  ? 'border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-700'
-                  : isUnlocked
-                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                    : 'border-amber-500/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-              }`}
+              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
               title={
                 !isSupabaseConfigured
                   ? 'Running in Local Mode — click to set up Supabase multi-officer sync'
@@ -1276,30 +1258,30 @@ export function App() {
             >
               {!isSupabaseConfigured ? (
                 <>
-                  <CloudOff size={13} />
-                  Local Mode
+                  <CloudOff size={13} className="text-[#949ba4]" />
+                  <span>Local Mode</span>
                 </>
               ) : isUnlocked ? (
                 <>
-                  <ShieldCheck size={13} className="text-emerald-300" />
-                  Officer: {officerName}
+                  <span className="h-2 w-2 rounded-full bg-[#23a559]" />
+                  <span>Officer · {officerName}</span>
                 </>
               ) : (
                 <>
-                  <Lock size={13} className="text-amber-300" />
-                  Read-Only • Unlock
+                  <Lock size={12} className="text-[#f23f42]" />
+                  <span>Read-Only · Unlock</span>
                 </>
               )}
               {isSupabaseConfigured && (
-                <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                <span className="ml-0.5 inline-flex items-center gap-1 rounded bg-[#2b2d31] px-1.5 py-0.5 text-[10px] font-semibold text-[#dbdee1] tabular-nums">
                   <Cloud
                     size={10}
                     className={
                       syncStatus === 'error'
-                        ? 'text-rose-400'
+                        ? 'text-[#f23f42]'
                         : syncStatus === 'saving'
                           ? 'text-amber-400'
-                          : 'text-emerald-400'
+                          : 'text-[#23a559]'
                     }
                   />
                   {presence.total}
@@ -1311,10 +1293,10 @@ export function App() {
               type="button"
               onClick={handleCopyAllDiscord}
               disabled={totalDrafted === 0}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${
+              className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
                 copiedAllDiscord
-                  ? 'border-emerald-500/45 bg-emerald-500/20 text-emerald-200'
-                  : 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25'
+                  ? 'bg-[#23a559] text-white'
+                  : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
               }`}
               title="Copy all raids in this night as formatted Discord Markdown"
             >
@@ -1328,22 +1310,22 @@ export function App() {
                   type="button"
                   onClick={handleAutoBalance}
                   disabled={raiders.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-40"
-                  title="Distribute Confirmed & Tentative raiders across splits balancing roles and buffs"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] transition-colors hover:bg-[#383a40] disabled:opacity-40"
+                  title="Distribute active roster across raid splits balancing roles and buffs"
                 >
-                  <Wand2 size={13} />
+                  <Shuffle size={13} />
                   Auto-Balance
                 </button>
 
                 <button
                   type="button"
                   onClick={handleClearAllDrafts}
-                  disabled={totalDrafted === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-40"
-                  title="Unassign all drafted raiders back to the pool"
+                  disabled={totalDrafted === 0 && benchIds.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5] disabled:opacity-40"
+                  title="Clear all raid slots and bench back to the pool"
                 >
                   <Eraser size={13} />
-                  Clear Drafts
+                  Clear
                 </button>
               </>
             )}
@@ -1351,7 +1333,7 @@ export function App() {
             <button
               type="button"
               onClick={openExportModal}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
               title="View, export, or import raid plan JSON"
             >
               <Download size={13} />
@@ -1362,54 +1344,54 @@ export function App() {
               <button
                 type="button"
                 onClick={handleClearEntireRoster}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#fda4af] transition-colors hover:border-[#f23f42]/60 hover:bg-[#f23f42]/15"
                 title="Delete all raiders from roster"
               >
                 <Trash2 size={13} />
-                Reset Roster
+                Reset
               </button>
             )}
           </div>
         </div>
 
         {/* Navigation Tabs + Raid Night Presets Bar */}
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-3 border-t border-slate-800/70 px-4 pt-2 sm:px-6">
-          <div className="flex items-center gap-1">
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-4 border-t border-[#3f4147] px-4 sm:px-6">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => setActiveTab('draft')}
-              className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
                 activeTab === 'draft'
-                  ? 'border-amber-400 text-amber-300'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
               }`}
             >
-              <LayoutGrid size={14} />
+              <LayoutGrid size={13} />
               Raid Draft
-              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
+              <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
                 {totalDrafted}/{totalSlots}
               </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('roster')}
-              className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
                 activeTab === 'roster'
-                  ? 'border-amber-400 text-amber-300'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
               }`}
             >
-              <Users size={14} />
+              <Users size={13} />
               Guild Roster
-              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
+              <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
                 {raiders.length}
               </span>
             </button>
           </div>
 
           {/* Raid Night Preset Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5 border-l border-slate-800 pl-3 pb-1.5">
-            <span className="text-[11px] font-semibold text-slate-400">
+          <div className="flex flex-wrap items-center gap-1.5 py-1.5 sm:border-l sm:border-[#3f4147] sm:pl-4">
+            <span className="text-[11px] font-medium text-[#949ba4]">
               Raid Night:
             </span>
 
@@ -1427,11 +1409,11 @@ export function App() {
                   onChange={(e) => setDraftPresetName(e.target.value)}
                   onBlur={handleCommitPresetRename}
                   autoFocus
-                  className="w-44 rounded-lg border border-amber-500/60 bg-slate-900 px-2 py-1 text-xs font-semibold text-slate-100 outline-none"
+                  className="w-44 rounded border border-[#5865f2] bg-[#1e1f22] px-2 py-1 text-xs font-semibold text-[#f2f3f5] outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded bg-amber-500/20 p-1 text-amber-300 hover:bg-amber-500/30"
+                  className="rounded bg-[#5865f2] p-1 text-white hover:bg-[#4752c4]"
                 >
                   <Check size={12} />
                 </button>
@@ -1443,7 +1425,7 @@ export function App() {
                   setActivePresetId(e.target.value);
                   setSelectedPoolRaiderId(null);
                 }}
-                className="rounded-lg border border-slate-700 bg-[#090c12] px-2.5 py-1 text-xs font-semibold text-slate-100 focus:border-amber-500/60 focus:outline-none"
+                className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                 title="Switch between saved raid night drafts"
               >
                 {presets.map((p) => (
@@ -1462,7 +1444,7 @@ export function App() {
                     setDraftPresetName(activePreset.name);
                     setEditingPresetName(true);
                   }}
-                  className="rounded-lg border border-slate-800 bg-slate-900/80 p-1.5 text-slate-400 hover:text-slate-100"
+                  className="rounded border border-[#3f4147] bg-[#313338] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]"
                   title="Rename current raid night"
                 >
                   <Edit3 size={12} />
@@ -1470,7 +1452,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={handleCreatePreset}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/70 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-slate-700"
+                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40]"
                   title="Create a new raid night preset sharing your guild roster"
                 >
                   <CalendarPlus size={12} />
@@ -1480,7 +1462,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleDeletePreset}
-                    className="rounded-lg border border-slate-800 bg-slate-900/80 p-1.5 text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+                    className="rounded border border-[#3f4147] bg-[#313338] p-1.5 text-[#b5bac1] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
                     title="Delete this raid night preset"
                   >
                     <Trash2 size={12} />
@@ -1490,17 +1472,16 @@ export function App() {
             )}
           </div>
 
-          <div className="ml-auto mb-1.5 flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2 py-1.5">
             {activePreset.updatedBy && isSupabaseConfigured && (
-              <span className="hidden md:inline text-[11px] text-slate-400">
-                Synced • Last edit by{' '}
-                <strong className="text-slate-200">{activePreset.updatedBy}</strong>
+              <span className="hidden md:inline text-[11px] text-[#949ba4]">
+                Synced · Last edit by{' '}
+                <strong className="text-[#dbdee1]">{activePreset.updatedBy}</strong>
               </span>
             )}
             {activeFlexCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
-                {activeFlexCount} Flex Role{activeFlexCount === 1 ? '' : 's'} Active for{' '}
-                {raidSize}-Man
+              <span className="inline-flex items-center rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 tabular-nums">
+                {activeFlexCount} Flex Active ({raidSize}m)
               </span>
             )}
           </div>
@@ -1509,12 +1490,12 @@ export function App() {
 
       {syncError && (
         <div className="mx-auto mt-3 max-w-[1720px] px-4 sm:px-6">
-          <div className="flex items-center justify-between rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
+          <div className="flex items-center justify-between rounded border border-[#f23f42]/45 bg-[#f23f42]/10 px-3.5 py-2 text-xs text-[#fda4af]">
             <span>Cloud sync notice: {syncError}</span>
             <button
               type="button"
               onClick={() => setSyncError(null)}
-              className="rounded p-1 hover:bg-rose-500/20"
+              className="rounded p-1 hover:bg-[#f23f42]/20"
             >
               <X size={14} />
             </button>
@@ -1523,19 +1504,21 @@ export function App() {
       )}
 
       {activeTab === 'roster' ? (
-        <RosterOverviewTab
-          raiders={raiders}
-          raidSize={raidSize}
-          readOnly={!canEdit}
-          onAddRaider={handleAddRaider}
-          onAddBulkRaiders={handleAddBulkRaiders}
-          onUpdateRaider={handleUpdateRaider}
-          onDeleteRaider={handleDeleteRaider}
-          onLoadSampleRoster={handleLoadSampleRoster}
-          onSwitchToDraft={() => setActiveTab('draft')}
-        />
+        <div className="flex-1">
+          <RosterOverviewTab
+            raiders={raiders}
+            raidSize={raidSize}
+            readOnly={!canEdit}
+            onAddRaider={handleAddRaider}
+            onAddBulkRaiders={handleAddBulkRaiders}
+            onUpdateRaider={handleUpdateRaider}
+            onDeleteRaider={handleDeleteRaider}
+            onLoadSampleRoster={handleLoadSampleRoster}
+            onSwitchToDraft={() => setActiveTab('draft')}
+          />
+        </div>
       ) : (
-        <main className="mx-auto grid max-w-[1720px] grid-cols-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <main className="mx-auto grid w-full max-w-[1720px] flex-1 grid-cols-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           <RosterSidebar
             raiders={raiders}
             raidSize={raidSize}
@@ -1559,20 +1542,20 @@ export function App() {
           />
 
           {/* Raid Splits Workspace */}
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {!canEdit && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2 text-xs text-[#dbdee1]">
                 <div className="flex items-center gap-2">
-                  <Lock size={14} className="text-amber-300" />
+                  <Lock size={13} className="text-[#5865f2]" />
                   <span>
-                    <strong>Read-Only View:</strong> Raiders can view live splits and buff
-                    coverage. Officers can unlock editing with the guild passcode.
+                    <strong>View-Only Mode:</strong> Raiders can view live splits and buffs.
+                    Officers can unlock editing with the guild passcode.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowOfficerModal(true)}
-                  className="rounded-lg bg-amber-500 px-3 py-1 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  className="rounded bg-[#5865f2] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4752c4]"
                 >
                   Unlock Officer Mode
                 </button>
@@ -1580,23 +1563,22 @@ export function App() {
             )}
 
             {canEdit && raiders.length === 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-[#121722] to-[#121722] px-4 py-3">
-                <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                  <ShieldAlert size={16} className="shrink-0 text-amber-400" />
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs text-[#dbdee1]">
+                  <ShieldAlert size={15} className="shrink-0 text-[#5865f2]" />
                   <span>
-                    Add your raiders in the <strong>Roster Pool</strong> on the left, then
+                    Add guild members in the <strong>Roster Pool</strong> on the left, then
                     drag them into{' '}
-                    <strong>{raidGroups.map((g) => g.name).join(' & ')}</strong> to track
-                    live class buffs per raid.
+                    <strong>{raidGroups.map((g) => g.name).join(' & ')}</strong>.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleLoadSampleRoster}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4]"
                 >
-                  <Sparkles size={13} />
-                  Load 20-Player Sample Roster
+                  <Users size={13} />
+                  Load Sample 20 Roster
                 </button>
               </div>
             )}
@@ -1618,7 +1600,7 @@ export function App() {
             />
 
             <div
-              className={`grid gap-5 ${
+              className={`grid gap-4 ${
                 raidSize === 10 && groupCount >= 2
                   ? 'grid-cols-1 2xl:grid-cols-2'
                   : 'grid-cols-1'
@@ -1680,21 +1662,21 @@ export function App() {
       {/* Import / Export Modal */}
       {showImportExport && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onClick={() => setShowImportExport(false)}
         >
           <div
-            className="w-full max-w-xl rounded-2xl border border-slate-700 bg-[#121722] p-5 shadow-2xl"
+            className="w-full max-w-xl rounded-lg border border-[#3f4147] bg-[#2b2d31] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-slate-100">
+            <div className="flex items-center justify-between border-b border-[#3f4147] pb-3">
+              <h3 className="text-sm font-bold text-[#f2f3f5]">
                 {canEdit ? 'Import / Export Raid Plan JSON' : 'Export Raid Plan JSON'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowImportExport(false)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
               >
                 <X size={16} />
               </button>
@@ -1705,18 +1687,18 @@ export function App() {
               readOnly={!canEdit}
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
-              className="mt-3 w-full rounded-xl border border-slate-700 bg-[#090c12] p-3 font-mono text-xs text-slate-200 focus:border-amber-500/60 focus:outline-none"
+              className="mt-3 w-full rounded border border-[#3f4147] bg-[#1e1f22] p-3 font-mono text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
 
             {jsonError && (
-              <p className="mt-2 text-xs text-rose-400">{jsonError}</p>
+              <p className="mt-2 text-xs text-[#fda4af]">{jsonError}</p>
             )}
 
             <div className="mt-4 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={handleCopyJson}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
               >
                 {copiedNotice ? 'Copied!' : 'Copy JSON'}
               </button>
@@ -1724,7 +1706,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={handleImportJson}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4]"
                 >
                   <Upload size={13} />
                   Apply JSON
@@ -1734,6 +1716,9 @@ export function App() {
           </div>
         </div>
       )}
+      <footer className="mx-auto w-full max-w-[1720px] border-t border-[#3f4147]/70 px-4 py-3 text-center text-[11px] text-[#949ba4] sm:px-6">
+        <strong className="text-[#dbdee1]">&lt;Smilers&gt;</strong> · WoW: Forever · Guild Raid Planner
+      </footer>
     </div>
   );
 }

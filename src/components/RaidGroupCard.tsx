@@ -109,15 +109,15 @@ export function RaidGroupCard({
   return (
     <section
       onClick={onSelectTarget}
-      className={`rounded-2xl border bg-[#121722] p-4 shadow-xl transition-all ${
+      className={`rounded-lg border bg-[#2b2d31] p-3.5 transition-colors ${
         isActiveTarget
-          ? 'border-amber-500/50 ring-1 ring-amber-500/20'
-          : 'border-slate-800 hover:border-slate-700'
+          ? 'border-[#5865f2]'
+          : 'border-[#3f4147] hover:border-[#4e5058]'
       }`}
     >
       {/* Raid Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#3f4147] pb-2.5">
+        <div className="flex items-center gap-2">
           {editingName ? (
             <form
               onSubmit={(e) => {
@@ -133,11 +133,11 @@ export function RaidGroupCard({
                 onChange={(e) => setDraftName(e.target.value)}
                 onBlur={commitRename}
                 autoFocus
-                className="rounded-md border border-amber-500/60 bg-slate-900 px-2 py-1 text-sm font-bold text-slate-100 outline-none"
+                className="rounded border border-[#5865f2] bg-[#1e1f22] px-2 py-1 text-sm font-bold text-[#f2f3f5] outline-none"
               />
               <button
                 type="submit"
-                className="rounded bg-amber-500/20 p-1 text-amber-300 hover:bg-amber-500/30"
+                className="rounded bg-[#5865f2] p-1 text-white hover:bg-[#4752c4]"
                 title="Save name"
               >
                 <Check size={14} />
@@ -145,7 +145,7 @@ export function RaidGroupCard({
             </form>
           ) : (
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold tracking-tight text-slate-100">
+              <h3 className="text-sm font-bold tracking-tight text-[#f2f3f5]">
                 {raid.name}
               </h3>
               {!readOnly && (
@@ -156,15 +156,15 @@ export function RaidGroupCard({
                     setDraftName(raid.name);
                     setEditingName(true);
                   }}
-                  className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                  className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
                   title="Rename raid group"
                 >
-                  <Edit3 size={13} />
+                  <Edit3 size={12} />
                 </button>
               )}
               {!readOnly && isActiveTarget && (
-                <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                  Active Target
+                <span className="rounded bg-[#5865f2]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#c9cdfb]">
+                  Active
                 </span>
               )}
             </div>
@@ -172,38 +172,38 @@ export function RaidGroupCard({
         </div>
 
         {/* Role & Slot Counters */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-2 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] tabular-nums">
             <span className="flex items-center gap-1" title={`Recommended Tanks: ${sizeMeta.recommendedRoles.tank}`}>
-              <RoleIcon role="tank" size={13} />
-              <strong className="text-sky-300">{metrics.roles.tank}</strong>
-              <span className="text-slate-500">/{sizeMeta.recommendedRoles.tank}</span>
+              <RoleIcon role="tank" size={12} />
+              <strong className="text-[#f2f3f5]">{metrics.roles.tank}</strong>
+              <span className="text-[#7c828d]">/{sizeMeta.recommendedRoles.tank}</span>
             </span>
-            <span className="text-slate-700">|</span>
+            <span className="text-[#3f4147]">|</span>
             <span className="flex items-center gap-1" title={`Recommended Healers: ${sizeMeta.recommendedRoles.healer}`}>
-              <RoleIcon role="healer" size={13} />
-              <strong className="text-emerald-300">{metrics.roles.healer}</strong>
-              <span className="text-slate-500">/{sizeMeta.recommendedRoles.healer}</span>
+              <RoleIcon role="healer" size={12} />
+              <strong className="text-[#f2f3f5]">{metrics.roles.healer}</strong>
+              <span className="text-[#7c828d]">/{sizeMeta.recommendedRoles.healer}</span>
             </span>
-            <span className="text-slate-700">|</span>
+            <span className="text-[#3f4147]">|</span>
             <span className="flex items-center gap-1" title="Melee DPS">
-              <RoleIcon role="melee" size={13} />
-              <strong className="text-amber-300">{metrics.roles.melee}</strong>
+              <RoleIcon role="melee" size={12} />
+              <strong className="text-[#f2f3f5]">{metrics.roles.melee}</strong>
             </span>
             <span className="flex items-center gap-1" title="Ranged DPS">
-              <RoleIcon role="ranged" size={13} />
-              <strong className="text-violet-300">{metrics.roles.ranged}</strong>
+              <RoleIcon role="ranged" size={12} />
+              <strong className="text-[#f2f3f5]">{metrics.roles.ranged}</strong>
             </span>
-            <span className="text-slate-600 text-[11px]">
+            <span className="hidden sm:inline text-[#949ba4]">
               (DPS {metrics.roles.melee + metrics.roles.ranged}/{sizeMeta.recommendedRoles.dps})
             </span>
           </div>
 
           <span
-            className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+            className={`rounded border px-2 py-1 text-xs font-bold tabular-nums ${
               metrics.filledCount === metrics.capacity
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                : 'border-slate-700 bg-slate-800/80 text-slate-200'
+                ? 'border-[#23a559]/45 bg-[#23a559]/12 text-[#23a559]'
+                : 'border-[#3f4147] bg-[#1e1f22] text-[#f2f3f5]'
             }`}
           >
             {metrics.filledCount} / {metrics.capacity}
@@ -211,7 +211,7 @@ export function RaidGroupCard({
 
           {unattunedMembers.length > 0 && (
             <span
-              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-200"
+              className="inline-flex items-center gap-1 rounded border border-[#f23f42]/45 bg-[#f23f42]/12 px-2 py-1 text-[11px] font-semibold text-[#fda4af]"
               title={`Missing Drakefire Amulet: ${unattunedMembers.map((m) => m.name).join(', ')}`}
             >
               <AlertTriangle size={12} />
@@ -222,15 +222,15 @@ export function RaidGroupCard({
           <button
             type="button"
             onClick={handleCopyDiscord}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
               copiedDiscord
-                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                : 'border-slate-700/80 bg-slate-800/60 text-slate-300 hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-indigo-200'
+                ? 'border-[#23a559]/50 bg-[#23a559]/15 text-[#6ee7a0]'
+                : 'border-[#3f4147] bg-[#313338] text-[#dbdee1] hover:bg-[#383a40] hover:text-white'
             }`}
             title="Copy this raid split as Discord Markdown"
           >
             {copiedDiscord ? <Check size={12} /> : <Copy size={12} />}
-            {copiedDiscord ? 'Copied' : 'Discord'}
+            {copiedDiscord ? 'Copied' : 'Copy'}
           </button>
 
           {!readOnly && metrics.filledCount > 0 && (
@@ -240,7 +240,7 @@ export function RaidGroupCard({
                 e.stopPropagation();
                 onClearRaid();
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/60 px-2 py-1 text-xs text-slate-300 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#b5bac1] transition-colors hover:border-[#f23f42]/50 hover:text-[#fda4af]"
               title="Clear all raiders from this raid"
             >
               <Trash2 size={12} />
@@ -252,7 +252,7 @@ export function RaidGroupCard({
 
       {/* 5-Man Party Columns */}
       <div
-        className={`mt-3.5 grid gap-2.5 ${
+        className={`mt-3 grid gap-2.5 ${
           partyCount <= 2
             ? 'grid-cols-1 md:grid-cols-2'
             : partyCount <= 4
@@ -265,18 +265,18 @@ export function RaidGroupCard({
           return (
             <div
               key={partyIdx}
-              className="rounded-xl border border-slate-800/90 bg-[#0d111a] p-2.5"
+              className="overflow-hidden rounded-md border border-[#3f4147] bg-[#1e1f22]"
             >
               {/* Party Header + Party-Only Buffs */}
-              <div className="mb-2 flex items-center justify-between gap-1 border-b border-slate-800/70 pb-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="flex items-center justify-between gap-1 border-b border-[#3f4147] bg-[#232428] px-2.5 py-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#949ba4]">
                   Party {partyIdx + 1}
                 </span>
                 <div className="flex items-center gap-1">
                   {pInfo.hasPaladinAura && (
                     <span
                       title="Party-only Paladin Aura covered"
-                      className="rounded bg-pink-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-pink-300"
+                      className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#F58CBA]"
                     >
                       Aura
                     </span>
@@ -284,7 +284,7 @@ export function RaidGroupCard({
                   {pInfo.hasBloodPact && (
                     <span
                       title="Party-only Warlock Blood Pact covered"
-                      className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-violet-300"
+                      className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#9482C9]"
                     >
                       Imp
                     </span>
@@ -292,7 +292,7 @@ export function RaidGroupCard({
                   {pInfo.hasManaOrTremor && (
                     <span
                       title="Party-only Shaman Mana Spring / Tremor covered"
-                      className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-sky-300"
+                      className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#0070DE]"
                     >
                       Totem
                     </span>
@@ -300,7 +300,7 @@ export function RaidGroupCard({
                   {pInfo.hasShadowBattery && (
                     <span
                       title="Shadow Priest mana/healing support in party"
-                      className="rounded bg-slate-200/15 px-1.5 py-0.5 text-[9px] font-semibold text-slate-200"
+                      className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#f2f3f5]"
                     >
                       VE
                     </span>
@@ -309,7 +309,7 @@ export function RaidGroupCard({
               </div>
 
               {/* 5 Slots */}
-              <div className="space-y-1.5">
+              <div className="divide-y divide-[#1e1f22]">
                 {Array.from({ length: 5 }, (_, memberOffset) => {
                   const slotIdx = partyIdx * 5 + memberOffset;
                   if (slotIdx >= raid.slots.length) return null;
@@ -346,21 +346,26 @@ export function RaidGroupCard({
                           e.stopPropagation();
                           onClickEmptySlot(raid.id, slotIdx);
                         }}
-                        className={`flex h-9 items-center justify-between rounded-lg border border-dashed px-2.5 text-xs transition-all ${
+                        className={`flex h-9 items-center justify-between border-l-4 px-2.5 text-xs transition-colors ${
                           isOver
-                            ? 'border-amber-400 bg-amber-500/15 text-amber-200 scale-[1.01]'
+                            ? 'border-l-[#5865f2] bg-[#5865f2]/15 text-[#dbdee1]'
                             : selectedPoolRaiderId
-                              ? 'cursor-pointer border-amber-500/40 bg-amber-500/5 text-amber-300/80 hover:border-amber-400 hover:bg-amber-500/10'
-                              : 'border-slate-800 bg-slate-900/35 text-slate-600'
+                              ? 'cursor-pointer border-l-[#5865f2]/60 bg-[#232428] text-[#b5bac1] hover:bg-[#313338]'
+                              : 'border-l-transparent bg-[#232428] text-[#7c828d]'
                         }`}
                       >
-                        <span>
-                          {isOver
-                            ? 'Drop raider here'
-                            : selectedPoolRaiderId
-                              ? 'Click to place selected'
-                              : `Slot ${slotIdx + 1}`}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="w-3 text-[11px] tabular-nums text-[#6d7480]">
+                            {memberOffset + 1}
+                          </span>
+                          <span>
+                            {isOver
+                              ? 'Drop raider here'
+                              : selectedPoolRaiderId
+                                ? 'Click to assign selected'
+                                : 'Empty slot'}
+                          </span>
+                        </div>
                       </div>
                     );
                   }
@@ -419,17 +424,16 @@ export function RaidGroupCard({
                       }}
                       onClick={(e) => e.stopPropagation()}
                       style={{
-                        backgroundColor: isOver ? 'rgba(245, 158, 11, 0.2)' : cls.bgTint,
-                        borderColor: isOver
-                          ? '#fbbf24'
-                          : flexingNow
-                            ? 'rgba(245, 158, 11, 0.65)'
-                            : cls.borderTint,
+                        borderLeftColor: isOver ? '#5865f2' : cls.color,
                       }}
-                      className={`group flex h-9 items-center justify-between gap-1.5 rounded-lg border px-2 transition-all ${
+                      className={`group flex h-9 items-center justify-between gap-1.5 border-l-4 px-2.5 transition-colors ${
+                        isOver
+                          ? 'bg-[#5865f2]/20'
+                          : 'bg-[#313338] hover:bg-[#383a40]'
+                      } ${
                         readOnly
                           ? 'cursor-default'
-                          : 'cursor-grab active:cursor-grabbing hover:brightness-110'
+                          : 'cursor-grab active:cursor-grabbing'
                       }`}
                       title={
                         flexingNow
@@ -440,22 +444,25 @@ export function RaidGroupCard({
                       }
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="w-3 shrink-0 text-[11px] tabular-nums text-[#949ba4]">
+                          {memberOffset + 1}
+                        </span>
                         {!readOnly && (
                           <GripVertical
                             size={12}
-                            className="shrink-0 text-slate-400/60 group-hover:text-slate-200"
+                            className="shrink-0 text-[#6d7480] group-hover:text-[#b5bac1]"
                           />
                         )}
                         <RoleIcon role={role} size={13} />
                         <span
-                          className="truncate text-xs font-bold"
+                          className="truncate text-xs font-semibold"
                           style={{ color: cls.color }}
                         >
                           {raider.name}
                         </span>
                         {missingOnyIn40 && (
                           <span
-                            className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0.5 text-[8px] font-bold text-rose-300"
+                            className="rounded bg-[#f23f42]/15 px-1 py-0.5 text-[9px] font-bold text-[#fda4af]"
                             title="Missing Drakefire Amulet (Onyxia attunement)"
                           >
                             No Ony
@@ -468,10 +475,10 @@ export function RaidGroupCard({
                           <button
                             type="button"
                             onClick={() => onToggleFlexForSize(raider.id)}
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
                               flexingNow
-                                ? 'border border-amber-400/50 bg-amber-500/25 text-amber-200 hover:bg-amber-500/35'
-                                : 'bg-slate-950/60 text-slate-300 hover:bg-slate-900 hover:text-amber-200'
+                                ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+                                : 'bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
                             }`}
                             title={`Click to toggle between Main (${mainSpec.name}) and Flex (${getSpecDef(raider.classId, raider.flexSpecId!).name}) for ${raidSize}-Man`}
                           >
@@ -482,8 +489,8 @@ export function RaidGroupCard({
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
                               flexingNow
-                                ? 'border border-amber-400/40 bg-amber-500/20 text-amber-200'
-                                : 'bg-slate-950/60 text-slate-300'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-[#1e1f22] text-[#949ba4]'
                             }`}
                           >
                             {spec.shortLabel}
@@ -494,7 +501,7 @@ export function RaidGroupCard({
                           <button
                             type="button"
                             onClick={() => onRemoveFromSlot(raid.id, slotIdx)}
-                            className="rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-950/70 hover:text-rose-300 group-hover:opacity-100"
+                            className="rounded p-0.5 text-[#949ba4] opacity-55 transition-colors hover:bg-[#1e1f22] hover:text-[#f23f42] group-hover:opacity-100"
                             title="Return to pool"
                           >
                             <X size={12} />

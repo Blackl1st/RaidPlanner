@@ -74,25 +74,27 @@ export function BenchPanel({
       onClick={() => {
         if (canClickPlace) onClickBench();
       }}
-      className={`rounded-2xl border bg-[#121722] px-4 py-3 shadow-xl transition-all ${
+      className={`rounded-lg border bg-[#2b2d31] px-3.5 py-2.5 transition-colors ${
         isDragOver
-          ? 'border-sky-400 bg-sky-500/10 ring-1 ring-sky-400/30'
+          ? 'border-[#5865f2] bg-[#5865f2]/10'
           : canClickPlace
-            ? 'cursor-pointer border-sky-500/50 hover:bg-sky-500/5'
-            : 'border-slate-800'
+            ? 'cursor-pointer border-[#5865f2]/70 hover:bg-[#313338]'
+            : 'border-[#3f4147]'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-slate-200">
-            <Armchair size={15} className="text-sky-400" />
-            <h3 className="text-sm font-bold tracking-tight">Bench</h3>
+          <div className="flex items-center gap-1.5 text-[#f2f3f5]">
+            <Armchair size={14} className="text-[#5865f2]" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
+              Bench
+            </h3>
           </div>
-          <span className="rounded-md border border-slate-700/80 bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-slate-300">
+          <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[11px] font-bold text-[#f2f3f5] tabular-nums">
             {benchedRaiders.length}
           </span>
-          <span className="text-[11px] text-slate-400">
-            Standby players for this raid night (skipped by Auto-Balance)
+          <span className="text-[11px] text-[#949ba4]">
+            Standby for this raid night (skipped by Auto-Balance)
           </span>
         </div>
 
@@ -103,7 +105,7 @@ export function BenchPanel({
               e.stopPropagation();
               onClearBench();
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300"
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-[#949ba4] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
             title="Return all benched players to the undrafted pool"
           >
             <Trash2 size={11} />
@@ -112,25 +114,25 @@ export function BenchPanel({
         )}
       </div>
 
-      <div className="mt-2.5">
+      <div className="mt-2">
         {benchedRaiders.length === 0 ? (
           <div
-            className={`flex h-11 items-center justify-center rounded-xl border border-dashed px-3 text-center text-xs transition-colors ${
+            className={`flex h-9 items-center justify-center rounded border border-dashed px-3 text-center text-xs transition-colors ${
               isDragOver
-                ? 'border-sky-400 bg-sky-500/15 text-sky-200'
+                ? 'border-[#5865f2] bg-[#5865f2]/15 text-[#dbdee1]'
                 : canClickPlace
-                  ? 'border-sky-400/70 bg-sky-500/10 text-sky-200'
-                  : 'border-slate-800 bg-[#0d111a] text-slate-500'
+                  ? 'border-[#5865f2]/70 bg-[#5865f2]/10 text-[#dbdee1]'
+                  : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
             }`}
           >
             {isDragOver
               ? 'Drop raider here to move to Bench'
               : canClickPlace
                 ? 'Click here to bench selected raider'
-                : 'Drag players from the Roster Pool or a Raid Slot here to bench them'}
+                : 'Drag players from the Roster Pool or any Raid Slot here to bench them'}
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {benchedRaiders.map((raider) => {
               const cls = WOW_CLASSES[raider.classId];
               const spec = getEffectiveSpecDef(raider, raidSize);
@@ -155,14 +157,11 @@ export function BenchPanel({
                   }}
                   onDragEnd={onDragEnd}
                   onClick={(e) => e.stopPropagation()}
-                  style={{
-                    backgroundColor: cls.bgTint,
-                    borderColor: flexingNow ? 'rgba(245, 158, 11, 0.65)' : cls.borderTint,
-                  }}
-                  className={`group inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 transition-all ${
+                  style={{ borderLeftColor: cls.color }}
+                  className={`group inline-flex h-8 items-center gap-1.5 rounded border border-[#3f4147] border-l-4 bg-[#313338] px-2 transition-colors ${
                     readOnly
                       ? 'cursor-default'
-                      : 'cursor-grab active:cursor-grabbing hover:brightness-110'
+                      : 'cursor-grab hover:bg-[#383a40] active:cursor-grabbing'
                   }`}
                   title={
                     flexingNow
@@ -173,22 +172,22 @@ export function BenchPanel({
                   {!readOnly && (
                     <GripVertical
                       size={12}
-                      className="shrink-0 text-slate-400/60 group-hover:text-slate-200"
+                      className="shrink-0 text-[#6d7480] group-hover:text-[#b5bac1]"
                     />
                   )}
                   <RoleIcon role={role} size={13} />
                   <span
-                    className="text-xs font-bold"
+                    className="text-xs font-semibold"
                     style={{ color: cls.color }}
                   >
                     {raider.name}
                   </span>
                   {flexingNow && (
-                    <span className="rounded border border-amber-400/40 bg-amber-500/20 px-1 py-0.5 text-[8px] font-extrabold text-amber-200">
+                    <span className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-bold text-amber-300">
                       FLEX
                     </span>
                   )}
-                  <span className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                  <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
                     {spec.shortLabel}
                   </span>
                   {!readOnly && (
@@ -198,7 +197,7 @@ export function BenchPanel({
                         e.stopPropagation();
                         onRemoveFromBench(raider.id);
                       }}
-                      className="rounded p-0.5 text-slate-400 transition hover:bg-slate-950/70 hover:text-rose-300"
+                      className="rounded p-0.5 text-[#949ba4] transition-colors hover:bg-[#1e1f22] hover:text-[#f23f42]"
                       title="Remove from bench"
                     >
                       <X size={12} />

@@ -1,4 +1,13 @@
-import { AlertCircle, CheckCircle2, CircleDashed, Sparkles, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CircleDashed,
+  Shield,
+  Users,
+} from 'lucide-react';
+import { useState } from 'react';
 import { WOW_CLASSES } from '../data/wowForever';
 import type { BuffCategory } from '../types';
 import type { BuffCoverageItem, RaidMetrics } from '../utils/raidHelpers';
@@ -35,24 +44,24 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
   const { buff, covered, partial, providers, requiredCount } = item;
 
   const statusClasses = covered
-    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
+    ? 'border-[#23a559]/45 bg-[#23a559]/10 text-[#f2f3f5]'
     : partial
-      ? 'border-amber-500/45 bg-amber-500/10 text-amber-100'
-      : 'border-slate-700/80 border-dashed bg-slate-900/50 text-slate-400';
+      ? 'border-amber-400/45 bg-amber-500/10 text-[#f2f3f5]'
+      : 'border-[#3f4147] border-dashed bg-[#232428] text-[#949ba4]';
 
   return (
     <div
       title={`${buff.name}: ${buff.description} (${buff.providerHint})`}
-      className={`group relative flex flex-col justify-between rounded-lg border px-2.5 py-2 transition-colors ${statusClasses}`}
+      className={`flex flex-col justify-between rounded-md border px-2.5 py-2 transition-colors ${statusClasses}`}
     >
       <div className="flex items-start justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex min-w-0 items-center gap-1.5">
           {covered ? (
-            <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
+            <CheckCircle2 size={14} className="shrink-0 text-[#23a559]" />
           ) : partial ? (
             <AlertCircle size={14} className="shrink-0 text-amber-400" />
           ) : (
-            <CircleDashed size={14} className="shrink-0 text-slate-500" />
+            <CircleDashed size={14} className="shrink-0 text-[#6d7480]" />
           )}
           <span className="truncate text-xs font-semibold leading-tight">
             {buff.shortName}
@@ -60,10 +69,10 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
         </div>
         {requiredCount > 1 && (
           <span
-            className={`shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ${
+            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
               covered
-                ? 'bg-emerald-500/20 text-emerald-300'
-                : 'bg-slate-800 text-slate-300'
+                ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                : 'bg-[#1e1f22] text-[#b5bac1]'
             }`}
           >
             {providers.length}/{requiredCount}
@@ -71,27 +80,24 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
         )}
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] leading-tight">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] leading-tight">
         {providers.length > 0 ? (
           providers.slice(0, 3).map((p) => (
             <span
               key={p.id}
-              className="inline-flex items-center rounded px-1 py-0.5 font-medium"
-              style={{
-                color: WOW_CLASSES[p.classId].color,
-                backgroundColor: 'rgba(15, 23, 42, 0.75)',
-              }}
+              className="inline-flex items-center rounded bg-[#1e1f22] px-1.5 py-0.5 font-medium"
+              style={{ color: WOW_CLASSES[p.classId].color }}
             >
               {p.name}
             </span>
           ))
         ) : (
-          <span className="truncate text-[10px] text-slate-500">
+          <span className="truncate text-[10px] text-[#7c828d]">
             Needs {buff.providerHint}
           </span>
         )}
         {providers.length > 3 && (
-          <span className="text-[10px] text-slate-400">+{providers.length - 3}</span>
+          <span className="text-[10px] text-[#949ba4]">+{providers.length - 3}</span>
         )}
       </div>
     </div>
@@ -99,73 +105,91 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
 }
 
 export function BuffCoveragePanel({ metrics, compact = false }: BuffCoveragePanelProps) {
+  const [collapsed, setCollapsed] = useState(false);
   const totalCovered = metrics.buffs.filter((b) => b.covered).length;
   const totalBuffs = metrics.buffs.length;
   const pct = Math.round((totalCovered / totalBuffs) * 100);
 
   return (
-    <div className="mt-4 rounded-xl border border-slate-800 bg-[#0d111a] p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+    <div className="mt-3 rounded-md border border-[#3f4147] bg-[#1e1f22]">
+      <button
+        type="button"
+        onClick={() => setCollapsed((v) => !v)}
+        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[#232428]"
+      >
         <div className="flex items-center gap-2">
-          <Sparkles size={15} className="text-amber-400" />
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            Class & Spec Buff Coverage
+          <Shield size={14} className="text-[#5865f2]" />
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
+            Raid Buffs &amp; Debuffs
           </h4>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
-          <span className="text-slate-400">
+          <span className="text-[#949ba4]">
             Raid Auras:{' '}
-            <strong className="text-amber-300">
+            <strong className="text-[#f2f3f5]">
               {metrics.raidWideCovered}/{metrics.raidWideTotal}
             </strong>
           </span>
-          <span className="text-slate-400">
+          <span className="text-[#949ba4]">
             Core:{' '}
-            <strong className="text-emerald-300">
+            <strong className="text-[#23a559]">
               {metrics.coreCovered}/{metrics.coreTotal}
             </strong>
           </span>
           <div className="flex items-center gap-1.5">
-            <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-800">
+            <div className="h-1.5 w-20 overflow-hidden rounded-sm bg-[#313338]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300"
+                className={`h-full transition-all duration-300 ${
+                  pct === 100 ? 'bg-[#23a559]' : 'bg-[#5865f2]'
+                }`}
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <span className="font-semibold text-slate-200">
+            <span className="font-semibold text-[#f2f3f5] tabular-nums">
               {totalCovered}/{totalBuffs}
             </span>
           </div>
+          {collapsed ? (
+            <ChevronDown size={14} className="text-[#949ba4]" />
+          ) : (
+            <ChevronUp size={14} className="text-[#949ba4]" />
+          )}
         </div>
-      </div>
+      </button>
 
-      <div className={`mt-3 grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'}`}>
-        {CATEGORY_LABELS.map((cat) => {
-          const items = metrics.buffs.filter((b) => b.buff.category === cat.id);
-          const catCovered = items.filter((i) => i.covered).length;
-          return (
-            <div key={cat.id} className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-                  {cat.id === 'party_utility' && (
-                    <Users size={12} className="text-sky-400" />
-                  )}
-                  {cat.title}
-                </span>
-                <span className="text-slate-500">
-                  {catCovered}/{items.length} · {cat.subtitle}
-                </span>
+      {!collapsed && (
+        <div
+          className={`grid gap-3 border-t border-[#3f4147] p-3 ${
+            compact ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'
+          }`}
+        >
+          {CATEGORY_LABELS.map((cat) => {
+            const items = metrics.buffs.filter((b) => b.buff.category === cat.id);
+            const catCovered = items.filter((i) => i.covered).length;
+            return (
+              <div key={cat.id} className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#dbdee1]">
+                    {cat.id === 'party_utility' && (
+                      <Users size={12} className="text-[#5865f2]" />
+                    )}
+                    {cat.title}
+                  </span>
+                  <span className="text-[#949ba4] tabular-nums">
+                    {catCovered}/{items.length} · {cat.subtitle}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {items.map((item) => (
+                    <BuffBadge key={item.buff.id} item={item} />
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {items.map((item) => (
-                  <BuffBadge key={item.buff.id} item={item} />
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
