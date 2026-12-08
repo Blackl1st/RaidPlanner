@@ -65,7 +65,7 @@ export function RosterOverviewTab({
   const [newClassId, setNewClassId] = useState<WowClassId>('warrior');
   const [newSpecId, setNewSpecId] = useState<string>(WOW_CLASSES.warrior.specs[0].id);
   const [newFlexSpecId, setNewFlexSpecId] = useState<string>('');
-  const [newFlexSizes, setNewFlexSizes] = useState<RaidSize[]>([10]);
+  const [newFlexSizes, setNewFlexSizes] = useState<RaidSize[]>([]);
   const [newOnyAttuned, setNewOnyAttuned] = useState<boolean>(false);
 
   // Bulk Paste state
@@ -104,7 +104,7 @@ export function RosterOverviewTab({
     });
     setNewName('');
     setNewFlexSpecId('');
-    setNewFlexSizes([10]);
+    setNewFlexSizes([]);
     setNewOnyAttuned(false);
   };
 
@@ -323,12 +323,7 @@ export function RosterOverviewTab({
                   const val = e.target.value;
                   onUpdateRaider(raider.id, {
                     flexSpecId: val || undefined,
-                    flexInSizes:
-                      val && (!raider.flexInSizes || raider.flexInSizes.length === 0)
-                        ? [10]
-                        : val
-                          ? raider.flexInSizes
-                          : undefined,
+                    flexInSizes: val ? raider.flexInSizes : undefined,
                   });
                 }}
                 className="rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[11px] text-[#dbdee1] focus:border-[#5865f2] focus:outline-none disabled:cursor-default disabled:opacity-80"
@@ -923,13 +918,7 @@ export function RosterOverviewTab({
                               const val = e.target.value;
                               onUpdateRaider(raider.id, {
                                 flexSpecId: val || undefined,
-                                flexInSizes:
-                                  val &&
-                                  (!raider.flexInSizes || raider.flexInSizes.length === 0)
-                                    ? [10]
-                                    : val
-                                      ? raider.flexInSizes
-                                      : undefined,
+                                flexInSizes: val ? raider.flexInSizes : undefined,
                               });
                             }}
                             className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#dbdee1] disabled:cursor-default disabled:opacity-80"

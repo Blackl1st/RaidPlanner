@@ -86,7 +86,7 @@ export function RosterSidebar({
   const [classId, setClassId] = useState<WowClassId>('warrior');
   const [specId, setSpecId] = useState<string>(WOW_CLASSES.warrior.specs[0].id);
   const [flexSpecId, setFlexSpecId] = useState<string>('');
-  const [flexInSizes, setFlexInSizes] = useState<RaidSize[]>([10]);
+  const [flexInSizes, setFlexInSizes] = useState<RaidSize[]>([]);
   const [newOnyAttuned, setNewOnyAttuned] = useState<boolean>(false);
 
   const [search, setSearch] = useState('');
@@ -127,7 +127,7 @@ export function RosterSidebar({
     });
     setName('');
     setFlexSpecId('');
-    setFlexInSizes([10]);
+    setFlexInSizes([]);
     setNewOnyAttuned(false);
   };
 
@@ -714,13 +714,7 @@ export function RosterSidebar({
                           const val = e.target.value;
                           onUpdateRaider(raider.id, {
                             flexSpecId: val || undefined,
-                            flexInSizes:
-                              val &&
-                              (!raider.flexInSizes || raider.flexInSizes.length === 0)
-                                ? [10]
-                                : val
-                                  ? raider.flexInSizes
-                                  : undefined,
+                            flexInSizes: val ? raider.flexInSizes : undefined,
                           });
                         }}
                         className="flex-1 rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-1 text-[11px] text-[#dbdee1]"

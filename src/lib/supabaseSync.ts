@@ -289,10 +289,27 @@ export async function fetchCloudGuild(
 
   if (isMissingGuildsTable && guildId === DEFAULT_GUILD_ID) {
     const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
-      client.from('raid_plans').select('*').order('sort_order', { ascending: true }),
-      client.from('raiders').select('*').order('created_at', { ascending: true }),
-      client.from('raid_groups').select('*').order('position', { ascending: true }),
-      client.from('raid_history').select('*').order('logged_at', { ascending: false }).limit(50),
+      client
+        .from('raid_plans')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true }),
+      client
+        .from('raiders')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true }),
+      client
+        .from('raid_groups')
+        .select('*')
+        .order('position', { ascending: true })
+        .order('id', { ascending: true }),
+      client
+        .from('raid_history')
+        .select('*')
+        .order('logged_at', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(50),
     ]);
     if (plansRes.error) throw toError(plansRes.error);
     if (raidersRes.error) throw toError(raidersRes.error);
@@ -346,22 +363,26 @@ export async function fetchCloudGuild(
       .from('raid_plans')
       .select('*')
       .eq('guild_id', guildId)
-      .order('sort_order', { ascending: true }),
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true }),
     client
       .from('raiders')
       .select('*')
       .eq('guild_id', guildId)
-      .order('created_at', { ascending: true }),
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true }),
     client
       .from('raid_groups')
       .select('*')
       .eq('guild_id', guildId)
-      .order('position', { ascending: true }),
+      .order('position', { ascending: true })
+      .order('id', { ascending: true }),
     client
       .from('raid_history')
       .select('*')
       .eq('guild_id', guildId)
       .order('logged_at', { ascending: false })
+      .order('id', { ascending: true })
       .limit(50),
   ]);
 

@@ -319,6 +319,7 @@ function GuildPlannerWorkspace({
   });
 
   const pendingWritesRef = useRef(0);
+  const writeSeqRef = useRef(0);
   const remoteDebounceRef = useRef<number | null>(null);
 
   const canEdit = !isSupabaseConfigured || isUnlocked;
@@ -342,8 +343,13 @@ function GuildPlannerWorkspace({
   const applyCloudGuild = useCallback(
     async (preserveError = false) => {
       if (!isSupabaseConfigured) return;
+      const startSeq = writeSeqRef.current;
       try {
         const snap = await fetchCloudGuild(guildId);
+        // Discard stale background sync if officer started a newer edit while fetching
+        if (!preserveError && (pendingWritesRef.current > 0 || writeSeqRef.current !== startSeq)) {
+          return;
+        }
         if (!snap) {
           if (!preserveError) setSyncStatus('synced');
           return;
@@ -506,6 +512,7 @@ function GuildPlannerWorkspace({
     ) => {
       if (!isSupabaseConfigured || !isUnlocked || !officerPasscode) return;
       pendingWritesRef.current += 1;
+      writeSeqRef.current += 1;
       setSyncStatus('saving');
       setSyncError(null);
       try {
