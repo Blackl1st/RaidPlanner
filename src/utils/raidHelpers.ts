@@ -730,6 +730,7 @@ export function buildRaidDiscordEmbed(
   raiderMap: Map<string, Raider>,
   raidSize: RaidSize,
   options?: {
+    guildName?: string;
     nightTitle?: string;
     officerName?: string;
     benchIds?: string[];
@@ -738,10 +739,11 @@ export function buildRaidDiscordEmbed(
     cutoffNote?: string;
   },
 ): Record<string, unknown> {
+  const guildLabel = options?.guildName?.trim() || '<Smilers>';
   const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
   const title = options?.nightTitle
-    ? `<Smilers> — ${options.nightTitle} (${raid.name})`
-    : `<Smilers> — ${raid.name}`;
+    ? `${guildLabel} — ${options.nightTitle} (${raid.name})`
+    : `${guildLabel} — ${raid.name}`;
 
   const partyCount = Math.ceil(raid.slots.length / 5);
   const fields: DiscordEmbedField[] = [];
@@ -854,17 +856,20 @@ export function buildDiscordWebhookPayloads(
   benchIds: string[] = [],
   officerName?: string,
   softresOptions?: {
+    guildName?: string;
     softresUrl?: string;
     raidUrls?: Record<string, string>;
     locked?: boolean;
     cutoffNote?: string;
   },
 ): Record<string, unknown>[] {
+  const guildLabel = softresOptions?.guildName?.trim() || '<Smilers>';
   const nonEmptyRaids = raidGroups.filter((g) => g.slots.some(Boolean));
   const targetRaids = nonEmptyRaids.length > 0 ? nonEmptyRaids : raidGroups.slice(0, 1);
 
   const embeds = targetRaids.map((raid, idx) =>
     buildRaidDiscordEmbed(raid, raiderMap, raidSize, {
+      guildName: guildLabel,
       nightTitle: presetName,
       officerName,
       benchIds: idx === targetRaids.length - 1 ? benchIds : [],
@@ -894,7 +899,7 @@ export function buildDiscordWebhookPayloads(
       (currentBatch.length >= 8 || currentChars + chars > 5500)
     ) {
       payloads.push({
-        username: '<Smilers> Raid Planner',
+        username: `${guildLabel} Raid Planner`,
         embeds: currentBatch,
       });
       currentBatch = [];
@@ -906,7 +911,7 @@ export function buildDiscordWebhookPayloads(
 
   if (currentBatch.length > 0) {
     payloads.push({
-      username: '<Smilers> Raid Planner',
+      username: `${guildLabel} Raid Planner`,
       embeds: currentBatch,
     });
   }
@@ -921,15 +926,18 @@ export function buildSingleRaidWebhookPayload(
   officerName?: string,
   nightTitle?: string,
   softresOptions?: {
+    guildName?: string;
     softresUrl?: string;
     locked?: boolean;
     cutoffNote?: string;
   },
 ): Record<string, unknown> {
+  const guildLabel = softresOptions?.guildName?.trim() || '<Smilers>';
   return {
-    username: '<Smilers> Raid Planner',
+    username: `${guildLabel} Raid Planner`,
     embeds: [
       buildRaidDiscordEmbed(raid, raiderMap, raidSize, {
+        guildName: guildLabel,
         nightTitle,
         officerName,
         softresUrl: softresOptions?.softresUrl,
@@ -946,10 +954,12 @@ export function buildMissingSrWebhookPayload(
   missingRaiders: Raider[],
   softresUrl?: string,
   officerName?: string,
+  guildName?: string,
 ): Record<string, unknown> {
+  const guildLabel = guildName?.trim() || '<Smilers>';
   const names = missingRaiders.map((r) => `**${r.name}**`).join(', ');
   return {
-    username: '<Smilers> Raid Planner',
+    username: `${guildLabel} Raid Planner`,
     embeds: [
       {
         title: `🎲 Soft-Res Reminder — ${presetName} (${filterLabel})`,

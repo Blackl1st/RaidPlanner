@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type {
+  GuildProfile,
   Raider,
   RaidGroup,
   RaidHistoryEntry,
@@ -11,8 +12,43 @@ import type {
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-export const DEFAULT_PLAN_ID =
-  (import.meta.env.VITE_GUILD_PLAN_ID as string | undefined)?.trim() || 'default';
+export const DEFAULT_GUILD_ID =
+  (import.meta.env.VITE_DEFAULT_GUILD_ID as string | undefined)?.trim().toLowerCase() ||
+  'smilers';
+
+export function sanitizeGuildSlug(raw: string | null | undefined): string {
+  const cleaned = (raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '');
+  return cleaned || DEFAULT_GUILD_ID;
+}
+
+export function resolveGuildIdFromLocation(): string {
+  if (typeof window === 'undefined') return DEFAULT_GUILD_ID;
+
+  // 1. Query param: ?guild=crimson
+  const params = new URLSearchParams(window.location.search);
+  const queryGuild = params.get('guild') ?? params.get('g');
+  if (queryGuild && queryGuild.trim()) {
+    return sanitizeGuildSlug(queryGuild);
+  }
+
+  // 2. Clean path route: /g/crimson
+  const pathMatch = /^\/g\/([a-zA-Z0-9_-]+)\/?$/i.exec(window.location.pathname);
+  if (pathMatch) {
+    return sanitizeGuildSlug(pathMatch[1]);
+  }
+
+  return DEFAULT_GUILD_ID;
+}
+
+export function getGuildShareUrl(guildId: string): string {
+  if (typeof window === 'undefined') return '';
+  const origin = window.location.origin;
+  if (guildId === DEFAULT_GUILD_ID) return origin;
+  return `${origin}/?guild=${encodeURIComponent(guildId)}`;
+}
 
 export const isSupabaseConfigured = Boolean(
   SUPABASE_URL &&
@@ -38,9 +74,11 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 export interface CloudGuildSnapshot {
+  guild: GuildProfile;
   raiders: Raider[];
   presets: RaidPreset[];
   history: RaidHistoryEntry[];
+  notFound?: boolean;
 }
 
 export interface OnlinePresence {
@@ -49,8 +87,16 @@ export interface OnlinePresence {
   names: string[];
 }
 
+interface DbGuildRow {
+  id: string;
+  name: string;
+  server_name: string | null;
+  default_plan_id: string | null;
+}
+
 interface DbPlanRow {
   id: string;
+  guild_id?: string | null;
   name?: string | null;
   sort_order?: number | null;
   raid_size: number;
@@ -118,50 +164,11 @@ function mapDbRaider(row: DbRaiderRow): Raider {
   };
 }
 
-export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
-  const client = getSupabaseClient();
-  if (!client) return null;
-
-  const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
-    client
-      .from('raid_plans')
-      .select('*')
-      .order('sort_order', { ascending: true }),
-    client
-      .from('raiders')
-      .select('*')
-      .order('created_at', { ascending: true }),
-    client
-      .from('raid_groups')
-      .select('*')
-      .order('position', { ascending: true }),
-    client
-      .from('raid_history')
-      .select('*')
-      .order('logged_at', { ascending: false })
-      .limit(50),
-  ]);
-
-  if (plansRes.error) throw toError(plansRes.error);
-  if (raidersRes.error) throw toError(raidersRes.error);
-  if (groupsRes.error) throw toError(groupsRes.error);
-
-  const planRows = (plansRes.data ?? []) as DbPlanRow[];
-  const raiders = ((raidersRes.data ?? []) as DbRaiderRow[]).map(mapDbRaider);
-  const groupRows = (groupsRes.data ?? []) as DbRaidGroupRow[];
-  const historyRows = historyRes.error ? [] : ((historyRes.data ?? []) as DbRaidHistoryRow[]);
-
-  const history: RaidHistoryEntry[] = historyRows.map((h) => ({
-    id: h.id,
-    presetId: h.preset_id,
-    presetName: h.preset_name,
-    raidSize: h.raid_size === 10 || h.raid_size === 20 || h.raid_size === 40 ? h.raid_size : 10,
-    raids: Array.isArray(h.raids) ? h.raids : [],
-    benchIds: Array.isArray(h.bench_ids) ? h.bench_ids : [],
-    loggedBy: h.logged_by,
-    loggedAt: h.logged_at,
-  }));
-
+function mapPlanRows(
+  planRows: DbPlanRow[],
+  groupRows: DbRaidGroupRow[],
+  defaultPlanId: string,
+): RaidPreset[] {
   const groupsByPlan = new Map<string, RaidGroup[]>();
   for (const g of groupRows) {
     const list = groupsByPlan.get(g.plan_id) ?? [];
@@ -173,7 +180,7 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
     groupsByPlan.set(g.plan_id, list);
   }
 
-  const presets: RaidPreset[] = planRows.map((p) => {
+  return planRows.map((p) => {
     const raidSize: RaidSize =
       p.raid_size === 10 || p.raid_size === 20 || p.raid_size === 40
         ? p.raid_size
@@ -188,7 +195,8 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
     }));
     return {
       id: p.id,
-      name: p.name?.trim() || (p.id === 'default' ? 'Main Raid' : 'Raid Night'),
+      guildId: p.guild_id ?? undefined,
+      name: p.name?.trim() || (p.id === defaultPlanId ? 'Main Raid' : 'Raid Night'),
       raidSize,
       groupCount: p.group_count,
       raidGroups,
@@ -204,11 +212,138 @@ export async function fetchCloudGuild(): Promise<CloudGuildSnapshot | null> {
       updatedAt: p.updated_at,
     };
   });
+}
 
-  return { raiders, presets, history };
+function mapHistoryRows(rows: DbRaidHistoryRow[]): RaidHistoryEntry[] {
+  return rows.map((h) => ({
+    id: h.id,
+    presetId: h.preset_id,
+    presetName: h.preset_name,
+    raidSize: h.raid_size === 10 || h.raid_size === 20 || h.raid_size === 40 ? h.raid_size : 10,
+    raids: Array.isArray(h.raids) ? h.raids : [],
+    benchIds: Array.isArray(h.bench_ids) ? h.bench_ids : [],
+    loggedBy: h.logged_by,
+    loggedAt: h.logged_at,
+  }));
+}
+
+export async function fetchCloudGuild(
+  guildId: string = DEFAULT_GUILD_ID,
+): Promise<CloudGuildSnapshot | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  const guildRes = await client
+    .from('guilds')
+    .select('*')
+    .eq('id', guildId)
+    .maybeSingle();
+
+  // Graceful fallback if the multi-guild SQL migration hasn't been applied yet
+  const isMissingGuildsTable =
+    Boolean(guildRes.error) &&
+    (guildRes.error?.code === '42P01' ||
+      guildRes.error?.code === 'PGRST205' ||
+      guildRes.error?.message?.includes('public.guilds'));
+
+  if (isMissingGuildsTable && guildId === DEFAULT_GUILD_ID) {
+    const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
+      client.from('raid_plans').select('*').order('sort_order', { ascending: true }),
+      client.from('raiders').select('*').order('created_at', { ascending: true }),
+      client.from('raid_groups').select('*').order('position', { ascending: true }),
+      client.from('raid_history').select('*').order('logged_at', { ascending: false }).limit(50),
+    ]);
+    if (plansRes.error) throw toError(plansRes.error);
+    if (raidersRes.error) throw toError(raidersRes.error);
+    if (groupsRes.error) throw toError(groupsRes.error);
+
+    return {
+      guild: {
+        id: DEFAULT_GUILD_ID,
+        name: '<Smilers>',
+        serverName: 'WoW: Forever',
+        defaultPlanId: 'default',
+      },
+      raiders: ((raidersRes.data ?? []) as DbRaiderRow[]).map(mapDbRaider),
+      presets: mapPlanRows(
+        (plansRes.data ?? []) as DbPlanRow[],
+        (groupsRes.data ?? []) as DbRaidGroupRow[],
+        'default',
+      ),
+      history: historyRes.error
+        ? []
+        : mapHistoryRows((historyRes.data ?? []) as DbRaidHistoryRow[]),
+    };
+  }
+
+  if (guildRes.error) throw toError(guildRes.error);
+  const guildRow = guildRes.data as DbGuildRow | null;
+  if (!guildRow) {
+    return {
+      guild: {
+        id: guildId,
+        name: guildId,
+        serverName: 'WoW: Forever',
+        defaultPlanId: `plan_${guildId}_default`,
+      },
+      raiders: [],
+      presets: [],
+      history: [],
+      notFound: true,
+    };
+  }
+
+  const guild: GuildProfile = {
+    id: guildRow.id,
+    name: guildRow.name,
+    serverName: guildRow.server_name?.trim() || 'WoW: Forever',
+    defaultPlanId: guildRow.default_plan_id?.trim() || 'default',
+  };
+
+  const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
+    client
+      .from('raid_plans')
+      .select('*')
+      .eq('guild_id', guildId)
+      .order('sort_order', { ascending: true }),
+    client
+      .from('raiders')
+      .select('*')
+      .eq('guild_id', guildId)
+      .order('created_at', { ascending: true }),
+    client
+      .from('raid_groups')
+      .select('*')
+      .eq('guild_id', guildId)
+      .order('position', { ascending: true }),
+    client
+      .from('raid_history')
+      .select('*')
+      .eq('guild_id', guildId)
+      .order('logged_at', { ascending: false })
+      .limit(50),
+  ]);
+
+  if (plansRes.error) throw toError(plansRes.error);
+  if (raidersRes.error) throw toError(raidersRes.error);
+  if (groupsRes.error) throw toError(groupsRes.error);
+
+  return {
+    guild,
+    raiders: ((raidersRes.data ?? []) as DbRaiderRow[]).map(mapDbRaider),
+    presets: mapPlanRows(
+      (plansRes.data ?? []) as DbPlanRow[],
+      (groupsRes.data ?? []) as DbRaidGroupRow[],
+      guild.defaultPlanId,
+    ),
+    history: historyRes.error
+      ? []
+      : mapHistoryRows((historyRes.data ?? []) as DbRaidHistoryRow[]),
+  };
 }
 
 export function subscribeToCloudGuild(
+  guildId: string,
   presencePayload: { name: string; isOfficer: boolean },
   onRemoteChange: () => void,
   onPresenceChange: (presence: OnlinePresence) => void,
@@ -218,29 +353,34 @@ export function subscribeToCloudGuild(
   if (!client) return () => {};
 
   const presenceKey = `user_${Math.random().toString(36).slice(2, 10)}`;
-  const channel: RealtimeChannel = client.channel('guild_raid_planner', {
+  const channel: RealtimeChannel = client.channel(`guild_raid_planner:${guildId}`, {
     config: { presence: { key: presenceKey } },
   });
 
   channel
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raid_plans' },
+      { event: '*', schema: 'public', table: 'guilds', filter: `id=eq.${guildId}` },
       () => onRemoteChange(),
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raiders' },
+      { event: '*', schema: 'public', table: 'raid_plans', filter: `guild_id=eq.${guildId}` },
       () => onRemoteChange(),
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raid_groups' },
+      { event: '*', schema: 'public', table: 'raiders', filter: `guild_id=eq.${guildId}` },
       () => onRemoteChange(),
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'raid_history' },
+      { event: '*', schema: 'public', table: 'raid_groups', filter: `guild_id=eq.${guildId}` },
+      () => onRemoteChange(),
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'raid_history', filter: `guild_id=eq.${guildId}` },
       () => onRemoteChange(),
     )
     .on('presence', { event: 'sync' }, () => {
@@ -273,13 +413,13 @@ export function subscribeToCloudGuild(
 }
 
 export async function verifyOfficerPasscode(
-  planId: string,
+  guildId: string,
   passcode: string,
 ): Promise<boolean> {
   const client = getSupabaseClient();
   if (!client) return false;
   const { data, error } = await client.rpc('verify_officer_passcode', {
-    p_plan_id: planId,
+    p_guild_id: guildId,
     p_passcode: passcode,
   });
   if (error) throw toError(error);
@@ -287,14 +427,14 @@ export async function verifyOfficerPasscode(
 }
 
 export async function changeOfficerPasscode(
-  planId: string,
+  guildId: string,
   currentPasscode: string,
   newPasscode: string,
 ): Promise<boolean> {
   const client = getSupabaseClient();
   if (!client) return false;
   const { data, error } = await client.rpc('set_officer_passcode', {
-    p_plan_id: planId,
+    p_guild_id: guildId,
     p_current_passcode: currentPasscode,
     p_new_passcode: newPasscode,
   });
@@ -302,7 +442,25 @@ export async function changeOfficerPasscode(
   return Boolean(data);
 }
 
+export async function rpcUpdateGuildProfile(
+  guildId: string,
+  passcode: string,
+  name: string,
+  serverName: string,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.rpc('update_guild_profile', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_name: name,
+    p_server_name: serverName,
+  });
+  if (error) throw toError(error);
+}
+
 export async function rpcUpsertRaider(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -311,6 +469,7 @@ export async function rpcUpsertRaider(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('upsert_raider', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -320,6 +479,7 @@ export async function rpcUpsertRaider(
 }
 
 export async function rpcUpsertRaidersBulk(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -328,6 +488,7 @@ export async function rpcUpsertRaidersBulk(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('upsert_raiders_bulk', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -337,6 +498,7 @@ export async function rpcUpsertRaidersBulk(
 }
 
 export async function rpcDeleteRaider(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -346,6 +508,7 @@ export async function rpcDeleteRaider(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('delete_raider', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -356,6 +519,7 @@ export async function rpcDeleteRaider(
 }
 
 export async function rpcSaveRaidGroups(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -364,6 +528,7 @@ export async function rpcSaveRaidGroups(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('save_raid_groups', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -373,6 +538,7 @@ export async function rpcSaveRaidGroups(
 }
 
 export async function rpcSaveRaidDraft(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -382,6 +548,7 @@ export async function rpcSaveRaidDraft(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('save_raid_draft', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -392,6 +559,7 @@ export async function rpcSaveRaidDraft(
 }
 
 export async function rpcUpdatePlanConfig(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -402,6 +570,7 @@ export async function rpcUpdatePlanConfig(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('update_plan_config', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -413,6 +582,7 @@ export async function rpcUpdatePlanConfig(
 }
 
 export async function rpcCreateRaidPreset(
+  guildId: string,
   passcode: string,
   officerName: string,
   preset: RaidPreset,
@@ -420,6 +590,7 @@ export async function rpcCreateRaidPreset(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('create_raid_preset', {
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_officer_name: officerName,
     p_new_plan_id: preset.id,
@@ -433,6 +604,7 @@ export async function rpcCreateRaidPreset(
 }
 
 export async function rpcRenameRaidPreset(
+  guildId: string,
   passcode: string,
   officerName: string,
   planId: string,
@@ -441,6 +613,7 @@ export async function rpcRenameRaidPreset(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('rename_raid_preset', {
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_officer_name: officerName,
     p_plan_id: planId,
@@ -450,12 +623,14 @@ export async function rpcRenameRaidPreset(
 }
 
 export async function rpcDeleteRaidPreset(
+  guildId: string,
   passcode: string,
   planId: string,
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('delete_raid_preset', {
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_plan_id: planId,
   });
@@ -463,6 +638,7 @@ export async function rpcDeleteRaidPreset(
 }
 
 export async function rpcReplaceEntirePlan(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -475,6 +651,7 @@ export async function rpcReplaceEntirePlan(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('replace_entire_plan', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,
@@ -488,6 +665,7 @@ export async function rpcReplaceEntirePlan(
 }
 
 export async function rpcLogRaidHistory(
+  guildId: string,
   passcode: string,
   officerName: string,
   entry: RaidHistoryEntry,
@@ -495,6 +673,7 @@ export async function rpcLogRaidHistory(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('log_raid_history', {
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_officer_name: officerName,
     p_entry: entry,
@@ -503,12 +682,14 @@ export async function rpcLogRaidHistory(
 }
 
 export async function rpcDeleteRaidHistory(
+  guildId: string,
   passcode: string,
   entryId: string,
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('delete_raid_history', {
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_entry_id: entryId,
   });
@@ -516,26 +697,26 @@ export async function rpcDeleteRaidHistory(
 }
 
 export async function rpcHasDiscordWebhook(
-  planId = DEFAULT_PLAN_ID,
+  guildId: string = DEFAULT_GUILD_ID,
 ): Promise<boolean> {
   const client = getSupabaseClient();
   if (!client) return false;
   const { data, error } = await client.rpc('has_discord_webhook', {
-    p_plan_id: planId,
+    p_guild_id: guildId,
   });
   if (error) return false;
   return Boolean(data);
 }
 
 export async function rpcSetDiscordWebhook(
-  planId: string,
+  guildId: string,
   passcode: string,
   webhookUrl: string,
 ): Promise<boolean> {
   const client = getSupabaseClient();
   if (!client) return false;
   const { data, error } = await client.rpc('set_discord_webhook', {
-    p_plan_id: planId,
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_webhook_url: webhookUrl,
   });
@@ -544,14 +725,14 @@ export async function rpcSetDiscordWebhook(
 }
 
 export async function rpcPostDiscordWebhook(
-  planId: string,
+  guildId: string,
   passcode: string,
   payload: Record<string, unknown>,
 ): Promise<number | null> {
   const client = getSupabaseClient();
   if (!client) return null;
   const { data, error } = await client.rpc('post_discord_webhook', {
-    p_plan_id: planId,
+    p_guild_id: guildId,
     p_passcode: passcode,
     p_payload: payload,
   });
@@ -560,6 +741,7 @@ export async function rpcPostDiscordWebhook(
 }
 
 export async function rpcSaveSoftresConfig(
+  guildId: string,
   planId: string,
   passcode: string,
   officerName: string,
@@ -568,6 +750,7 @@ export async function rpcSaveSoftresConfig(
   const client = getSupabaseClient();
   if (!client) return;
   const { error } = await client.rpc('save_softres_config', {
+    p_guild_id: guildId,
     p_plan_id: planId,
     p_passcode: passcode,
     p_officer_name: officerName,

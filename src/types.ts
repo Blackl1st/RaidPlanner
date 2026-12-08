@@ -123,8 +123,16 @@ export interface SoftResConfig {
   externalLinks: ExternalLinkItem[];
 }
 
+export interface GuildProfile {
+  id: string;
+  name: string;
+  serverName: string;
+  defaultPlanId: string;
+}
+
 export interface RaidPreset {
   id: string;
+  guildId?: string;
   name: string;
   raidSize: RaidSize;
   groupCount: number;

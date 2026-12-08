@@ -38,6 +38,7 @@ import {
 } from '../utils/softresHelpers';
 
 interface LootSoftResTabProps {
+  guildName?: string;
   config: SoftResConfig;
   raidGroups: RaidGroup[];
   raiderMap: Map<string, Raider>;
@@ -53,6 +54,7 @@ interface LootSoftResTabProps {
 }
 
 export function LootSoftResTab({
+  guildName = '<Smilers>',
   config,
   raidGroups,
   raiderMap,
@@ -838,7 +840,7 @@ export function LootSoftResTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[#f2f3f5]">
                 <Gavel size={15} className="text-amber-300" />
-                &lt;Smilers&gt; Loot Rules
+                {guildName} Loot Rules
               </h3>
               {canEdit && !editingRules && (
                 <button

@@ -32,10 +32,11 @@ import { RosterSidebar } from './components/RosterSidebar';
 import { isFlexActive, RAID_SIZE_META, SAMPLE_20_ROSTER } from './data/wowForever';
 import {
   changeOfficerPasscode,
-  DEFAULT_PLAN_ID,
+  DEFAULT_GUILD_ID,
   fetchCloudGuild,
   isSupabaseConfigured,
   type OnlinePresence,
+  resolveGuildIdFromLocation,
   rpcCreateRaidPreset,
   rpcDeleteRaider,
   rpcDeleteRaidHistory,
@@ -49,6 +50,7 @@ import {
   rpcSaveRaidGroups,
   rpcSaveSoftresConfig,
   rpcSetDiscordWebhook,
+  rpcUpdateGuildProfile,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
@@ -57,6 +59,7 @@ import {
 } from './lib/supabaseSync';
 import type {
   DragPayload,
+  GuildProfile,
   PartySwapHint,
   Raider,
   RaidGroup,
@@ -82,9 +85,23 @@ import {
   createDefaultSoftResConfig,
 } from './utils/softresHelpers';
 
-const STORAGE_KEY_V2 = 'wow_forever_raid_planner_v2';
+function getStorageKeyV2(guildId: string): string {
+  return guildId === DEFAULT_GUILD_ID
+    ? 'wow_forever_raid_planner_v2'
+    : `wow_forever_raid_planner_v2:${guildId}`;
+}
+
+function getOfficerAuthKey(guildId: string): string {
+  return guildId === DEFAULT_GUILD_ID
+    ? 'wow_forever_officer_auth_v1'
+    : `wow_forever_officer_auth_v1:${guildId}`;
+}
+
+function defaultPlanIdForGuild(guildId: string): string {
+  return guildId === DEFAULT_GUILD_ID ? 'default' : `plan_${guildId}_default`;
+}
+
 const STORAGE_KEY_V1 = 'wow_forever_raid_planner_v1';
-const OFFICER_AUTH_KEY = 'wow_forever_officer_auth_v1';
 
 interface SavedStateV2 {
   raiders: Raider[];
@@ -105,9 +122,13 @@ interface SavedOfficerAuth {
   passcode: string;
 }
 
-function normalizePresets(rawPresets: RaidPreset[], validIds: Set<string>): RaidPreset[] {
+function normalizePresets(
+  rawPresets: RaidPreset[],
+  validIds: Set<string>,
+  defaultPlanId = 'default',
+): RaidPreset[] {
   if (!Array.isArray(rawPresets) || rawPresets.length === 0) {
-    return [createRaidPreset('Main Raid', 10, 2, 'default')];
+    return [createRaidPreset('Main Raid', 10, 2, defaultPlanId)];
   }
   return rawPresets.map((p, idx) => {
     const raidSize: RaidSize =
@@ -130,7 +151,7 @@ function normalizePresets(rawPresets: RaidPreset[], validIds: Set<string>): Raid
     }
     return {
       ...p,
-      id: p.id || (idx === 0 ? 'default' : createId('plan')),
+      id: p.id || (idx === 0 ? defaultPlanId : createId('plan')),
       name: p.name?.trim() || `Raid Night ${idx + 1}`,
       raidSize,
       groupCount,
@@ -140,14 +161,16 @@ function normalizePresets(rawPresets: RaidPreset[], validIds: Set<string>): Raid
   });
 }
 
-function loadInitialState(): SavedStateV2 {
+function loadInitialState(guildId: string): SavedStateV2 {
+  const storageKey = getStorageKeyV2(guildId);
+  const fallbackPlanId = defaultPlanIdForGuild(guildId);
   try {
-    const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
+    const rawV2 = localStorage.getItem(storageKey);
     if (rawV2) {
       const parsed = JSON.parse(rawV2) as Partial<SavedStateV2>;
       const raiders = Array.isArray(parsed.raiders) ? parsed.raiders : [];
       const validIds = new Set(raiders.map((r) => r.id));
-      const presets = normalizePresets(parsed.presets ?? [], validIds);
+      const presets = normalizePresets(parsed.presets ?? [], validIds, fallbackPlanId);
       const activePresetId = presets.some((p) => p.id === parsed.activePresetId)
         ? parsed.activePresetId!
         : presets[0].id;
@@ -155,8 +178,9 @@ function loadInitialState(): SavedStateV2 {
       return { raiders, presets, activePresetId, history };
     }
 
-    // Migrate cleanly from v1 storage if present
-    const rawV1 = localStorage.getItem(STORAGE_KEY_V1);
+    // Migrate cleanly from v1 storage only for default guild
+    const rawV1 =
+      guildId === DEFAULT_GUILD_ID ? localStorage.getItem(STORAGE_KEY_V1) : null;
     if (rawV1) {
       const parsed = JSON.parse(rawV1) as LegacySavedStateV1;
       const raiders = Array.isArray(parsed.raiders) ? parsed.raiders : [];
@@ -178,7 +202,7 @@ function loadInitialState(): SavedStateV2 {
         validIds,
       );
       const preset: RaidPreset = {
-        id: 'default',
+        id: fallbackPlanId,
         name: 'Main Raid',
         raidSize,
         groupCount,
@@ -190,7 +214,7 @@ function loadInitialState(): SavedStateV2 {
     // Fallback to clean state
   }
 
-  const defaultPreset = createRaidPreset('Main Raid', 10, 2, 'default');
+  const defaultPreset = createRaidPreset('Main Raid', 10, 2, fallbackPlanId);
   return {
     raiders: [],
     presets: [defaultPreset],
@@ -198,11 +222,10 @@ function loadInitialState(): SavedStateV2 {
   };
 }
 
-function loadSavedOfficerAuth(): SavedOfficerAuth | null {
+function loadSavedOfficerAuth(guildId: string): SavedOfficerAuth | null {
+  const key = getOfficerAuthKey(guildId);
   try {
-    const raw =
-      sessionStorage.getItem(OFFICER_AUTH_KEY) ??
-      localStorage.getItem(OFFICER_AUTH_KEY);
+    const raw = sessionStorage.getItem(key) ?? localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedOfficerAuth>;
     if (parsed.passcode) {
@@ -218,7 +241,16 @@ function loadSavedOfficerAuth(): SavedOfficerAuth | null {
 }
 
 export function App() {
-  const [initial] = useState<SavedStateV2>(() => loadInitialState());
+  const [guildId] = useState<string>(() => resolveGuildIdFromLocation());
+  const [guildProfile, setGuildProfile] = useState<GuildProfile>(() => ({
+    id: guildId,
+    name: guildId === DEFAULT_GUILD_ID ? '<Smilers>' : `<${guildId}>`,
+    serverName: 'WoW: Forever',
+    defaultPlanId: defaultPlanIdForGuild(guildId),
+  }));
+  const [guildNotFound, setGuildNotFound] = useState(false);
+
+  const [initial] = useState<SavedStateV2>(() => loadInitialState(guildId));
   const [raiders, setRaiders] = useState<Raider[]>(initial.raiders);
   const [presets, setPresets] = useState<RaidPreset[]>(initial.presets);
   const [activePresetId, setActivePresetId] = useState<string>(initial.activePresetId);
@@ -257,7 +289,7 @@ export function App() {
   const [copiedNotice, setCopiedNotice] = useState(false);
 
   // Supabase Cloud Sync & Officer Lock state
-  const [savedAuth] = useState<SavedOfficerAuth | null>(() => loadSavedOfficerAuth());
+  const [savedAuth] = useState<SavedOfficerAuth | null>(() => loadSavedOfficerAuth(guildId));
   const [officerName, setOfficerName] = useState<string>(
     savedAuth?.officerName ?? 'Officer',
   );
@@ -281,56 +313,92 @@ export function App() {
 
   const canEdit = !isSupabaseConfigured || isUnlocked;
 
-  // Persist to localStorage as local cache / offline fallback
+  // Update browser tab title cleanly for the active guild
   useEffect(() => {
+    document.title = `${guildProfile.name} — Raid Planner`;
+  }, [guildProfile.name]);
+
+  // Persist to localStorage as local cache / offline fallback (namespaced per guild)
+  useEffect(() => {
+    if (guildNotFound) return;
     const payload: SavedStateV2 = { raiders, presets, activePresetId, history };
     try {
-      localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
+      localStorage.setItem(getStorageKeyV2(guildId), JSON.stringify(payload));
     } catch {
       // ignore storage quota errors
     }
-  }, [raiders, presets, activePresetId, history]);
+  }, [guildId, guildNotFound, raiders, presets, activePresetId, history]);
 
-  const applyCloudGuild = useCallback(async (preserveError = false) => {
-    if (!isSupabaseConfigured) return;
-    try {
-      const snap = await fetchCloudGuild();
-      if (!snap || snap.presets.length === 0) {
-        if (!preserveError) setSyncStatus('synced');
-        return;
+  const applyCloudGuild = useCallback(
+    async (preserveError = false) => {
+      if (!isSupabaseConfigured) return;
+      try {
+        const snap = await fetchCloudGuild(guildId);
+        if (!snap) {
+          if (!preserveError) setSyncStatus('synced');
+          return;
+        }
+        if (snap.notFound) {
+          setGuildNotFound(true);
+          setSyncStatus('synced');
+          return;
+        }
+        setGuildNotFound(false);
+        setGuildProfile(snap.guild);
+        if (snap.presets.length === 0) {
+          if (!preserveError) setSyncStatus('synced');
+          return;
+        }
+        const validIds = new Set(snap.raiders.map((r) => r.id));
+        const normalized = normalizePresets(
+          snap.presets,
+          validIds,
+          snap.guild.defaultPlanId,
+        );
+        setRaiders(snap.raiders);
+        setPresets(normalized);
+        setHistory(snap.history ?? []);
+        setActivePresetId((curr) =>
+          normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
+        );
+        if (!preserveError) {
+          setSyncError(null);
+          setSyncStatus('synced');
+        }
+      } catch (err) {
+        setSyncStatus('error');
+        setSyncError(err instanceof Error ? err.message : 'Failed to load cloud plan');
       }
-      const validIds = new Set(snap.raiders.map((r) => r.id));
-      const normalized = normalizePresets(snap.presets, validIds);
-      setRaiders(snap.raiders);
-      setPresets(normalized);
-      setHistory(snap.history ?? []);
-      setActivePresetId((curr) =>
-        normalized.some((p) => p.id === curr) ? curr : normalized[0].id,
-      );
-      if (!preserveError) {
-        setSyncError(null);
-        setSyncStatus('synced');
-      }
-    } catch (err) {
-      setSyncStatus('error');
-      setSyncError(err instanceof Error ? err.message : 'Failed to load cloud plan');
-    }
-  }, []);
+    },
+    [guildId],
+  );
 
   // Verify saved officer passcode & load initial cloud snapshot
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
+    const authStorageKey = getOfficerAuthKey(guildId);
 
-    fetchCloudGuild()
+    fetchCloudGuild(guildId)
       .then((snap) => {
-        if (cancelled) return;
-        if (!snap || snap.presets.length === 0) {
+        if (cancelled || !snap) return;
+        if (snap.notFound) {
+          setGuildNotFound(true);
+          setSyncStatus('synced');
+          return;
+        }
+        setGuildNotFound(false);
+        setGuildProfile(snap.guild);
+        if (snap.presets.length === 0) {
           setSyncStatus('synced');
           return;
         }
         const validIds = new Set(snap.raiders.map((r) => r.id));
-        const normalized = normalizePresets(snap.presets, validIds);
+        const normalized = normalizePresets(
+          snap.presets,
+          validIds,
+          snap.guild.defaultPlanId,
+        );
         setRaiders(snap.raiders);
         setPresets(normalized);
         setHistory(snap.history ?? []);
@@ -347,14 +415,14 @@ export function App() {
       });
 
     if (savedAuth?.passcode) {
-      verifyOfficerPasscode(DEFAULT_PLAN_ID, savedAuth.passcode)
+      verifyOfficerPasscode(guildId, savedAuth.passcode)
         .then((ok) => {
           if (cancelled) return;
           if (ok) {
             setIsUnlocked(true);
           } else {
-            sessionStorage.removeItem(OFFICER_AUTH_KEY);
-            localStorage.removeItem(OFFICER_AUTH_KEY);
+            sessionStorage.removeItem(authStorageKey);
+            localStorage.removeItem(authStorageKey);
             setOfficerPasscode('');
             setIsUnlocked(false);
           }
@@ -364,20 +432,21 @@ export function App() {
         });
     }
 
-    void rpcHasDiscordWebhook().then((has) => {
+    void rpcHasDiscordWebhook(guildId).then((has) => {
       if (!cancelled) setHasDiscordWebhook(has);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [savedAuth]);
+  }, [guildId, savedAuth]);
 
   // Subscribe to Supabase Realtime + Presence
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!isSupabaseConfigured || guildNotFound) return;
 
     const unsubscribe = subscribeToCloudGuild(
+      guildId,
       {
         name: isUnlocked ? officerName : 'Raider (Read-Only)',
         isOfficer: isUnlocked,
@@ -409,7 +478,7 @@ export function App() {
       }
       unsubscribe();
     };
-  }, [applyCloudGuild, isUnlocked, officerName]);
+  }, [applyCloudGuild, guildId, guildNotFound, isUnlocked, officerName]);
 
   const updateActivePreset = useCallback(
     (updater: (preset: RaidPreset) => RaidPreset) => {
@@ -459,10 +528,11 @@ export function App() {
         setSyncError(msg);
         setSyncStatus('error');
         if (msg.toLowerCase().includes('invalid officer passcode')) {
+          const authKey = getOfficerAuthKey(guildId);
           setIsUnlocked(false);
           setOfficerPasscode('');
-          sessionStorage.removeItem(OFFICER_AUTH_KEY);
-          localStorage.removeItem(OFFICER_AUTH_KEY);
+          sessionStorage.removeItem(authKey);
+          localStorage.removeItem(authKey);
           setShowOfficerModal(true);
         } else {
           void applyCloudGuild(true);
@@ -471,7 +541,7 @@ export function App() {
         pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
       }
     },
-    [activePreset.id, applyCloudGuild, isUnlocked, officerName, officerPasscode],
+    [activePreset.id, applyCloudGuild, guildId, isUnlocked, officerName, officerPasscode],
   );
 
   const handleUnlockOfficer = async (
@@ -479,46 +549,60 @@ export function App() {
     passcode: string,
     remember: boolean,
   ): Promise<boolean> => {
-    const ok = await verifyOfficerPasscode(DEFAULT_PLAN_ID, passcode);
+    const ok = await verifyOfficerPasscode(guildId, passcode);
     if (!ok) return false;
+    const authKey = getOfficerAuthKey(guildId);
     setOfficerName(name);
     setOfficerPasscode(passcode);
     setIsUnlocked(true);
     const payload = JSON.stringify({ officerName: name, passcode });
-    sessionStorage.setItem(OFFICER_AUTH_KEY, payload);
+    sessionStorage.setItem(authKey, payload);
     if (remember) {
-      localStorage.setItem(OFFICER_AUTH_KEY, payload);
+      localStorage.setItem(authKey, payload);
     } else {
-      localStorage.removeItem(OFFICER_AUTH_KEY);
+      localStorage.removeItem(authKey);
     }
     return true;
   };
 
   const handleLockOfficer = () => {
+    const authKey = getOfficerAuthKey(guildId);
     setIsUnlocked(false);
     setOfficerPasscode('');
-    sessionStorage.removeItem(OFFICER_AUTH_KEY);
-    localStorage.removeItem(OFFICER_AUTH_KEY);
+    sessionStorage.removeItem(authKey);
+    localStorage.removeItem(authKey);
   };
 
   const handleChangeOfficerPasscode = async (
     currentPass: string,
     newPass: string,
   ) => {
-    const ok = await changeOfficerPasscode(DEFAULT_PLAN_ID, currentPass, newPass);
+    const ok = await changeOfficerPasscode(guildId, currentPass, newPass);
     if (ok) {
+      const authKey = getOfficerAuthKey(guildId);
       setOfficerPasscode(newPass);
       const payload = JSON.stringify({ officerName, passcode: newPass });
-      sessionStorage.setItem(OFFICER_AUTH_KEY, payload);
-      if (localStorage.getItem(OFFICER_AUTH_KEY)) {
-        localStorage.setItem(OFFICER_AUTH_KEY, payload);
+      sessionStorage.setItem(authKey, payload);
+      if (localStorage.getItem(authKey)) {
+        localStorage.setItem(authKey, payload);
       }
     }
+  };
+
+  const handleUpdateGuildProfile = async (name: string, serverName: string) => {
+    if (!canEdit) return;
+    await rpcUpdateGuildProfile(guildId, officerPasscode, name, serverName);
+    setGuildProfile((prev) => ({
+      ...prev,
+      name: name.trim() || prev.name,
+      serverName: serverName.trim() || prev.serverName,
+    }));
   };
 
   const handlePushLocalToCloud = async () => {
     await runCloudWrite(() =>
       rpcReplaceEntirePlan(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -538,7 +622,7 @@ export function App() {
 
   const handleSaveDiscordWebhook = async (webhookUrl: string): Promise<boolean> => {
     const saved = await rpcSetDiscordWebhook(
-      DEFAULT_PLAN_ID,
+      guildId,
       officerPasscode,
       webhookUrl,
     );
@@ -547,12 +631,12 @@ export function App() {
   };
 
   const handleTestDiscordWebhook = async () => {
-    await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, {
-      username: '<Smilers> Raid Planner',
+    await rpcPostDiscordWebhook(guildId, officerPasscode, {
+      username: `${guildProfile.name} Raid Planner`,
       embeds: [
         {
-          title: '<Smilers> — Webhook Connected',
-          url: 'https://raidplanner.blackl1st.com',
+          title: `${guildProfile.name} — Webhook Connected`,
+          url: window.location.origin,
           color: 0x23a559,
           description: `Discord rich embeds are ready for **${activePreset.name}** (${raidSize}-Man).`,
           footer: { text: `Tested by ${officerName}` },
@@ -607,6 +691,7 @@ export function App() {
         benchIds,
         officerName,
         {
+          guildName: guildProfile.name,
           softresUrl: softresConfig.softresUrl,
           raidUrls: softresConfig.raidUrls,
           locked: softresConfig.locked,
@@ -614,7 +699,7 @@ export function App() {
         },
       );
       for (const payload of payloads) {
-        await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+        await rpcPostDiscordWebhook(guildId, officerPasscode, payload);
       }
       setPostedAllDiscord(true);
       setTimeout(() => setPostedAllDiscord(false), 2500);
@@ -638,13 +723,14 @@ export function App() {
         officerName,
         raidGroups.length > 1 ? activePreset.name : undefined,
         {
+          guildName: guildProfile.name,
           softresUrl:
             softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl,
           locked: softresConfig.locked,
           cutoffNote: softresConfig.cutoffNote,
         },
       );
-      await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+      await rpcPostDiscordWebhook(guildId, officerPasscode, payload);
     } catch (err) {
       setSyncError(
         err instanceof Error ? err.message : 'Failed to post raid embed to Discord',
@@ -662,7 +748,13 @@ export function App() {
     }));
     void runCloudWrite(
       () =>
-        rpcSaveSoftresConfig(targetPlanId, officerPasscode, officerName, next),
+        rpcSaveSoftresConfig(
+          guildId,
+          targetPlanId,
+          officerPasscode,
+          officerName,
+          next,
+        ),
       { keepLocalOnMissingSchema: true },
     );
   };
@@ -681,8 +773,9 @@ export function App() {
         missingRaiders,
         softresUrl,
         officerName,
+        guildProfile.name,
       );
-      await rpcPostDiscordWebhook(DEFAULT_PLAN_ID, officerPasscode, payload);
+      await rpcPostDiscordWebhook(guildId, officerPasscode, payload);
     } catch (err) {
       setSyncError(
         err instanceof Error ? err.message : 'Failed to send SR reminder to Discord',
@@ -731,7 +824,7 @@ export function App() {
     setSelectedPoolRaiderId(null);
 
     void runCloudWrite(() =>
-      rpcCreateRaidPreset(officerPasscode, officerName, newPreset),
+      rpcCreateRaidPreset(guildId, officerPasscode, officerName, newPreset),
     );
   };
 
@@ -744,20 +837,30 @@ export function App() {
     if (trimmed && trimmed !== activePreset.name) {
       updateActivePreset((p) => ({ ...p, name: trimmed }));
       void runCloudWrite(() =>
-        rpcRenameRaidPreset(officerPasscode, officerName, activePreset.id, trimmed),
+        rpcRenameRaidPreset(
+          guildId,
+          officerPasscode,
+          officerName,
+          activePreset.id,
+          trimmed,
+        ),
       );
     }
     setEditingPresetName(false);
   };
 
   const handleDeletePreset = () => {
-    if (!canEdit || presets.length <= 1 || activePreset.id === 'default') return;
+    if (!canEdit || presets.length <= 1 || activePreset.id === guildProfile.defaultPlanId) {
+      return;
+    }
     const deletingId = activePreset.id;
     const remaining = presets.filter((p) => p.id !== deletingId);
     setPresets(remaining);
     setActivePresetId(remaining[0].id);
     setSelectedPoolRaiderId(null);
-    void runCloudWrite(() => rpcDeleteRaidPreset(officerPasscode, deletingId));
+    void runCloudWrite(() =>
+      rpcDeleteRaidPreset(guildId, officerPasscode, deletingId),
+    );
   };
 
   const handleChangeRaidSize = (nextSize: RaidSize) => {
@@ -771,6 +874,7 @@ export function App() {
     }));
     void runCloudWrite(() =>
       rpcUpdatePlanConfig(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -794,6 +898,7 @@ export function App() {
     }));
     void runCloudWrite(() =>
       rpcUpdatePlanConfig(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -809,7 +914,7 @@ export function App() {
     const next: Raider = { ...input, id: createId('raider') };
     setRaiders((prev) => [...prev, next]);
     void runCloudWrite(() =>
-      rpcUpsertRaider(activePreset.id, officerPasscode, officerName, next),
+      rpcUpsertRaider(guildId, activePreset.id, officerPasscode, officerName, next),
     );
   };
 
@@ -819,7 +924,13 @@ export function App() {
     if (created.length === 0) return;
     setRaiders((prev) => [...prev, ...created]);
     void runCloudWrite(() =>
-      rpcUpsertRaidersBulk(activePreset.id, officerPasscode, officerName, created),
+      rpcUpsertRaidersBulk(
+        guildId,
+        activePreset.id,
+        officerPasscode,
+        officerName,
+        created,
+      ),
     );
   };
 
@@ -832,7 +943,13 @@ export function App() {
     if (fresh.length > 0) {
       setRaiders((prev) => [...prev, ...fresh]);
       void runCloudWrite(() =>
-        rpcUpsertRaidersBulk(activePreset.id, officerPasscode, officerName, fresh),
+        rpcUpsertRaidersBulk(
+          guildId,
+          activePreset.id,
+          officerPasscode,
+          officerName,
+          fresh,
+        ),
       );
     }
   };
@@ -853,7 +970,13 @@ export function App() {
     if (updated.mainId === raiderId) updated.mainId = undefined;
     setRaiders((prev) => prev.map((r) => (r.id === raiderId ? updated : r)));
     void runCloudWrite(() =>
-      rpcUpsertRaider(activePreset.id, officerPasscode, officerName, updated),
+      rpcUpsertRaider(
+        guildId,
+        activePreset.id,
+        officerPasscode,
+        officerName,
+        updated,
+      ),
     );
   };
 
@@ -870,7 +993,13 @@ export function App() {
     const updated: Raider = { ...target, flexInSizes: nextSizes };
     setRaiders((prev) => prev.map((r) => (r.id === raiderId ? updated : r)));
     void runCloudWrite(() =>
-      rpcUpsertRaider(activePreset.id, officerPasscode, officerName, updated),
+      rpcUpsertRaider(
+        guildId,
+        activePreset.id,
+        officerPasscode,
+        officerName,
+        updated,
+      ),
     );
   };
 
@@ -900,6 +1029,7 @@ export function App() {
     }));
     void runCloudWrite(() =>
       rpcDeleteRaider(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -929,6 +1059,7 @@ export function App() {
     setSelectedPoolRaiderId(null);
     void runCloudWrite(() =>
       rpcReplaceEntirePlan(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -948,7 +1079,7 @@ export function App() {
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     if (idx !== -1) {
       void runCloudWrite(() =>
-        rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
+        rpcSaveRaidGroups(guildId, activePreset.id, officerPasscode, officerName, [
           { group: nextGroups[idx], position: idx },
         ]),
       );
@@ -966,7 +1097,7 @@ export function App() {
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     if (idx !== -1) {
       void runCloudWrite(() =>
-        rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
+        rpcSaveRaidGroups(guildId, activePreset.id, officerPasscode, officerName, [
           { group: nextGroups[idx], position: idx },
         ]),
       );
@@ -982,6 +1113,7 @@ export function App() {
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups, benchIds: [] }));
     void runCloudWrite(() =>
       rpcSaveRaidDraft(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -1003,6 +1135,7 @@ export function App() {
     setSelectedPoolRaiderId(null);
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -1025,7 +1158,7 @@ export function App() {
     });
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     void runCloudWrite(() =>
-      rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
+      rpcSaveRaidGroups(guildId, activePreset.id, officerPasscode, officerName, [
         { group: nextGroups[idx], position: idx },
       ]),
     );
@@ -1048,14 +1181,16 @@ export function App() {
     };
     setHistory((prev) => [entry, ...prev]);
     void runCloudWrite(() =>
-      rpcLogRaidHistory(officerPasscode, officerName, entry),
+      rpcLogRaidHistory(guildId, officerPasscode, officerName, entry),
     );
   };
 
   const handleDeleteHistoryEntry = (entryId: string) => {
     if (!canEdit) return;
     setHistory((prev) => prev.filter((e) => e.id !== entryId));
-    void runCloudWrite(() => rpcDeleteRaidHistory(officerPasscode, entryId));
+    void runCloudWrite(() =>
+      rpcDeleteRaidHistory(guildId, officerPasscode, entryId),
+    );
   };
 
   const placeRaiderInSlot = (
@@ -1119,6 +1254,7 @@ export function App() {
     void runCloudWrite(() =>
       benchChanged
         ? rpcSaveRaidDraft(
+            guildId,
             activePreset.id,
             officerPasscode,
             officerName,
@@ -1126,6 +1262,7 @@ export function App() {
             nextBenchIds,
           )
         : rpcSaveRaidGroups(
+            guildId,
             activePreset.id,
             officerPasscode,
             officerName,
@@ -1189,6 +1326,7 @@ export function App() {
     void runCloudWrite(() =>
       benchChanged
         ? rpcSaveRaidDraft(
+            guildId,
             activePreset.id,
             officerPasscode,
             officerName,
@@ -1196,6 +1334,7 @@ export function App() {
             nextBenchIds,
           )
         : rpcSaveRaidGroups(
+            guildId,
             activePreset.id,
             officerPasscode,
             officerName,
@@ -1218,7 +1357,7 @@ export function App() {
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     if (idx !== -1) {
       void runCloudWrite(() =>
-        rpcSaveRaidGroups(activePreset.id, officerPasscode, officerName, [
+        rpcSaveRaidGroups(guildId, activePreset.id, officerPasscode, officerName, [
           { group: nextGroups[idx], position: idx },
         ]),
       );
@@ -1263,6 +1402,7 @@ export function App() {
     }));
     void runCloudWrite(() =>
       rpcSaveRaidDraft(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -1283,6 +1423,7 @@ export function App() {
     updateActivePreset((p) => ({ ...p, benchIds: nextBenchIds }));
     void runCloudWrite(() =>
       rpcSaveRaidDraft(
+        guildId,
         activePreset.id,
         officerPasscode,
         officerName,
@@ -1296,7 +1437,7 @@ export function App() {
     if (!canEdit || benchIds.length === 0) return;
     updateActivePreset((p) => ({ ...p, benchIds: [] }));
     void runCloudWrite(() =>
-      rpcSaveRaidDraft(activePreset.id, officerPasscode, officerName, [], []),
+      rpcSaveRaidDraft(guildId, activePreset.id, officerPasscode, officerName, [], []),
     );
   };
 
@@ -1394,6 +1535,7 @@ export function App() {
 
       void runCloudWrite(() =>
         rpcReplaceEntirePlan(
+          guildId,
           activePreset.id,
           officerPasscode,
           officerName,
@@ -1414,6 +1556,40 @@ export function App() {
 
   const activeFlexCount = raiders.filter((r) => isFlexActive(r, raidSize)).length;
 
+  if (guildNotFound) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#1e1f22] p-6 text-[#f2f3f5]">
+        <div className="w-full max-w-md rounded-lg border border-[#3f4147] bg-[#2b2d31] p-6 text-center shadow-2xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#3f4147] bg-[#1e1f22]">
+            <GuildEmblem size={30} />
+          </div>
+          <h1 className="mt-4 text-base font-bold text-[#f2f3f5]">
+            Guild Workspace Not Found
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-[#b5bac1]">
+            No guild has been provisioned for slug{' '}
+            <code className="rounded bg-[#1e1f22] px-1.5 py-0.5 font-mono text-[#c9cdfb]">
+              {guildId}
+            </code>
+            .
+          </p>
+          <p className="mt-2 text-[11px] text-[#949ba4]">
+            Site admins can create this guild in Supabase SQL Editor with:
+          </p>
+          <pre className="mt-2 overflow-x-auto rounded border border-[#3f4147] bg-[#1e1f22] p-2.5 text-left font-mono text-[11px] text-[#c9cdfb]">
+            {`SELECT public.provision_guild('${guildId}', '<Guild Name>', 'OfficerPass123!');`}
+          </pre>
+          <a
+            href="/"
+            className="mt-5 inline-flex items-center justify-center rounded bg-[#5865f2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752c4]"
+          >
+            Go to Default Guild
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1f22] text-[#f2f3f5]">
       {/* Top Command Bar */}
@@ -1423,10 +1599,10 @@ export function App() {
             <GuildEmblem size={34} className="shrink-0" />
             <div className="flex items-baseline gap-2">
               <h1 className="text-base font-bold tracking-tight text-[#f2f3f5] sm:text-[17px]">
-                &lt;Smilers&gt;
+                {guildProfile.name}
               </h1>
               <span className="text-[11px] font-medium text-[#949ba4]">
-                WoW: Forever
+                {guildProfile.serverName}
               </span>
             </div>
           </div>
@@ -1763,7 +1939,7 @@ export function App() {
                   <CalendarPlus size={12} />
                   New Night
                 </button>
-                {presets.length > 1 && activePreset.id !== 'default' && (
+                {presets.length > 1 && activePreset.id !== guildProfile.defaultPlanId && (
                   <button
                     type="button"
                     onClick={handleDeletePreset}
@@ -1825,6 +2001,7 @@ export function App() {
       ) : activeTab === 'loot' ? (
         <div className="flex-1">
           <LootSoftResTab
+            guildName={guildProfile.name}
             config={softresConfig}
             raidGroups={raidGroups}
             raiderMap={raiderMap}
@@ -1991,6 +2168,9 @@ export function App() {
         isOpen={showOfficerModal}
         isConfigured={isSupabaseConfigured}
         isUnlocked={isUnlocked}
+        guildId={guildProfile.id}
+        guildName={guildProfile.name}
+        guildServerName={guildProfile.serverName}
         officerName={officerName}
         presence={presence}
         syncStatus={syncStatus}
@@ -2003,6 +2183,7 @@ export function App() {
         onUnlock={handleUnlockOfficer}
         onLock={handleLockOfficer}
         onChangePasscode={handleChangeOfficerPasscode}
+        onUpdateGuildProfile={handleUpdateGuildProfile}
         onPushLocalToCloud={handlePushLocalToCloud}
         onSaveDiscordWebhook={handleSaveDiscordWebhook}
         onTestDiscordWebhook={handleTestDiscordWebhook}
@@ -2066,7 +2247,8 @@ export function App() {
         </div>
       )}
       <footer className="mx-auto w-full max-w-[1720px] border-t border-[#3f4147]/70 px-4 py-3 text-center text-[11px] text-[#949ba4] sm:px-6">
-        <strong className="text-[#dbdee1]">&lt;Smilers&gt;</strong> · WoW: Forever · Guild Raid Planner
+        <strong className="text-[#dbdee1]">{guildProfile.name}</strong> ·{' '}
+        {guildProfile.serverName} · Guild Raid Planner
       </footer>
     </div>
   );
