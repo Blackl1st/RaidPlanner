@@ -111,26 +111,28 @@ export function GuildSelectorLanding({ onSelectGuild }: GuildSelectorLandingProp
 
             <form
               onSubmit={handleJumpSubmit}
-              className="flex w-full max-w-sm flex-col gap-2 rounded-md border border-[#3f4147] bg-[#1e1f22] p-3"
+              className="flex w-full shrink-0 flex-col gap-2 rounded-md border border-[#3f4147] bg-[#1e1f22] p-3 lg:w-80"
             >
               <label className="text-[11px] font-semibold text-[#b5bac1]">
                 Direct Guild Slug
               </label>
               <div className="flex items-center gap-2">
-                <div className="flex flex-1 items-center rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs focus-within:border-[#5865f2]">
-                  <span className="mr-1 font-mono text-[#7c828d]">/g/</span>
+                <div className="flex h-8 min-w-0 flex-1 items-center rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 text-xs focus-within:border-[#5865f2]">
+                  <span className="mr-1.5 shrink-0 whitespace-nowrap font-mono text-[#7c828d] select-none">
+                    /g/
+                  </span>
                   <input
                     type="text"
                     value={slugInput}
                     onChange={(e) => setSlugInput(e.target.value)}
                     placeholder="smiler or mediocre"
-                    className="w-full bg-transparent text-[#f2f3f5] placeholder-[#7c828d] outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-xs text-[#f2f3f5] placeholder-[#7c828d] outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={!slugInput.trim()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-40"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded bg-[#5865f2] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-40"
                 >
                   Open
                   <ArrowRight size={13} />
