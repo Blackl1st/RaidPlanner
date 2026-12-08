@@ -16,38 +16,50 @@ export const DEFAULT_GUILD_ID =
   (import.meta.env.VITE_DEFAULT_GUILD_ID as string | undefined)?.trim().toLowerCase() ||
   'smilers';
 
-export function sanitizeGuildSlug(raw: string | null | undefined): string {
+const GUILD_SLUG_ALIASES: Record<string, string> = {
+  smiler: 'smilers',
+};
+
+export function canonicalizeGuildSlug(raw: string | null | undefined): string | null {
   const cleaned = (raw ?? '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '');
-  return cleaned || DEFAULT_GUILD_ID;
+  if (!cleaned) return null;
+  return GUILD_SLUG_ALIASES[cleaned] ?? cleaned;
 }
 
-export function resolveGuildIdFromLocation(): string {
-  if (typeof window === 'undefined') return DEFAULT_GUILD_ID;
+export function sanitizeGuildSlug(raw: string | null | undefined): string {
+  return canonicalizeGuildSlug(raw) || DEFAULT_GUILD_ID;
+}
 
-  // 1. Query param: ?guild=crimson
+export function getGuildRouteSlug(guildId: string): string {
+  return guildId === 'smilers' ? 'smiler' : guildId;
+}
+
+export function resolveGuildIdFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+
+  // 1. Query param: ?guild=mediocre
   const params = new URLSearchParams(window.location.search);
   const queryGuild = params.get('guild') ?? params.get('g');
-  if (queryGuild && queryGuild.trim()) {
-    return sanitizeGuildSlug(queryGuild);
+  const canonicalQuery = canonicalizeGuildSlug(queryGuild);
+  if (canonicalQuery) {
+    return canonicalQuery;
   }
 
-  // 2. Clean path route: /g/crimson
+  // 2. Clean path route: /g/smiler or /g/mediocre
   const pathMatch = /^\/g\/([a-zA-Z0-9_-]+)\/?$/i.exec(window.location.pathname);
   if (pathMatch) {
-    return sanitizeGuildSlug(pathMatch[1]);
+    return canonicalizeGuildSlug(pathMatch[1]);
   }
 
-  return DEFAULT_GUILD_ID;
+  return null;
 }
 
 export function getGuildShareUrl(guildId: string): string {
   if (typeof window === 'undefined') return '';
-  const origin = window.location.origin;
-  if (guildId === DEFAULT_GUILD_ID) return origin;
-  return `${origin}/?guild=${encodeURIComponent(guildId)}`;
+  return `${window.location.origin}/g/${encodeURIComponent(getGuildRouteSlug(guildId))}`;
 }
 
 export const isSupabaseConfigured = Boolean(
@@ -224,6 +236,35 @@ function mapHistoryRows(rows: DbRaidHistoryRow[]): RaidHistoryEntry[] {
     benchIds: Array.isArray(h.bench_ids) ? h.bench_ids : [],
     loggedBy: h.logged_by,
     loggedAt: h.logged_at,
+  }));
+}
+
+export async function fetchAllGuilds(): Promise<GuildProfile[]> {
+  const fallback: GuildProfile[] = [
+    {
+      id: DEFAULT_GUILD_ID,
+      name: '<Smilers>',
+      serverName: 'WoW: Forever',
+      defaultPlanId: 'default',
+    },
+  ];
+  const client = getSupabaseClient();
+  if (!client) return fallback;
+
+  const { data, error } = await client
+    .from('guilds')
+    .select('id, name, server_name, default_plan_id')
+    .order('name', { ascending: true });
+
+  if (error || !data || data.length === 0) {
+    return fallback;
+  }
+
+  return (data as DbGuildRow[]).map((row) => ({
+    id: row.id,
+    name: row.name,
+    serverName: row.server_name?.trim() || 'WoW: Forever',
+    defaultPlanId: row.default_plan_id?.trim() || 'default',
   }));
 }
 
