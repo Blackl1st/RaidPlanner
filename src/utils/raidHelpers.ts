@@ -171,7 +171,6 @@ function scorePartySynergy(
   let hasWarlock = false;
   let hasFeral = false;
   let hasShadow = false;
-  let hasTrueshot = false;
   let hasMoonkin = false;
 
   for (const r of party) {
@@ -209,7 +208,6 @@ function scorePartySynergy(
     }
     if (r.classId === 'druid' && specId === 'balance') hasMoonkin = true;
     if (r.classId === 'priest' && specId === 'shadow') hasShadow = true;
-    if (r.classId === 'hunter' && specId === 'marksmanship') hasTrueshot = true;
   }
 
   let score = 0;
@@ -235,21 +233,13 @@ function scorePartySynergy(
     score += tanks * 2 + healers * 1;
     gainedLabels.push('Blood Pact');
   }
-  if (hasFeral && physDpsOrTank > 1) {
-    score += physDpsOrTank * 1.8;
-    gainedLabels.push('Leader of the Pack');
-  }
-  if (hasTrueshot && physDpsOrTank > 1) {
-    score += physDpsOrTank * 1.4;
-    gainedLabels.push('Trueshot Aura');
+  if ((hasFeral || hasMoonkin) && (physDpsOrTank + casterOrHealer) > 1) {
+    score += physDpsOrTank * 1.5 + casterOrHealer * 1.5;
+    gainedLabels.push('LotP / Moonkin Aura');
   }
   if (hasShadow && (casterOrHealer > 1 || tanks > 0)) {
     score += casterOrHealer * 1.8 + tanks * 1;
     gainedLabels.push('Vampiric Embrace');
-  }
-  if (hasMoonkin && casterOrHealer > 1) {
-    score += casterOrHealer * 1.5;
-    gainedLabels.push('Moonkin Aura');
   }
 
   return { score, gainedLabels };

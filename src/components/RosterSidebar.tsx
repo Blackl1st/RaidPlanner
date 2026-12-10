@@ -7,7 +7,6 @@ import {
   Trash2,
   Upload,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -35,6 +34,7 @@ interface RosterSidebarProps {
   raiders: Raider[];
   raidSize: RaidSize;
   readOnly?: boolean;
+  hideDraftAssignments?: boolean;
   assignedRaiderToRaidName: Map<string, string>;
   benchedRaiderIds: Set<string>;
   benchStats?: Map<string, RaiderBenchStats>;
@@ -55,7 +55,6 @@ interface RosterSidebarProps {
   ) => void;
   onDeleteRaider: (raiderId: string) => void;
   onQuickAssign: (raiderId: string) => void;
-  onLoadSampleRoster: () => void;
   onDropToUnassign: (payload: DragPayload) => void;
   onDragStartPool: (raiderId: string) => void;
   onDragEnd: () => void;
@@ -65,6 +64,7 @@ export function RosterSidebar({
   raiders,
   raidSize,
   readOnly = false,
+  hideDraftAssignments = false,
   assignedRaiderToRaidName,
   benchedRaiderIds,
   benchStats,
@@ -77,7 +77,6 @@ export function RosterSidebar({
   onUpdateRaider,
   onDeleteRaider,
   onQuickAssign,
-  onLoadSampleRoster,
   onDropToUnassign,
   onDragStartPool,
   onDragEnd,
@@ -143,14 +142,18 @@ export function RosterSidebar({
     }
   };
 
-  const undraftedCount = raiders.filter(
-    (r) => !assignedRaiderToRaidName.has(r.id) && !benchedRaiderIds.has(r.id),
-  ).length;
+  const effectivePoolView = hideDraftAssignments ? 'all' : poolView;
+
+  const undraftedCount = hideDraftAssignments
+    ? raiders.length
+    : raiders.filter(
+        (r) => !assignedRaiderToRaidName.has(r.id) && !benchedRaiderIds.has(r.id),
+      ).length;
 
   const filteredRaiders = raiders.filter((r) => {
-    const isAssigned = assignedRaiderToRaidName.has(r.id);
-    const isBenched = benchedRaiderIds.has(r.id);
-    if (poolView === 'undrafted' && (isAssigned || isBenched)) return false;
+    const isAssigned = !hideDraftAssignments && assignedRaiderToRaidName.has(r.id);
+    const isBenched = !hideDraftAssignments && benchedRaiderIds.has(r.id);
+    if (effectivePoolView === 'undrafted' && (isAssigned || isBenched)) return false;
     if (roleFilter !== 'all' && getRaiderRole(r, raidSize) !== roleFilter) return false;
     if (onyOnlyFilter && !r.onyAttuned) return false;
     if (search.trim()) {
@@ -208,22 +211,12 @@ export function RosterSidebar({
           </h2>
           <p className="text-[11px] text-[#949ba4] tabular-nums">
             {raiders.length} total ·{' '}
-            <span className="font-semibold text-[#f2f3f5]">{undraftedCount} undrafted</span>
+            {hideDraftAssignments ? (
+              <span className="font-semibold text-amber-300">Draft hidden</span>
+            ) : (
+              <span className="font-semibold text-[#f2f3f5]">{undraftedCount} undrafted</span>
+            )}
           </p>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={onLoadSampleRoster}
-              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
-              title="Load a sample 20-player guild roster"
-            >
-              <Users size={11} />
-              Sample 20
-            </button>
-          )}
         </div>
       </div>
 
@@ -398,30 +391,32 @@ export function RosterSidebar({
 
       {/* Filters & View Switch */}
       <div className="mt-2.5 space-y-2">
-        <div className="grid grid-cols-2 rounded border border-[#3f4147] bg-[#1e1f22] p-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setPoolView('undrafted')}
-            className={`rounded py-1 font-medium transition-colors tabular-nums ${
-              poolView === 'undrafted'
-                ? 'bg-[#313338] font-semibold text-[#f2f3f5]'
-                : 'text-[#949ba4] hover:text-[#f2f3f5]'
-            }`}
-          >
-            Undrafted ({undraftedCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setPoolView('all')}
-            className={`rounded py-1 font-medium transition-colors tabular-nums ${
-              poolView === 'all'
-                ? 'bg-[#313338] font-semibold text-[#f2f3f5]'
-                : 'text-[#949ba4] hover:text-[#f2f3f5]'
-            }`}
-          >
-            Full Roster ({raiders.length})
-          </button>
-        </div>
+        {!hideDraftAssignments && (
+          <div className="grid grid-cols-2 rounded border border-[#3f4147] bg-[#1e1f22] p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setPoolView('undrafted')}
+              className={`rounded py-1 font-medium transition-colors tabular-nums ${
+                effectivePoolView === 'undrafted'
+                  ? 'bg-[#313338] font-semibold text-[#f2f3f5]'
+                  : 'text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              Undrafted ({undraftedCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPoolView('all')}
+              className={`rounded py-1 font-medium transition-colors tabular-nums ${
+                effectivePoolView === 'all'
+                  ? 'bg-[#313338] font-semibold text-[#f2f3f5]'
+                  : 'text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              Full Roster ({raiders.length})
+            </button>
+          </div>
+        )}
 
         <div className="relative">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#949ba4]" />
@@ -484,10 +479,10 @@ export function RosterSidebar({
               <>
                 <p>Roster is empty.</p>
                 <p className="mt-1 text-[#b5bac1]">
-                  Click <strong>Add Raider</strong> or <strong>Sample 20</strong> above.
+                  Click <strong>Add Raider</strong> above to get started.
                 </p>
               </>
-            ) : poolView === 'undrafted' && undraftedCount === 0 ? (
+            ) : effectivePoolView === 'undrafted' && undraftedCount === 0 ? (
               <p className="font-medium text-[#23a559]">
                 All {raiders.length} raiders are drafted or benched.
               </p>
@@ -501,15 +496,19 @@ export function RosterSidebar({
             const spec = getEffectiveSpecDef(raider, raidSize);
             const role = getRaiderRole(raider, raidSize);
             const flexingNow = isFlexActive(raider, raidSize);
-            const assignedRaidName = assignedRaiderToRaidName.get(raider.id);
-            const isBenched = benchedRaiderIds.has(raider.id);
+            const assignedRaidName = hideDraftAssignments
+              ? undefined
+              : assignedRaiderToRaidName.get(raider.id);
+            const isBenched = !hideDraftAssignments && benchedRaiderIds.has(raider.id);
             const isAccountedFor = Boolean(assignedRaidName) || isBenched;
             const isSelected = selectedPoolRaiderId === raider.id;
             const isEditing = editingRaiderId === raider.id;
             const linkedMain = raider.mainId
               ? raiders.find((m) => m.id === raider.mainId)
               : undefined;
-            const conflicts = altConflicts?.get(raider.id);
+            const conflicts = hideDraftAssignments
+              ? undefined
+              : altConflicts?.get(raider.id);
             const bStats = benchStats?.get(raider.id);
 
             return (

@@ -182,8 +182,8 @@ export const RAID_SIZE_META: Record<
 
 /**
  * Class & spec raid buffs in World of Warcraft: Forever.
- * Reflects Forever's Classic+ shift where Battle Shout, Trueshot Aura,
- * Leader of the Pack, Moonkin Aura, and core Shaman weapon/stat totems
+ * Reflects Forever's Classic+ shift where Battle Shout, combined
+ * Leader of the Pack / Moonkin Aura, and core Shaman weapon/stat totems
  * apply raid-wide, while Devotion/Resistance Auras, Blood Pact, and
  * Mana Spring / Tremor Totem remain 5-man party-scoped.
  */
@@ -201,37 +201,15 @@ export const WOW_FOREVER_BUFFS: RaidBuffDefinition[] = [
     providerHint: 'Any Warrior',
   },
   {
-    id: 'trueshot_aura',
-    name: 'Trueshot Aura',
-    shortName: 'Trueshot Aura',
+    id: 'crit_aura',
+    name: 'Leader of the Pack / Moonkin Aura',
+    shortName: 'LotP / Moonkin',
     category: 'raid_aura',
     scope: 'raid',
-    effect: 'Raid-wide Ranged/Physical AP',
-    description: 'Provides raid-wide Attack Power aura from Marksmanship Hunters.',
-    providers: [{ classId: 'hunter', specIds: ['marksmanship'] }],
-    providerHint: 'Marksmanship Hunter',
-  },
-  {
-    id: 'leader_of_the_pack',
-    name: 'Leader of the Pack',
-    shortName: 'LotP (Crit)',
-    category: 'raid_aura',
-    scope: 'raid',
-    effect: 'Raid-wide Physical Crit',
-    description: 'Grants melee & ranged physical critical strike chance to the entire raid.',
-    providers: [{ classId: 'druid', specIds: ['feral_tank', 'feral_dps'] }],
-    providerHint: 'Feral Druid (Tank or DPS)',
-  },
-  {
-    id: 'moonkin_aura',
-    name: 'Moonkin Aura',
-    shortName: 'Moonkin Crit',
-    category: 'raid_aura',
-    scope: 'raid',
-    effect: 'Raid-wide Spell Crit',
-    description: 'Grants spell critical strike chance to all casters across the raid.',
-    providers: [{ classId: 'druid', specIds: ['balance'] }],
-    providerHint: 'Balance Druid',
+    effect: 'Raid-wide Physical & Spell Crit',
+    description: 'Leader of the Pack and Moonkin Aura grant the same combined crit aura across the raid in WoW: Forever.',
+    providers: [{ classId: 'druid', specIds: ['feral_tank', 'feral_dps', 'balance'] }],
+    providerHint: 'Feral or Balance Druid',
   },
   {
     id: 'windfury_totem',
@@ -374,14 +352,28 @@ export const WOW_FOREVER_BUFFS: RaidBuffDefinition[] = [
   // Essential Raid Debuffs & Utility
   {
     id: 'sunder_armor',
-    name: 'Sunder Armor & Demo Shout',
-    shortName: 'Sunder / Demo',
+    name: 'Sunder Armor',
+    shortName: 'Sunder Armor',
     category: 'debuff',
     scope: 'debuff',
-    effect: 'Major Armor & Boss AP Reduction',
-    description: 'Essential physical mitigation and armor shred from Warriors.',
+    effect: 'Major Armor Reduction',
+    description: 'Essential stackable physical armor shred applied by Warriors.',
     providers: [{ classId: 'warrior' }],
     providerHint: 'Any Warrior',
+  },
+  {
+    id: 'demo_shout',
+    name: 'Demoralizing Shout / Roar',
+    shortName: 'Demo Shout / Roar',
+    category: 'debuff',
+    scope: 'debuff',
+    effect: 'Boss Attack Power Reduction',
+    description: 'Reduces boss melee damage via Warrior Demoralizing Shout or Feral Bear Demoralizing Roar.',
+    providers: [
+      { classId: 'warrior' },
+      { classId: 'druid', specIds: ['feral_tank', 'feral_dps'] },
+    ],
+    providerHint: 'Warrior or Feral Druid',
   },
   {
     id: 'expose_armor',

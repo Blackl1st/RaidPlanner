@@ -7,6 +7,8 @@ import {
   Download,
   Edit3,
   Eraser,
+  Eye,
+  EyeOff,
   Gavel,
   History,
   LayoutGrid,
@@ -31,7 +33,7 @@ import { RaidGroupCard } from './components/RaidGroupCard';
 import { RaidHistoryModal } from './components/RaidHistoryModal';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
 import { RosterSidebar } from './components/RosterSidebar';
-import { isFlexActive, RAID_SIZE_META, SAMPLE_20_ROSTER } from './data/wowForever';
+import { isFlexActive, RAID_SIZE_META } from './data/wowForever';
 import {
   canonicalizeGuildSlug,
   changeOfficerPasscode,
@@ -100,6 +102,28 @@ function getOfficerAuthKey(guildId: string): string {
   return guildId === DEFAULT_GUILD_ID
     ? 'wow_forever_officer_auth_v1'
     : `wow_forever_officer_auth_v1:${guildId}`;
+}
+
+function getGuildPrefsKey(guildId: string): string {
+  return `wow_forever_guild_prefs:${guildId}`;
+}
+
+function loadGuildPrefs(guildId: string): {
+  hideDraftPublic?: boolean;
+  enableSoftres?: boolean;
+} {
+  try {
+    const raw = localStorage.getItem(getGuildPrefsKey(guildId));
+    if (raw) {
+      return JSON.parse(raw) as {
+        hideDraftPublic?: boolean;
+        enableSoftres?: boolean;
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {};
 }
 
 function defaultPlanIdForGuild(guildId: string): string {
@@ -252,12 +276,17 @@ function GuildPlannerWorkspace({
   guildId: string;
   onBackToGuilds: () => void;
 }) {
-  const [guildProfile, setGuildProfile] = useState<GuildProfile>(() => ({
-    id: guildId,
-    name: guildId === DEFAULT_GUILD_ID ? '<Smilers>' : `<${guildId}>`,
-    serverName: 'WoW: Forever',
-    defaultPlanId: defaultPlanIdForGuild(guildId),
-  }));
+  const [guildProfile, setGuildProfile] = useState<GuildProfile>(() => {
+    const localPrefs = loadGuildPrefs(guildId);
+    return {
+      id: guildId,
+      name: guildId === DEFAULT_GUILD_ID ? '<Smilers>' : `<${guildId}>`,
+      serverName: 'WoW: Forever',
+      defaultPlanId: defaultPlanIdForGuild(guildId),
+      hideDraftPublic: Boolean(localPrefs.hideDraftPublic),
+      enableSoftres: localPrefs.enableSoftres !== false,
+    };
+  });
   const [guildNotFound, setGuildNotFound] = useState(false);
 
   const [initial] = useState<SavedStateV2>(() => loadInitialState(guildId));
@@ -606,14 +635,57 @@ function GuildPlannerWorkspace({
     }
   };
 
-  const handleUpdateGuildProfile = async (name: string, serverName: string) => {
+  const handleUpdateGuildProfile = async (
+    name: string,
+    serverName: string,
+    options?: { hideDraftPublic?: boolean; enableSoftres?: boolean },
+  ) => {
     if (!canEdit) return;
-    await rpcUpdateGuildProfile(guildId, officerPasscode, name, serverName);
+    const nextHide = options?.hideDraftPublic ?? Boolean(guildProfile.hideDraftPublic);
+    const nextSoftres = options?.enableSoftres ?? guildProfile.enableSoftres !== false;
+    try {
+      localStorage.setItem(
+        getGuildPrefsKey(guildId),
+        JSON.stringify({ hideDraftPublic: nextHide, enableSoftres: nextSoftres }),
+      );
+    } catch {
+      // ignore
+    }
     setGuildProfile((prev) => ({
       ...prev,
       name: name.trim() || prev.name,
       serverName: serverName.trim() || prev.serverName,
+      hideDraftPublic: nextHide,
+      enableSoftres: nextSoftres,
     }));
+    await rpcUpdateGuildProfile(guildId, officerPasscode, name, serverName, {
+      hideDraftPublic: nextHide,
+      enableSoftres: nextSoftres,
+    });
+  };
+
+  const handleToggleHideDraft = () => {
+    if (!canEdit) return;
+    const nextHide = !guildProfile.hideDraftPublic;
+    void handleUpdateGuildProfile(guildProfile.name, guildProfile.serverName, {
+      hideDraftPublic: nextHide,
+    }).catch((err) => {
+      setSyncError(
+        err instanceof Error ? err.message : 'Failed to update draft visibility',
+      );
+    });
+  };
+
+  const handleToggleEnableSoftres = () => {
+    if (!canEdit) return;
+    const nextEnable = !(guildProfile.enableSoftres !== false);
+    void handleUpdateGuildProfile(guildProfile.name, guildProfile.serverName, {
+      enableSoftres: nextEnable,
+    }).catch((err) => {
+      setSyncError(
+        err instanceof Error ? err.message : 'Failed to update Loot & Soft-Res visibility',
+      );
+    });
   };
 
   const handlePushLocalToCloud = async () => {
@@ -709,10 +781,14 @@ function GuildPlannerWorkspace({
         officerName,
         {
           guildName: guildProfile.name,
-          softresUrl: softresConfig.softresUrl,
-          raidUrls: softresConfig.raidUrls,
-          locked: softresConfig.locked,
-          cutoffNote: softresConfig.cutoffNote,
+          ...(enableSoftres
+            ? {
+                softresUrl: softresConfig.softresUrl,
+                raidUrls: softresConfig.raidUrls,
+                locked: softresConfig.locked,
+                cutoffNote: softresConfig.cutoffNote,
+              }
+            : {}),
         },
       );
       for (const payload of payloads) {
@@ -741,10 +817,14 @@ function GuildPlannerWorkspace({
         raidGroups.length > 1 ? activePreset.name : undefined,
         {
           guildName: guildProfile.name,
-          softresUrl:
-            softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl,
-          locked: softresConfig.locked,
-          cutoffNote: softresConfig.cutoffNote,
+          ...(enableSoftres
+            ? {
+                softresUrl:
+                  softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl,
+                locked: softresConfig.locked,
+                cutoffNote: softresConfig.cutoffNote,
+              }
+            : {}),
         },
       );
       await rpcPostDiscordWebhook(guildId, officerPasscode, payload);
@@ -949,26 +1029,6 @@ function GuildPlannerWorkspace({
         created,
       ),
     );
-  };
-
-  const handleLoadSampleRoster = () => {
-    if (!canEdit) return;
-    const existingNames = new Set(raiders.map((r) => r.name.toLowerCase()));
-    const fresh = SAMPLE_20_ROSTER.filter(
-      (s) => !existingNames.has(s.name.toLowerCase()),
-    ).map((s) => ({ ...s, id: createId('raider') }));
-    if (fresh.length > 0) {
-      setRaiders((prev) => [...prev, ...fresh]);
-      void runCloudWrite(() =>
-        rpcUpsertRaidersBulk(
-          guildId,
-          activePreset.id,
-          officerPasscode,
-          officerName,
-          fresh,
-        ),
-      );
-    }
   };
 
   const handleUpdateRaider = (
@@ -1571,6 +1631,11 @@ function GuildPlannerWorkspace({
   const activeRaidName =
     raidGroups.find((g) => g.id === effectiveActiveRaidId)?.name ?? 'Raid 1';
 
+  const hideDraftPublic = Boolean(guildProfile.hideDraftPublic);
+  const enableSoftres = guildProfile.enableSoftres !== false;
+  const draftHiddenForViewer = !canEdit && hideDraftPublic;
+  const effectiveActiveTab = !enableSoftres && activeTab === 'loot' ? 'draft' : activeTab;
+
   const activeFlexCount = raiders.filter((r) => isFlexActive(r, raidSize)).length;
 
   if (guildNotFound) {
@@ -1796,6 +1861,23 @@ function GuildPlannerWorkspace({
                   <Eraser size={13} />
                   Clear
                 </button>
+                <button
+                  type="button"
+                  onClick={handleToggleHideDraft}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    hideDraftPublic
+                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                      : 'border-[#3f4147] bg-[#313338] text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]'
+                  }`}
+                  title={
+                    hideDraftPublic
+                      ? 'Raid Draft is hidden from non-officer viewers (click to make public)'
+                      : 'Hide Raid Draft splits & bench from Read-Only viewers'
+                  }
+                >
+                  {hideDraftPublic ? <EyeOff size={13} /> : <Eye size={13} />}
+                  {hideDraftPublic ? 'Draft Hidden' : 'Hide Draft'}
+                </button>
               </>
             )}
 
@@ -1814,15 +1896,17 @@ function GuildPlannerWorkspace({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={openExportModal}
-              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
-              title="View, export, or import raid plan JSON"
-            >
-              <Download size={13} />
-              JSON
-            </button>
+            {!draftHiddenForViewer && (
+              <button
+                type="button"
+                onClick={openExportModal}
+                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
+                title="View, export, or import raid plan JSON"
+              >
+                <Download size={13} />
+                JSON
+              </button>
+            )}
 
             {canEdit && raiders.length > 0 && (
               <button
@@ -1845,7 +1929,7 @@ function GuildPlannerWorkspace({
               type="button"
               onClick={() => setActiveTab('draft')}
               className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'draft'
+                effectiveActiveTab === 'draft'
                   ? 'border-[#5865f2] text-[#f2f3f5]'
                   : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
               }`}
@@ -1853,14 +1937,14 @@ function GuildPlannerWorkspace({
               <LayoutGrid size={13} />
               Raid Draft
               <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
-                {totalDrafted}/{totalSlots}
+                {draftHiddenForViewer ? 'Hidden' : `${totalDrafted}/${totalSlots}`}
               </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('roster')}
               className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'roster'
+                effectiveActiveTab === 'roster'
                   ? 'border-[#5865f2] text-[#f2f3f5]'
                   : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
               }`}
@@ -1871,31 +1955,56 @@ function GuildPlannerWorkspace({
                 {raiders.length}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('loot')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'loot'
-                  ? 'border-[#5865f2] text-[#f2f3f5]'
-                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
-              }`}
-            >
-              <Gavel size={13} />
-              Loot &amp; Soft-Res
-              <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
-                  softresConfig.entries.length > 0 &&
-                  softresAnalysis.allDraftedMissingSr.length === 0 &&
-                  softresAnalysis.totalDraftedCount > 0
-                    ? 'bg-[#23a559]/20 text-[#6ee7a0]'
-                    : 'bg-[#1e1f22] text-[#b5bac1]'
+            {enableSoftres && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('loot')}
+                className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+                  effectiveActiveTab === 'loot'
+                    ? 'border-[#5865f2] text-[#f2f3f5]'
+                    : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
                 }`}
               >
-                {softresConfig.entries.length > 0
-                  ? `${softresAnalysis.draftedWithSrCount}/${softresAnalysis.totalDraftedCount}`
-                  : 'Rules'}
-              </span>
-            </button>
+                <Gavel size={13} />
+                Loot &amp; Soft-Res
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                    softresConfig.entries.length > 0 &&
+                    softresAnalysis.allDraftedMissingSr.length === 0 &&
+                    softresAnalysis.totalDraftedCount > 0
+                      ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                      : 'bg-[#1e1f22] text-[#b5bac1]'
+                  }`}
+                >
+                  {draftHiddenForViewer
+                    ? softresConfig.entries.length > 0
+                      ? `${softresConfig.entries.length} SRs`
+                      : 'Rules'
+                    : softresConfig.entries.length > 0
+                      ? `${softresAnalysis.draftedWithSrCount}/${softresAnalysis.totalDraftedCount}`
+                      : 'Rules'}
+                </span>
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleToggleEnableSoftres}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                  enableSoftres
+                    ? 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
+                    : 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb] hover:bg-[#5865f2]/25'
+                }`}
+                title={
+                  enableSoftres
+                    ? 'Hide Loot & Soft-Res tab if your guild does not use soft-reserves'
+                    : 'Show Loot & Soft-Res tab'
+                }
+              >
+                <Gavel size={11} />
+                {enableSoftres ? 'Hide SR Tab' : '+ Show SR Tab'}
+              </button>
+            )}
           </div>
 
           {/* Raid Night Preset Switcher */}
@@ -2012,7 +2121,7 @@ function GuildPlannerWorkspace({
         </div>
       )}
 
-      {activeTab === 'roster' ? (
+      {effectiveActiveTab === 'roster' ? (
         <div className="flex-1">
           <RosterOverviewTab
             raiders={raiders}
@@ -2022,16 +2131,15 @@ function GuildPlannerWorkspace({
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
             onDeleteRaider={handleDeleteRaider}
-            onLoadSampleRoster={handleLoadSampleRoster}
             onSwitchToDraft={() => setActiveTab('draft')}
           />
         </div>
-      ) : activeTab === 'loot' ? (
+      ) : effectiveActiveTab === 'loot' ? (
         <div className="flex-1">
           <LootSoftResTab
             guildName={guildProfile.name}
             config={softresConfig}
-            raidGroups={raidGroups}
+            raidGroups={draftHiddenForViewer ? [] : raidGroups}
             raiderMap={raiderMap}
             canEdit={canEdit}
             hasDiscordWebhook={hasDiscordWebhook}
@@ -2046,6 +2154,7 @@ function GuildPlannerWorkspace({
             raiders={raiders}
             raidSize={raidSize}
             readOnly={!canEdit}
+            hideDraftAssignments={draftHiddenForViewer}
             assignedRaiderToRaidName={assignedRaiderToRaidName}
             benchedRaiderIds={benchIdSet}
             benchStats={benchStats}
@@ -2058,7 +2167,6 @@ function GuildPlannerWorkspace({
             onUpdateRaider={handleUpdateRaider}
             onDeleteRaider={handleDeleteRaider}
             onQuickAssign={handleQuickAssign}
-            onLoadSampleRoster={handleLoadSampleRoster}
             onDropToUnassign={handleDropToUnassign}
             onDragStartPool={(raiderId) =>
               setDraggingPayload({ type: 'pool', raiderId })
@@ -2068,110 +2176,147 @@ function GuildPlannerWorkspace({
 
           {/* Raid Splits Workspace */}
           <div className="space-y-3.5">
-            {!canEdit && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2 text-xs text-[#dbdee1]">
-                <div className="flex items-center gap-2">
-                  <Lock size={13} className="text-[#5865f2]" />
-                  <span>
-                    <strong>View-Only Mode:</strong> Raiders can view live splits and buffs.
-                    Officers can unlock editing with the guild passcode.
-                  </span>
+            {draftHiddenForViewer ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-[#3f4147] bg-[#2b2d31] px-6 py-16 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300">
+                  <EyeOff size={22} />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowOfficerModal(true)}
-                  className="rounded bg-[#5865f2] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4752c4]"
-                >
-                  Unlock Officer Mode
-                </button>
-              </div>
-            )}
-
-            {canEdit && raiders.length === 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs text-[#dbdee1]">
-                  <ShieldAlert size={15} className="shrink-0 text-[#5865f2]" />
-                  <span>
-                    Add guild members in the <strong>Roster Pool</strong> on the left, then
-                    drag them into{' '}
-                    <strong>{raidGroups.map((g) => g.name).join(' & ')}</strong>.
-                  </span>
+                <h2 className="mt-4 text-base font-bold text-[#f2f3f5]">
+                  Raid Draft Hidden by Officers
+                </h2>
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#b5bac1]">
+                  {guildProfile.name} officers are currently finalizing tonight&apos;s raid
+                  splits. Roster details remain visible while live raid assignments are locked
+                  from view-only mode.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowOfficerModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752c4]"
+                  >
+                    <Lock size={13} />
+                    Unlock Officer Mode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('roster')}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-4 py-2 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                  >
+                    <Users size={13} />
+                    View Guild Roster
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleLoadSampleRoster}
-                  className="inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4]"
-                >
-                  <Users size={13} />
-                  Load Sample 20 Roster
-                </button>
               </div>
-            )}
+            ) : (
+              <>
+                {!canEdit && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2 text-xs text-[#dbdee1]">
+                    <div className="flex items-center gap-2">
+                      <Lock size={13} className="text-[#5865f2]" />
+                      <span>
+                        <strong>View-Only Mode:</strong> Raiders can view live splits and buffs.
+                        Officers can unlock editing with the guild passcode.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowOfficerModal(true)}
+                      className="rounded bg-[#5865f2] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4752c4]"
+                    >
+                      Unlock Officer Mode
+                    </button>
+                  </div>
+                )}
 
-            <BenchPanel
-              benchIds={benchIds}
-              raidSize={raidSize}
-              raiderMap={raiderMap}
-              benchStats={benchStats}
-              selectedPoolRaiderId={selectedPoolRaiderId}
-              readOnly={!canEdit}
-              onDropOnBench={handleDropOnBench}
-              onClickBench={handleClickBench}
-              onRemoveFromBench={handleRemoveFromBench}
-              onClearBench={handleClearBench}
-              onDragStartBench={(raiderId) =>
-                setDraggingPayload({ type: 'bench', raiderId })
-              }
-              onDragEnd={() => setDraggingPayload(null)}
-            />
+                {canEdit && raiders.length === 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 text-xs text-[#dbdee1]">
+                      <ShieldAlert size={15} className="shrink-0 text-[#5865f2]" />
+                      <span>
+                        Add guild members in the <strong>Roster Pool</strong> on the left (or{' '}
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('roster')}
+                          className="font-semibold text-[#c9cdfb] underline hover:text-white"
+                        >
+                          Guild Roster
+                        </button>
+                        ), then drag them into{' '}
+                        <strong>{raidGroups.map((g) => g.name).join(' & ')}</strong>.
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-            <div
-              className={`grid gap-4 ${
-                raidSize === 10 && groupCount >= 2
-                  ? 'grid-cols-1 2xl:grid-cols-2'
-                  : 'grid-cols-1'
-              }`}
-            >
-              {raidGroups.map((raid) => (
-                <RaidGroupCard
-                  key={raid.id}
-                  raid={raid}
+                <BenchPanel
+                  benchIds={benchIds}
                   raidSize={raidSize}
                   raiderMap={raiderMap}
-                  altConflicts={nightAltConflicts}
-                  playerSrMap={softresAnalysis.playerSrMap}
-                  softresUrl={
-                    softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl
-                  }
-                  isActiveTarget={raid.id === effectiveActiveRaidId}
+                  benchStats={benchStats}
                   selectedPoolRaiderId={selectedPoolRaiderId}
-                  compactBuffs={raidSize === 10 && groupCount >= 2}
                   readOnly={!canEdit}
-                  onSelectTarget={() => setActiveRaidId(raid.id)}
-                  onRename={(name) => handleRenameRaid(raid.id, name)}
-                  onClearRaid={() => handleClearRaid(raid.id)}
-                  onDropOnSlot={placeRaiderInSlot}
-                  onClickEmptySlot={handleClickEmptySlot}
-                  onRemoveFromSlot={handleRemoveFromSlot}
-                  onToggleFlexForSize={handleToggleFlexForSize}
-                  onApplySwapHint={handleApplySwapHint}
-                  onPostDiscord={
-                    canEdit && isSupabaseConfigured && hasDiscordWebhook
-                      ? handlePostSingleRaidDiscord
-                      : undefined
-                  }
-                  onDragStartSlot={(sourceRaidId, sourceSlotIndex, raiderId) =>
-                    setDraggingPayload({
-                      type: 'slot',
-                      raiderId,
-                      sourceRaidId,
-                      sourceSlotIndex,
-                    })
+                  onDropOnBench={handleDropOnBench}
+                  onClickBench={handleClickBench}
+                  onRemoveFromBench={handleRemoveFromBench}
+                  onClearBench={handleClearBench}
+                  onDragStartBench={(raiderId) =>
+                    setDraggingPayload({ type: 'bench', raiderId })
                   }
                   onDragEnd={() => setDraggingPayload(null)}
                 />
-              ))}
-            </div>
+
+                <div
+                  className={`grid gap-4 ${
+                    raidSize === 10 && groupCount >= 2
+                      ? 'grid-cols-1 2xl:grid-cols-2'
+                      : 'grid-cols-1'
+                  }`}
+                >
+                  {raidGroups.map((raid) => (
+                    <RaidGroupCard
+                      key={raid.id}
+                      raid={raid}
+                      raidSize={raidSize}
+                      raiderMap={raiderMap}
+                      altConflicts={nightAltConflicts}
+                      playerSrMap={enableSoftres ? softresAnalysis.playerSrMap : undefined}
+                      softresUrl={
+                        enableSoftres
+                          ? softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl
+                          : undefined
+                      }
+                      isActiveTarget={raid.id === effectiveActiveRaidId}
+                      selectedPoolRaiderId={selectedPoolRaiderId}
+                      compactBuffs={raidSize === 10 && groupCount >= 2}
+                      readOnly={!canEdit}
+                      onSelectTarget={() => setActiveRaidId(raid.id)}
+                      onRename={(name) => handleRenameRaid(raid.id, name)}
+                      onClearRaid={() => handleClearRaid(raid.id)}
+                      onDropOnSlot={placeRaiderInSlot}
+                      onClickEmptySlot={handleClickEmptySlot}
+                      onRemoveFromSlot={handleRemoveFromSlot}
+                      onToggleFlexForSize={handleToggleFlexForSize}
+                      onApplySwapHint={handleApplySwapHint}
+                      onPostDiscord={
+                        canEdit && isSupabaseConfigured && hasDiscordWebhook
+                          ? handlePostSingleRaidDiscord
+                          : undefined
+                      }
+                      onDragStartSlot={(sourceRaidId, sourceSlotIndex, raiderId) =>
+                        setDraggingPayload({
+                          type: 'slot',
+                          raiderId,
+                          sourceRaidId,
+                          sourceSlotIndex,
+                        })
+                      }
+                      onDragEnd={() => setDraggingPayload(null)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </main>
       )}
@@ -2199,6 +2344,8 @@ function GuildPlannerWorkspace({
         guildId={guildProfile.id}
         guildName={guildProfile.name}
         guildServerName={guildProfile.serverName}
+        hideDraftPublic={hideDraftPublic}
+        enableSoftres={enableSoftres}
         officerName={officerName}
         presence={presence}
         syncStatus={syncStatus}

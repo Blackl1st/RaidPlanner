@@ -25,6 +25,8 @@ interface OfficerLockModalProps {
   guildId: string;
   guildName: string;
   guildServerName: string;
+  hideDraftPublic: boolean;
+  enableSoftres: boolean;
   officerName: string;
   presence: OnlinePresence;
   syncStatus: 'local' | 'connecting' | 'synced' | 'saving' | 'error';
@@ -37,7 +39,11 @@ interface OfficerLockModalProps {
   onUnlock: (officerName: string, passcode: string, remember: boolean) => Promise<boolean>;
   onLock: () => void;
   onChangePasscode: (currentPasscode: string, newPasscode: string) => Promise<void>;
-  onUpdateGuildProfile: (name: string, serverName: string) => Promise<void>;
+  onUpdateGuildProfile: (
+    name: string,
+    serverName: string,
+    options?: { hideDraftPublic?: boolean; enableSoftres?: boolean },
+  ) => Promise<void>;
   onPushLocalToCloud: () => Promise<void>;
   onSaveDiscordWebhook: (webhookUrl: string) => Promise<boolean>;
   onTestDiscordWebhook: () => Promise<void>;
@@ -50,6 +56,8 @@ export function OfficerLockModal({
   guildId,
   guildName,
   guildServerName,
+  hideDraftPublic,
+  enableSoftres,
   officerName,
   presence,
   syncStatus,
@@ -91,6 +99,8 @@ export function OfficerLockModal({
   const [showGuildProfileForm, setShowGuildProfileForm] = useState(false);
   const [guildNameInput, setGuildNameInput] = useState(guildName);
   const [guildServerInput, setGuildServerInput] = useState(guildServerName);
+  const [guildHideDraftInput, setGuildHideDraftInput] = useState(hideDraftPublic);
+  const [guildEnableSoftresInput, setGuildEnableSoftresInput] = useState(enableSoftres);
   const [savingGuildProfile, setSavingGuildProfile] = useState(false);
 
   if (!isOpen) return null;
@@ -403,12 +413,14 @@ export function OfficerLockModal({
                     onClick={() => {
                       setGuildNameInput(guildName);
                       setGuildServerInput(guildServerName);
+                      setGuildHideDraftInput(hideDraftPublic);
+                      setGuildEnableSoftresInput(enableSoftres);
                       setShowGuildProfileForm((v) => !v);
                     }}
                     className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
                   >
                     <Edit3 size={13} />
-                    Guild Info
+                    Guild Settings
                   </button>
 
                   {localRaiderCount > 0 && (
@@ -533,23 +545,27 @@ export function OfficerLockModal({
                         await onUpdateGuildProfile(
                           guildNameInput.trim() || guildName,
                           guildServerInput.trim() || guildServerName,
+                          {
+                            hideDraftPublic: guildHideDraftInput,
+                            enableSoftres: guildEnableSoftresInput,
+                          },
                         );
                         setShowGuildProfileForm(false);
-                        setPassMessage('Guild name & realm updated.');
+                        setPassMessage('Guild settings updated.');
                       } catch (err) {
                         setAuthError(
                           err instanceof Error
                             ? err.message
-                            : 'Failed to update guild info.',
+                            : 'Failed to update guild settings.',
                         );
                       } finally {
                         setSavingGuildProfile(false);
                       }
                     }}
-                    className="space-y-2 rounded border border-[#3f4147] bg-[#1e1f22] p-3 text-xs"
+                    className="space-y-2.5 rounded border border-[#3f4147] bg-[#1e1f22] p-3 text-xs"
                   >
                     <div className="font-semibold text-[#f2f3f5]">
-                      Guild Display Settings
+                      Guild Display &amp; Visibility Settings
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <input
@@ -567,12 +583,32 @@ export function OfficerLockModal({
                         className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       />
                     </div>
+                    <div className="space-y-1.5 pt-1">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
+                        <input
+                          type="checkbox"
+                          checked={guildHideDraftInput}
+                          onChange={(e) => setGuildHideDraftInput(e.target.checked)}
+                          className="rounded border-[#3f4147] bg-[#2b2d31]"
+                        />
+                        <span>Hide Raid Draft splits &amp; bench from Read-Only viewers</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
+                        <input
+                          type="checkbox"
+                          checked={guildEnableSoftresInput}
+                          onChange={(e) => setGuildEnableSoftresInput(e.target.checked)}
+                          className="rounded border-[#3f4147] bg-[#2b2d31]"
+                        />
+                        <span>Enable Loot &amp; Soft-Res tab</span>
+                      </label>
+                    </div>
                     <button
                       type="submit"
                       disabled={savingGuildProfile}
                       className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
                     >
-                      {savingGuildProfile ? 'Saving...' : 'Save Guild Info'}
+                      {savingGuildProfile ? 'Saving...' : 'Save Guild Settings'}
                     </button>
                   </form>
                 )}

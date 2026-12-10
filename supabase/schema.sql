@@ -17,9 +17,14 @@ CREATE TABLE IF NOT EXISTS public.guilds (
   name TEXT NOT NULL,
   server_name TEXT NOT NULL DEFAULT 'WoW: Forever',
   default_plan_id TEXT NOT NULL DEFAULT 'default',
+  hide_draft_public BOOLEAN NOT NULL DEFAULT FALSE,
+  enable_softres BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.guilds ADD COLUMN IF NOT EXISTS hide_draft_public BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.guilds ADD COLUMN IF NOT EXISTS enable_softres BOOLEAN NOT NULL DEFAULT TRUE;
 
 INSERT INTO public.guilds (id, name, server_name, default_plan_id)
 VALUES ('smilers', '<Smilers>', 'WoW: Forever', 'default')
@@ -207,6 +212,7 @@ END $$;
 DROP FUNCTION IF EXISTS public._assert_officer_passcode(TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.verify_officer_passcode(TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.set_officer_passcode(TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.update_guild_profile(TEXT, TEXT, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.upsert_raider(TEXT, TEXT, TEXT, JSONB);
 DROP FUNCTION IF EXISTS public.upsert_raiders_bulk(TEXT, TEXT, TEXT, JSONB);
 DROP FUNCTION IF EXISTS public.delete_raider(TEXT, TEXT, TEXT, TEXT, JSONB);
@@ -365,7 +371,9 @@ CREATE OR REPLACE FUNCTION public.update_guild_profile(
   p_guild_id TEXT,
   p_passcode TEXT,
   p_name TEXT,
-  p_server_name TEXT DEFAULT 'WoW: Forever'
+  p_server_name TEXT DEFAULT 'WoW: Forever',
+  p_hide_draft_public BOOLEAN DEFAULT NULL,
+  p_enable_softres BOOLEAN DEFAULT NULL
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -380,6 +388,8 @@ BEGIN
   UPDATE public.guilds
   SET name = COALESCE(NULLIF(trim(p_name), ''), name),
       server_name = COALESCE(NULLIF(trim(p_server_name), ''), server_name),
+      hide_draft_public = COALESCE(p_hide_draft_public, hide_draft_public),
+      enable_softres = COALESCE(p_enable_softres, enable_softres),
       updated_at = NOW()
   WHERE id = v_guild_id;
 END;
@@ -1094,7 +1104,7 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.verify_officer_passcode(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_officer_passcode(TEXT, TEXT, TEXT) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.update_guild_profile(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_guild_profile(TEXT, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.has_discord_webhook(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_discord_webhook(TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.post_discord_webhook(TEXT, TEXT, JSONB) TO anon, authenticated;

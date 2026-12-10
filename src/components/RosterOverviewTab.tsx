@@ -39,7 +39,6 @@ interface RosterOverviewTabProps {
     >,
   ) => void;
   onDeleteRaider: (raiderId: string) => void;
-  onLoadSampleRoster: () => void;
   onSwitchToDraft: () => void;
 }
 
@@ -53,7 +52,6 @@ export function RosterOverviewTab({
   onAddBulkRaiders,
   onUpdateRaider,
   onDeleteRaider,
-  onLoadSampleRoster,
   onSwitchToDraft,
 }: RosterOverviewTabProps) {
   const [groupMode, setGroupMode] = useState<GroupMode>('class');
@@ -598,15 +596,6 @@ export function RosterOverviewTab({
                 <Upload size={12} />
                 Bulk Paste
               </button>
-
-              <button
-                type="button"
-                onClick={onLoadSampleRoster}
-                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]"
-              >
-                <Users size={12} />
-                Sample 20
-              </button>
             </form>
           )}
 
@@ -727,18 +716,8 @@ export function RosterOverviewTab({
             No raiders in your guild roster yet.
           </p>
           <p className="mt-1 text-xs text-[#949ba4]">
-            Add raiders above, bulk-paste a list, or load the 20-player sample roster.
+            Add raiders above or bulk-paste a list to populate your guild roster.
           </p>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={onLoadSampleRoster}
-              className="mt-4 inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752c4]"
-            >
-              <Users size={14} />
-              Load Sample 20 Roster
-            </button>
-          )}
         </div>
       ) : groupMode === 'class' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

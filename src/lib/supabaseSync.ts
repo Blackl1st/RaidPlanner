@@ -104,6 +104,8 @@ interface DbGuildRow {
   name: string;
   server_name: string | null;
   default_plan_id: string | null;
+  hide_draft_public?: boolean | null;
+  enable_softres?: boolean | null;
 }
 
 interface DbPlanRow {
@@ -356,6 +358,8 @@ export async function fetchCloudGuild(
     name: guildRow.name,
     serverName: guildRow.server_name?.trim() || 'WoW: Forever',
     defaultPlanId: guildRow.default_plan_id?.trim() || 'default',
+    hideDraftPublic: Boolean(guildRow.hide_draft_public),
+    enableSoftres: guildRow.enable_softres !== false,
   };
 
   const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
@@ -509,6 +513,10 @@ export async function rpcUpdateGuildProfile(
   passcode: string,
   name: string,
   serverName: string,
+  options?: {
+    hideDraftPublic?: boolean;
+    enableSoftres?: boolean;
+  },
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
@@ -517,6 +525,8 @@ export async function rpcUpdateGuildProfile(
     p_passcode: passcode,
     p_name: name,
     p_server_name: serverName,
+    p_hide_draft_public: options?.hideDraftPublic ?? null,
+    p_enable_softres: options?.enableSoftres ?? null,
   });
   if (error) throw toError(error);
 }

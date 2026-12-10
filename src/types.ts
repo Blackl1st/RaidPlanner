@@ -128,6 +128,8 @@ export interface GuildProfile {
   name: string;
   serverName: string;
   defaultPlanId: string;
+  hideDraftPublic?: boolean;
+  enableSoftres?: boolean;
 }
 
 export interface RaidPreset {
