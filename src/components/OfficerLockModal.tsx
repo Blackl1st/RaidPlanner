@@ -1339,8 +1339,8 @@ export function OfficerLockModal({
 
                     <div className="space-y-1.5">
                       <label className="block text-[11px] text-[#b5bac1]">
-                        API Key (DM <strong>Raid-Helper</strong> with{' '}
-                        <code className="text-[#dbdee1]">/usersettings apikey show</code>)
+                        Server API Key (run <code className="text-[#dbdee1]">/apikey</code> in your
+                        Discord server — admin only)
                       </label>
                       <div className="flex flex-wrap gap-2">
                         <input

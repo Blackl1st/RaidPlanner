@@ -139,8 +139,8 @@ async function fetchSingleEvent(
   headers: Record<string, string>,
 ): Promise<{ data: Record<string, unknown> | null; status: number; error: string }> {
   const endpoints = [
+    `https://raid-helper.xyz/api/v4/events/${eventId}`,
     `https://raid-helper.dev/api/v2/events/${eventId}`,
-    `https://raid-helper.xyz/api/v2/events/${eventId}`,
   ];
   let lastStatus = 0;
   let lastError = '';
@@ -162,17 +162,24 @@ async function fetchSingleEvent(
 async function fetchServerEvents(
   serverId: string,
   headers: Record<string, string>,
+  channelFilter: string,
+  startTimeFilterSec: number,
 ): Promise<{ events: Array<Record<string, unknown>>; status: number; error: string }> {
+  const v4Headers: Record<string, string> = {
+    ...headers,
+    IncludeSignUps: 'true',
+    StartTimeFilter: String(startTimeFilterSec),
+    ...(channelFilter ? { ChannelFilter: channelFilter } : {}),
+  };
   const endpoints = [
-    `https://raid-helper.dev/api/v3/servers/${serverId}/events`,
-    `https://raid-helper.xyz/api/v3/servers/${serverId}/events`,
-    `https://raid-helper.dev/api/v2/servers/${serverId}/events`,
+    `https://raid-helper.xyz/api/v4/servers/${serverId}/events`,
+    `https://raid-helper.dev/api/v4/servers/${serverId}/events`,
   ];
   let lastStatus = 0;
   let lastError = '';
   for (const url of endpoints) {
     try {
-      const res = await fetch(url, { headers });
+      const res = await fetch(url, { headers: v4Headers });
       lastStatus = res.status;
       if (res.ok) {
         const json = (await res.json()) as unknown;
@@ -250,11 +257,12 @@ async function syncGuildServerEvents(
   };
   if (apiKey) headers.Authorization = apiKey;
 
-  const listRes = await fetchServerEvents(serverId, headers);
+  const cutoffSec = Math.floor(Date.now() / 1000) - 6 * 3600;
+  const listRes = await fetchServerEvents(serverId, headers, channelFilter, cutoffSec);
   if (listRes.status < 200 || listRes.status >= 300) {
     const hint =
       listRes.status === 401 || listRes.status === 403
-        ? ' Save your Raid-Helper API key in Settings → Integrations.'
+        ? ' Make sure you saved the SERVER API key from /apikey (not /usersettings).'
         : '';
     return {
       ok: false,
@@ -263,7 +271,6 @@ async function syncGuildServerEvents(
     };
   }
 
-  const cutoffSec = Math.floor(Date.now() / 1000) - 6 * 3600;
   const upcoming = listRes.events.filter((ev) => {
     const evId = String(ev.id ?? ev.eventId ?? '').trim();
     if (!evId) return false;
