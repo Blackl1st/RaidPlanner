@@ -548,9 +548,41 @@ export function LootHistoryPanel({
     return Array.from(set);
   }, [awards]);
 
-  // Awards filtered by Slot + Instance (and optional item/character search)
+  // Exclude players flagged as Non-Raider in the Guild Roster from Loot History
+  const nonRaiderLookup = useMemo(() => {
+    const slugs = new Set<string>();
+    const bnetIds = new Set<number>();
+    for (const r of raiders) {
+      if (!r.isNonRaider) continue;
+      const slug = toCharacterSlug(r.name);
+      if (slug) slugs.add(slug);
+      if (r.bnetCharacterId !== undefined) bnetIds.add(Number(r.bnetCharacterId));
+    }
+    return { slugs, bnetIds };
+  }, [raiders]);
+
+  const isNonRaiderMatch = (
+    name: string,
+    slug: string | undefined,
+    bnetCharacterId: number | null | undefined,
+  ) => {
+    if (
+      bnetCharacterId !== null &&
+      bnetCharacterId !== undefined &&
+      nonRaiderLookup.bnetIds.has(Number(bnetCharacterId))
+    ) {
+      return true;
+    }
+    const normalizedSlug = slug ? toCharacterSlug(slug) : toCharacterSlug(name);
+    return normalizedSlug ? nonRaiderLookup.slugs.has(normalizedSlug) : false;
+  };
+
+  // Awards filtered by Slot + Instance (and excluding Non-Raiders)
   const slotInstanceFilteredAwards = useMemo(() => {
     return awards.filter((a) => {
+      if (isNonRaiderMatch(a.characterName, a.characterSlug, a.bnetCharacterId)) {
+        return false;
+      }
       if (slotFilter !== 'all') {
         if (normalizeSlotCategory(a.slot) !== slotFilter) return false;
       }
@@ -560,7 +592,8 @@ export function LootHistoryPanel({
       }
       return true;
     });
-  }, [awards, slotFilter, instanceFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awards, slotFilter, instanceFilter, nonRaiderLookup]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -638,18 +671,21 @@ export function LootHistoryPanel({
     };
 
     for (const r of raiders) {
+      if (r.isNonRaider) continue;
       const slug = toCharacterSlug(r.name);
       if (!slug) continue;
       ensure(slug, r.name, r.classId, null);
     }
 
     for (const b of blpBalances) {
+      if (isNonRaiderMatch(b.characterName, b.characterSlug, b.bnetCharacterId)) continue;
       const slug = b.characterSlug ? toCharacterSlug(b.characterSlug) : toCharacterSlug(b.characterName);
       if (!slug) continue;
       ensure(slug, b.characterName, null, b.bnetCharacterId);
     }
 
     for (const a of awards) {
+      if (isNonRaiderMatch(a.characterName, a.characterSlug, a.bnetCharacterId)) continue;
       const slug = a.characterSlug ? toCharacterSlug(a.characterSlug) : toCharacterSlug(a.characterName);
       if (!slug) continue;
       const entry = ensure(slug, a.characterName, a.classId, a.bnetCharacterId);
@@ -686,6 +722,7 @@ export function LootHistoryPanel({
     }
 
     return Array.from(map.values());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     raiders,
     blpBalances,
@@ -695,6 +732,7 @@ export function LootHistoryPanel({
     blpBySlug,
     enabledCategories,
     distinctWeekCount,
+    nonRaiderLookup,
   ]);
 
   const displayedRows = useMemo(() => {

@@ -998,6 +998,7 @@ export function computeSoftResAnalysis(
       const raider = raiderMap.get(id);
       if (!raider) continue;
       raiderIdToRaid.set(raider.id, { id: g.id, name: g.name });
+      if (raider.isNonRaider) continue;
       const hasSr = (playerSrMap.get(raider.name.trim().toLowerCase())?.length ?? 0) > 0;
 
       if (raidFilterId === 'all' || raidFilterId === g.id) {
