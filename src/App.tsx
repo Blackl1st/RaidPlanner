@@ -2414,7 +2414,12 @@ function GuildPlannerWorkspace({
       ) : effectiveActiveTab === 'loot' ? (
         <div className="flex-1">
           <LootSoftResTab
+            guildId={guildProfile.id}
             guildName={guildProfile.name}
+            officerName={effectiveOfficerName}
+            officerPasscode={officerPasscode}
+            bnetStatus={bnetStatus}
+            onBnetSignIn={handleBnetSignIn}
             config={softresConfig}
             raidGroups={draftHiddenForViewer ? [] : raidGroups}
             raiderMap={raiderMap}

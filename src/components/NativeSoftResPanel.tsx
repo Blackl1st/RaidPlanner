@@ -1,0 +1,1127 @@
+import {
+  AlertTriangle,
+  Award,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  Lock,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+  Trash2,
+  Unlock,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  FOREVER_RAID_LOOT_CATALOG,
+  getFlatLootForRaids,
+  normalizeSlotCategory,
+} from '../data/foreverLootCatalog';
+import { WOW_CLASSES } from '../data/wowForever';
+import type {
+  BlpBalance,
+  BnetGuildStatus,
+  HardReserveMetaEntry,
+  NativeSoftReserve,
+  SrWeek,
+  SrWeekReservesResponse,
+} from '../types';
+import { exportGargulStringForRoster } from '../utils/softresHelpers';
+
+interface NativeSoftResPanelProps {
+  guildName: string;
+  weeks: SrWeek[];
+  activeWeek: SrWeek | null;
+  reservesResponse: SrWeekReservesResponse | null;
+  blpBalances: BlpBalance[];
+  bnetStatus: BnetGuildStatus | null;
+  canEdit: boolean;
+  schemaMissing: boolean;
+  busy: boolean;
+  error: string | null;
+  onSelectWeek: (weekId: string) => void;
+  onBnetSignIn: () => Promise<void>;
+  onCreateWeek: (params: {
+    label: string;
+    weekStart: string;
+    maxReserves: number;
+    allowDoubleReserve: boolean;
+    enabledRaids: string[];
+    hideReservesFromRaiders: boolean;
+    blpBonusAmount: number;
+  }) => Promise<void>;
+  onUpdateWeek: (params: {
+    weekId: string;
+    label?: string;
+    maxReserves?: number;
+    allowDoubleReserve?: boolean;
+    enabledRaids?: string[];
+    hardReservedItemIds?: number[];
+    hardReserveMeta?: Record<string, HardReserveMetaEntry>;
+    hideReservesFromRaiders?: boolean;
+    locked?: boolean;
+    blpBonusAmount?: number;
+  }) => Promise<void>;
+  onDeleteWeek: (weekId: string) => Promise<void>;
+  onSubmitMyReserve: (params: {
+    bnetCharacterId: number;
+    raidId: string;
+    bossName: string;
+    itemId: number;
+    itemName: string;
+    slot: string;
+    note?: string;
+  }) => Promise<void>;
+  onDeleteMyReserve: (reserveId: string) => Promise<void>;
+  onOfficerDeleteReserve: (reserveId: string) => Promise<void>;
+  onFinalizeWeekBlp: (weekId: string) => Promise<{
+    reset_count: number;
+    boosted_count: number;
+    unchanged_count: number;
+    bonus_amount: number;
+  }>;
+}
+
+function getNextTuesdayIso(): string {
+  const d = new Date();
+  const diff = (2 - d.getDay() + 7) % 7;
+  d.setDate(d.getDate() + diff);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatWeekLabel(dateIso: string): string {
+  const d = new Date(`${dateIso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return `Week of ${dateIso}`;
+  return `Week of ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+}
+
+export function NativeSoftResPanel({
+  guildName,
+  weeks,
+  activeWeek,
+  reservesResponse,
+  blpBalances,
+  bnetStatus,
+  canEdit,
+  schemaMissing,
+  busy,
+  error,
+  onSelectWeek,
+  onBnetSignIn,
+  onCreateWeek,
+  onUpdateWeek,
+  onDeleteWeek,
+  onSubmitMyReserve,
+  onDeleteMyReserve,
+  onOfficerDeleteReserve,
+  onFinalizeWeekBlp,
+}: NativeSoftResPanelProps) {
+  const [selectedCharId, setSelectedCharId] = useState<number | null>(null);
+  const [raidFilter, setRaidFilter] = useState<string>('all');
+  const [bossFilter, setBossFilter] = useState<string>('all');
+  const [slotFilter, setSlotFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [copiedGargul, setCopiedGargul] = useState(false);
+
+  // Officer panels
+  const [showNewWeekForm, setShowNewWeekForm] = useState(false);
+  const [showWeekSettings, setShowWeekSettings] = useState(false);
+  const [newLabel, setNewLabel] = useState(() => formatWeekLabel(getNextTuesdayIso()));
+  const [newWeekStart, setNewWeekStart] = useState(() => getNextTuesdayIso());
+  const [newMaxSr, setNewMaxSr] = useState<number>(2);
+  const [newDoubleRes, setNewDoubleRes] = useState<boolean>(true);
+  const [newHideFromRaiders, setNewHideFromRaiders] = useState<boolean>(true);
+  const [newEnabledRaids, setNewEnabledRaids] = useState<string[]>([
+    'hyjal-summit',
+    'onyxias-lair',
+  ]);
+  const [newBlpAmount, setNewBlpAmount] = useState<number>(10);
+
+  const blpByCharId = useMemo(() => {
+    const map = new Map<number, BlpBalance>();
+    for (const b of blpBalances) {
+      map.set(b.bnetCharacterId, b);
+    }
+    return map;
+  }, [blpBalances]);
+
+  const myChars = bnetStatus?.matching_characters ?? [];
+  const activeChar =
+    myChars.find((c) => c.bnet_character_id === selectedCharId) ?? myChars[0] ?? null;
+
+  const reserves = useMemo(() => reservesResponse?.reserves ?? [], [reservesResponse]);
+  const reservesHidden = Boolean(reservesResponse?.hidden && !canEdit);
+
+  const myWeekReserves = useMemo(() => {
+    if (!activeChar) return [];
+    return reserves.filter((r) => r.bnetCharacterId === activeChar.bnet_character_id);
+  }, [activeChar, reserves]);
+
+  const myCountByItem = useMemo(() => {
+    const map = new Map<number, NativeSoftReserve[]>();
+    for (const r of myWeekReserves) {
+      const list = map.get(r.itemId) ?? [];
+      list.push(r);
+      map.set(r.itemId, list);
+    }
+    return map;
+  }, [myWeekReserves]);
+
+  const totalCountByItem = useMemo(() => {
+    const map = new Map<number, number>();
+    if (reservesHidden) return map;
+    for (const r of reserves) {
+      map.set(r.itemId, (map.get(r.itemId) ?? 0) + 1);
+    }
+    return map;
+  }, [reserves, reservesHidden]);
+
+  const hardReservedSet = useMemo(
+    () => new Set(activeWeek?.hardReservedItemIds ?? []),
+    [activeWeek],
+  );
+
+  const catalogItems = useMemo(() => {
+    if (!activeWeek) return [];
+    return getFlatLootForRaids(activeWeek.enabledRaids);
+  }, [activeWeek]);
+
+  const availableBosses = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of catalogItems) {
+      if (raidFilter === 'all' || item.raidId === raidFilter) {
+        set.add(item.bossName);
+      }
+    }
+    return Array.from(set);
+  }, [catalogItems, raidFilter]);
+
+  const availableSlots = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of catalogItems) {
+      set.add(normalizeSlotCategory(item.slot));
+    }
+    return Array.from(set).sort();
+  }, [catalogItems]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return catalogItems.filter((item) => {
+      if (raidFilter !== 'all' && item.raidId !== raidFilter) return false;
+      if (bossFilter !== 'all' && item.bossName !== bossFilter) return false;
+      if (slotFilter !== 'all' && normalizeSlotCategory(item.slot) !== slotFilter) return false;
+      if (q) {
+        const hit =
+          item.name.toLowerCase().includes(q) ||
+          item.bossName.toLowerCase().includes(q) ||
+          (item.armorType ?? '').toLowerCase().includes(q) ||
+          String(item.id).includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [bossFilter, catalogItems, raidFilter, searchQuery, slotFilter]);
+
+  const activeWeekIndex = weeks.findIndex((w) => w.id === activeWeek?.id);
+
+  const handleToggleRaid = async (raidId: string) => {
+    if (!activeWeek) return;
+    const curr = activeWeek.enabledRaids;
+    const next = curr.includes(raidId)
+      ? curr.filter((r) => r !== raidId)
+      : [...curr, raidId];
+    if (next.length === 0) {
+      setActionError('At least one raid must stay enabled for the week.');
+      return;
+    }
+    setActionError(null);
+    try {
+      await onUpdateWeek({ weekId: activeWeek.id, enabledRaids: next });
+      if (raidFilter !== 'all' && !next.includes(raidFilter)) setRaidFilter('all');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update raids.');
+    }
+  };
+
+  const handleToggleHardReserve = async (itemId: number, itemName: string) => {
+    if (!activeWeek) return;
+    setActionError(null);
+    const exists = hardReservedSet.has(itemId);
+    const nextIds = exists
+      ? activeWeek.hardReservedItemIds.filter((id) => id !== itemId)
+      : [...activeWeek.hardReservedItemIds, itemId];
+    const nextMeta = { ...activeWeek.hardReserveMeta };
+    if (exists) {
+      delete nextMeta[String(itemId)];
+    } else {
+      nextMeta[String(itemId)] = { itemName };
+    }
+    try {
+      await onUpdateWeek({
+        weekId: activeWeek.id,
+        hardReservedItemIds: nextIds,
+        hardReserveMeta: nextMeta,
+      });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to toggle Hard Reserve.');
+    }
+  };
+
+  const handleExportGargul = async () => {
+    if (!activeWeek) return;
+    setActionError(null);
+    try {
+      const entries = reserves.map((r) => ({
+        id: r.id,
+        playerName: r.characterName,
+        className: WOW_CLASSES[r.classId]?.name,
+        itemId: r.itemId,
+        itemName: r.itemName,
+        boss: r.bossName,
+        slot: r.slot,
+        bonusRoll: blpByCharId.get(r.bnetCharacterId)?.bonusRoll ?? r.bonusRoll ?? 0,
+      }));
+      const { gargulString, includedCount } = await exportGargulStringForRoster(
+        {
+          entries,
+          lootRules: { systemTitle: '', hardReserves: [], tieBreakerNote: '' },
+          externalLinks: [],
+        },
+        null,
+      );
+      await navigator.clipboard.writeText(gargulString);
+      setCopiedGargul(true);
+      setStatusMessage(
+        `Copied Gargul SR import string for ${includedCount} reserve(s) (including Bonus Rolls)!`,
+      );
+      setTimeout(() => setCopiedGargul(false), 2500);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not export Gargul string.');
+    }
+  };
+
+  if (schemaMissing) {
+    return (
+      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-5 text-sm text-amber-100">
+        <div className="flex items-center gap-2 font-semibold">
+          <AlertTriangle size={16} />
+          Native Weekly Soft-Res SQL migration not applied yet
+        </div>
+        <p className="mt-1.5 text-xs text-amber-200/90">
+          Run{' '}
+          <code className="rounded bg-black/30 px-1.5 py-0.5">
+            supabase/migrations/20261226234500_native_softres_loot_history.sql
+          </code>{' '}
+          in your Supabase SQL Editor to enable weekly Battle.net soft-reserves, +10 Bonus Rolls,
+          and WoWAudit-style Loot History.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Week Switcher & Officer Create Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={activeWeekIndex === -1 || activeWeekIndex >= weeks.length - 1}
+            onClick={() => onSelectWeek(weeks[activeWeekIndex + 1].id)}
+            className="rounded border border-[#3f4147] bg-[#1e1f22] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-white disabled:opacity-35"
+            title="Previous raid week"
+          >
+            <ChevronLeft size={14} />
+          </button>
+
+          {weeks.length > 0 ? (
+            <select
+              value={activeWeek?.id ?? ''}
+              onChange={(e) => onSelectWeek(e.target.value)}
+              className="rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+            >
+              {weeks.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                  {w.locked ? ' (Locked)' : ''}
+                  {w.blpFinalizedAt ? ' ✓ Finalized' : ''}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="px-2 text-xs text-[#949ba4]">No raid weeks created yet</span>
+          )}
+
+          <button
+            type="button"
+            disabled={activeWeekIndex <= 0}
+            onClick={() => onSelectWeek(weeks[activeWeekIndex - 1].id)}
+            className="rounded border border-[#3f4147] bg-[#1e1f22] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-white disabled:opacity-35"
+            title="Next raid week"
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {activeWeek && canEdit && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowWeekSettings((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+              >
+                <Settings2 size={13} />
+                Week Rules
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setActionError(null);
+                  try {
+                    await onUpdateWeek({ weekId: activeWeek.id, locked: !activeWeek.locked });
+                  } catch (err) {
+                    setActionError(err instanceof Error ? err.message : 'Failed to toggle lock.');
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium ${
+                  activeWeek.locked
+                    ? 'border-amber-500/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                    : 'border-[#3f4147] bg-[#313338] text-[#f2f3f5] hover:bg-[#383a40]'
+                }`}
+              >
+                {activeWeek.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                {activeWeek.locked ? 'Locked' : 'Lock Week'}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setActionError(null);
+                  try {
+                    await onUpdateWeek({
+                      weekId: activeWeek.id,
+                      hideReservesFromRaiders: !activeWeek.hideReservesFromRaiders,
+                    });
+                  } catch (err) {
+                    setActionError(
+                      err instanceof Error ? err.message : 'Failed to toggle visibility.',
+                    );
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium ${
+                  activeWeek.hideReservesFromRaiders
+                    ? 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb]'
+                    : 'border-[#3f4147] bg-[#313338] text-[#f2f3f5] hover:bg-[#383a40]'
+                }`}
+              >
+                {activeWeek.hideReservesFromRaiders ? <EyeOff size={13} /> : <Eye size={13} />}
+                {activeWeek.hideReservesFromRaiders ? 'Hidden from Raiders' : 'Visible to All'}
+              </button>
+              <button
+                type="button"
+                disabled={reserves.length === 0}
+                onClick={() => void handleExportGargul()}
+                className="inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-45"
+              >
+                {copiedGargul ? <Check size={13} /> : <Download size={13} />}
+                {copiedGargul ? 'Copied!' : 'Export Gargul'}
+              </button>
+            </>
+          )}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setShowNewWeekForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded bg-[#23a559] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1e8e4c]"
+            >
+              <Plus size={13} />
+              New Week
+            </button>
+          )}
+        </div>
+      </div>
+
+      {(error || actionError) && (
+        <div className="rounded border border-[#f23f42]/45 bg-[#f23f42]/10 p-2.5 text-xs text-[#fda4af]">
+          {actionError ?? error}
+        </div>
+      )}
+      {statusMessage && (
+        <div className="flex items-center justify-between rounded border border-[#23a559]/45 bg-[#23a559]/10 p-2.5 text-xs text-[#6ee7a0]">
+          <span>{statusMessage}</span>
+          <button type="button" onClick={() => setStatusMessage(null)}>
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* New Raid Week Form */}
+      {showNewWeekForm && canEdit && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setActionError(null);
+            if (newEnabledRaids.length === 0) {
+              setActionError('Select at least one raid.');
+              return;
+            }
+            try {
+              await onCreateWeek({
+                label: newLabel.trim() || formatWeekLabel(newWeekStart),
+                weekStart: newWeekStart,
+                maxReserves: newMaxSr,
+                allowDoubleReserve: newDoubleRes,
+                enabledRaids: newEnabledRaids,
+                hideReservesFromRaiders: newHideFromRaiders,
+                blpBonusAmount: newBlpAmount,
+              });
+              setShowNewWeekForm(false);
+              setStatusMessage('Created new raid week!');
+            } catch (err) {
+              setActionError(err instanceof Error ? err.message : 'Failed to create week.');
+            }
+          }}
+          className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs"
+        >
+          <div className="font-semibold text-[#f2f3f5]">Create Weekly Soft-Res Session</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <input
+              type="text"
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+              placeholder="e.g. Week of Dec 29, 2026"
+              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+            />
+            <input
+              type="date"
+              value={newWeekStart}
+              onChange={(e) => {
+                setNewWeekStart(e.target.value);
+                setNewLabel(formatWeekLabel(e.target.value));
+              }}
+              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+            />
+            <div className="flex items-center gap-2">
+              <select
+                value={newMaxSr}
+                onChange={(e) => setNewMaxSr(Number(e.target.value))}
+                className="flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+              >
+                <option value={1}>1 SR / week</option>
+                <option value={2}>2 SR / week</option>
+                <option value={3}>3 SR / week</option>
+              </select>
+              <label className="flex items-center gap-1 text-[11px] text-[#b5bac1]">
+                +BLP
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={newBlpAmount}
+                  onChange={(e) => setNewBlpAmount(Number(e.target.value) || 0)}
+                  className="w-14 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[#f2f3f5]"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-[#b5bac1]">Enabled Raids:</span>
+            {FOREVER_RAID_LOOT_CATALOG.map((r) => {
+              const checked = newEnabledRaids.includes(r.id);
+              return (
+                <label
+                  key={r.id}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] ${
+                    checked
+                      ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
+                      : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      setNewEnabledRaids((curr) =>
+                        curr.includes(r.id) ? curr.filter((x) => x !== r.id) : [...curr, r.id],
+                      )
+                    }
+                  />
+                  {r.name} ({r.size}m)
+                </label>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#dbdee1]">
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={newDoubleRes}
+                onChange={(e) => setNewDoubleRes(e.target.checked)}
+              />
+              Allow Double-Reserving same item
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={newHideFromRaiders}
+                onChange={(e) => setNewHideFromRaiders(e.target.checked)}
+              />
+              Hide other players&apos; SRs from raiders
+            </label>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded bg-[#23a559] px-3 py-1.5 font-semibold text-white hover:bg-[#1e8e4c] disabled:opacity-50"
+            >
+              Create Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNewWeekForm(false)}
+              className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1] hover:bg-[#383a40]"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Officer Week Rules Panel */}
+      {showWeekSettings && activeWeek && canEdit && (
+        <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-[#f2f3f5]">
+              Rules for {activeWeek.label}
+            </span>
+            <div className="flex items-center gap-2">
+              {!activeWeek.blpFinalizedAt && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `Finalize ${activeWeek.label}?\n\n• Anyone who won an SR item resets to 0.\n• Anyone with 0 loot this week gets +${activeWeek.blpBonusAmount} Bonus Roll.\n• Anyone with MS/OS only stays unchanged.\n\nThis also locks the week.`,
+                      )
+                    ) {
+                      return;
+                    }
+                    setActionError(null);
+                    try {
+                      const res = await onFinalizeWeekBlp(activeWeek.id);
+                      setStatusMessage(
+                        `Bonus Rolls updated! ${res.boosted_count} got +${res.bonus_amount} · ${res.reset_count} reset to 0 · ${res.unchanged_count} unchanged.`,
+                      );
+                    } catch (err) {
+                      setActionError(
+                        err instanceof Error ? err.message : 'Failed to finalize week.',
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded bg-purple-600 px-2.5 py-1.5 font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+                >
+                  <Award size={12} />
+                  Finalize Week &amp; Update +{activeWeek.blpBonusAmount} Bonus Rolls
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (!window.confirm(`Delete "${activeWeek.label}" and all its SRs?`)) return;
+                  try {
+                    await onDeleteWeek(activeWeek.id);
+                    setShowWeekSettings(false);
+                  } catch (err) {
+                    setActionError(err instanceof Error ? err.message : 'Failed to delete week.');
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded border border-[#f23f42]/45 bg-[#f23f42]/10 px-2.5 py-1.5 text-[#fda4af] hover:bg-[#f23f42]/20"
+              >
+                <Trash2 size={12} />
+                Delete Week
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={activeWeek.maxReserves}
+              onChange={(e) =>
+                void onUpdateWeek({ weekId: activeWeek.id, maxReserves: Number(e.target.value) })
+              }
+              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1 text-[#f2f3f5]"
+            >
+              <option value={1}>1 SR / week</option>
+              <option value={2}>2 SR / week</option>
+              <option value={3}>3 SR / week</option>
+            </select>
+
+            <label className="flex cursor-pointer items-center gap-1.5 text-[#dbdee1]">
+              <input
+                type="checkbox"
+                checked={activeWeek.allowDoubleReserve}
+                onChange={(e) =>
+                  void onUpdateWeek({
+                    weekId: activeWeek.id,
+                    allowDoubleReserve: e.target.checked,
+                  })
+                }
+              />
+              Allow Double Reserve
+            </label>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {FOREVER_RAID_LOOT_CATALOG.map((r) => {
+                const enabled = activeWeek.enabledRaids.includes(r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => void handleToggleRaid(r.id)}
+                    className={`rounded border px-2 py-1 text-[11px] font-medium ${
+                      enabled
+                        ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
+                        : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                    }`}
+                  >
+                    {enabled ? '✓ ' : ''}
+                    {r.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="text-[11px] text-[#949ba4]">
+            Tip: Click the <strong>Lock / HR</strong> icon on any item in the loot list below to
+            Hard Reserve it (blocks players from reserving it).
+          </p>
+        </div>
+      )}
+
+      {!activeWeek ? (
+        <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/50 p-10 text-center text-sm text-[#949ba4]">
+          {canEdit
+            ? 'Click "New Week" above to open your first weekly Soft-Res session.'
+            : 'No weekly Soft-Res session is open yet. Check back once an officer opens this week!'}
+        </div>
+      ) : (
+        <>
+          {/* Active Week Status Pills */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="rounded bg-[#5865f2]/20 px-2 py-1 font-semibold text-[#c9cdfb]">
+              {activeWeek.maxReserves} SR / week
+            </span>
+            <span className="rounded bg-[#313338] px-2 py-1 text-[#dbdee1]">
+              {activeWeek.allowDoubleReserve ? 'Double-Res Allowed' : 'No Double-Res'}
+            </span>
+            <span className="rounded bg-purple-500/20 px-2 py-1 font-medium text-purple-200">
+              +{activeWeek.blpBonusAmount} Bonus Roll (0 loot week)
+            </span>
+            {activeWeek.enabledRaids.map((rid) => {
+              const found = FOREVER_RAID_LOOT_CATALOG.find((r) => r.id === rid);
+              return (
+                <span
+                  key={rid}
+                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[#b5bac1]"
+                >
+                  {found?.name ?? rid}
+                </span>
+              );
+            })}
+            {activeWeek.hardReservedItemIds.length > 0 && (
+              <span className="rounded bg-amber-500/20 px-2 py-1 font-medium text-amber-200">
+                {activeWeek.hardReservedItemIds.length} Hard Reserved
+              </span>
+            )}
+            {activeWeek.blpFinalizedAt && (
+              <span className="rounded bg-[#23a559]/20 px-2 py-1 font-semibold text-[#6ee7a0]">
+                ✓ Bonus Rolls Finalized
+              </span>
+            )}
+          </div>
+
+          {/* Player Battle.net Selection Card */}
+          <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-xs">
+            {!bnetStatus?.linked ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-[#dbdee1]">
+                  <ShieldCheck size={16} className="text-[#0074e0]" />
+                  <span>
+                    Sign in with <strong>Battle.net</strong> to reserve loot for your verified{' '}
+                    {guildName} character(s).
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onBnetSignIn()}
+                  className="inline-flex items-center gap-1.5 rounded bg-[#0074e0] px-3 py-1.5 font-semibold text-white hover:bg-[#0062bd]"
+                >
+                  <ShieldCheck size={13} />
+                  Sign in with Battle.net
+                </button>
+              </div>
+            ) : myChars.length === 0 ? (
+              <div className="text-[#b5bac1]">
+                Signed in as <strong className="text-[#f2f3f5]">{bnetStatus.battletag}</strong>, but
+                no characters matched the latest guild roster snapshot. Ask an officer to click{' '}
+                <strong>Sync Blizzard Roster</strong>.
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-[#949ba4]">Reserving as:</span>
+                  <select
+                    value={activeChar?.bnet_character_id ?? ''}
+                    onChange={(e) => setSelectedCharId(Number(e.target.value))}
+                    className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 font-semibold text-[#f2f3f5]"
+                  >
+                    {myChars.map((ch) => (
+                      <option key={ch.bnet_character_id} value={ch.bnet_character_id}>
+                        {ch.display_name} (Lv {ch.level})
+                      </option>
+                    ))}
+                  </select>
+                  {activeChar && (
+                    <>
+                      <span className="rounded bg-purple-500/20 px-2 py-1 font-semibold text-purple-200">
+                        +
+                        {blpByCharId.get(activeChar.bnet_character_id)?.bonusRoll ?? 0} Bonus Roll
+                      </span>
+                      <span
+                        className={`rounded px-2 py-1 font-semibold ${
+                          myWeekReserves.length >= activeWeek.maxReserves
+                            ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                            : 'bg-amber-500/20 text-amber-200'
+                        }`}
+                      >
+                        {myWeekReserves.length} / {activeWeek.maxReserves} Selected
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {myWeekReserves.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {myWeekReserves.map((r) => (
+                      <span
+                        key={r.id}
+                        className="inline-flex items-center gap-1.5 rounded border border-purple-500/40 bg-purple-500/15 px-2 py-1 text-[11px] text-purple-100"
+                      >
+                        <span>{r.itemName}</span>
+                        {!activeWeek.locked && (
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteMyReserve(r.id)}
+                            className="text-purple-300 hover:text-white"
+                            title="Remove soft reserve"
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Loot Catalog Picker */}
+            <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 lg:col-span-7">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[160px] flex-1">
+                  <Search
+                    size={13}
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#949ba4]"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search item, boss, armor type, or ID..."
+                    className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={raidFilter}
+                  onChange={(e) => {
+                    setRaidFilter(e.target.value);
+                    setBossFilter('all');
+                  }}
+                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                >
+                  <option value="all">All Enabled Raids</option>
+                  {FOREVER_RAID_LOOT_CATALOG.filter((r) =>
+                    activeWeek.enabledRaids.includes(r.id),
+                  ).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={bossFilter}
+                  onChange={(e) => setBossFilter(e.target.value)}
+                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                >
+                  <option value="all">All Bosses</option>
+                  {availableBosses.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={slotFilter}
+                  onChange={(e) => setSlotFilter(e.target.value)}
+                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                >
+                  <option value="all">All Slots</option>
+                  {availableSlots.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="max-h-[520px] space-y-1 overflow-y-auto pr-1">
+                {filteredItems.map((item) => {
+                  const isHr = hardReservedSet.has(item.id);
+                  const myPicks = myCountByItem.get(item.id) ?? [];
+                  const totalPicks = totalCountByItem.get(item.id) ?? 0;
+                  const canReserveMore =
+                    Boolean(activeChar) &&
+                    !activeWeek.locked &&
+                    !isHr &&
+                    myWeekReserves.length < activeWeek.maxReserves &&
+                    (activeWeek.allowDoubleReserve || myPicks.length === 0);
+
+                  return (
+                    <div
+                      key={`${item.raidId}-${item.bossName}-${item.id}`}
+                      className={`flex items-center justify-between gap-2 rounded border px-2.5 py-2 text-xs ${
+                        isHr
+                          ? 'border-amber-500/35 bg-amber-500/5'
+                          : myPicks.length > 0
+                            ? 'border-purple-500/45 bg-purple-500/10'
+                            : 'border-[#3f4147]/70 bg-[#1e1f22]/70 hover:bg-[#313338]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <a
+                            href={`https://www.wowhead.com/forever/item=${item.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="truncate font-semibold text-[#c084fc] hover:underline"
+                          >
+                            {item.name}
+                          </a>
+                          {item.isToken && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
+                              Token
+                            </span>
+                          )}
+                          {isHr && (
+                            <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                              HR
+                            </span>
+                          )}
+                          {myPicks.length > 0 && (
+                            <span className="rounded bg-purple-500/30 px-1.5 py-0.5 text-[10px] font-bold text-purple-100">
+                              {myPicks.length > 1 ? `${myPicks.length}× Reserved` : 'Reserved'}
+                            </span>
+                          )}
+                          {!reservesHidden && totalPicks > 0 && (
+                            <span className="rounded bg-[#313338] px-1.5 py-0.5 text-[10px] text-[#949ba4]">
+                              {totalPicks} SR
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-[#949ba4]">
+                          {item.bossName} · {item.raidName} · {normalizeSlotCategory(item.slot)}
+                          {item.armorType ? ` (${item.armorType})` : ''} · #{item.id}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleHardReserve(item.id, item.name)}
+                            className={`rounded border p-1.5 ${
+                              isHr
+                                ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
+                                : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4] hover:text-amber-200'
+                            }`}
+                            title={isHr ? 'Remove Hard Reserve' : 'Hard Reserve this item'}
+                          >
+                            <Lock size={12} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={!canReserveMore || busy}
+                          onClick={async () => {
+                            if (!activeChar) return;
+                            setActionError(null);
+                            try {
+                              await onSubmitMyReserve({
+                                bnetCharacterId: activeChar.bnet_character_id,
+                                raidId: item.raidId,
+                                bossName: item.bossName,
+                                itemId: item.id,
+                                itemName: item.name,
+                                slot: normalizeSlotCategory(item.slot),
+                              });
+                            } catch (err) {
+                              setActionError(
+                                err instanceof Error ? err.message : 'Could not reserve item.',
+                              );
+                            }
+                          }}
+                          className="rounded bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          {isHr ? 'HR' : 'SR'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredItems.length === 0 && (
+                  <p className="py-8 text-center text-xs text-[#949ba4]">
+                    No items match your filters.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Submitted Reserves Summary */}
+            <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 lg:col-span-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
+                  {reservesHidden
+                    ? 'Your Reserves (Others Hidden)'
+                    : `Submitted Reserves (${reserves.length})`}
+                </h3>
+                {reservesResponse && reservesHidden && (
+                  <span className="text-[11px] text-[#949ba4]">
+                    {reservesResponse.total_count} total guild picks
+                  </span>
+                )}
+              </div>
+
+              {reservesHidden && (
+                <div className="rounded border border-[#5865f2]/35 bg-[#5865f2]/10 p-2.5 text-[11px] text-[#c9cdfb]">
+                  <EyeOff size={12} className="mr-1 inline" />
+                  Officers have hidden other players&apos; soft reserves until lock/reveal so picks
+                  stay blind.
+                </div>
+              )}
+
+              <div className="max-h-[480px] space-y-1.5 overflow-y-auto pr-1">
+                {reserves.map((r) => {
+                  const cls = WOW_CLASSES[r.classId];
+                  const isMine = myChars.some(
+                    (c) => c.bnet_character_id === r.bnetCharacterId,
+                  );
+                  const blp = blpByCharId.get(r.bnetCharacterId)?.bonusRoll ?? r.bonusRoll ?? 0;
+                  return (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/70 bg-[#1e1f22]/70 px-2.5 py-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="font-semibold"
+                            style={{ color: cls?.color ?? '#f2f3f5' }}
+                          >
+                            {r.characterName}
+                          </span>
+                          {blp > 0 && (
+                            <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
+                              +{blp}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#dbdee1]">
+                          <a
+                            href={`https://www.wowhead.com/forever/item=${r.itemId}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="hover:underline"
+                          >
+                            {r.itemName}
+                          </a>
+                          <span className="text-[10px] text-[#949ba4]">· {r.bossName}</span>
+                        </div>
+                      </div>
+
+                      {(canEdit || (isMine && !activeWeek.locked)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void (canEdit
+                              ? onOfficerDeleteReserve(r.id)
+                              : onDeleteMyReserve(r.id))
+                          }
+                          className="rounded p-1 text-[#949ba4] hover:bg-[#383a40] hover:text-[#fda4af]"
+                          title="Remove reserve"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {reserves.length === 0 && (
+                  <p className="py-8 text-center text-xs text-[#949ba4]">
+                    {reservesHidden
+                      ? 'You have not reserved any items for this week yet.'
+                      : 'No soft reserves submitted for this week yet.'}
+                  </p>
+                )}
+              </div>
+
+              {!reservesHidden && reserves.length > 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const text = reserves
+                      .map((r) => `${r.characterName} — ${r.itemName} (${r.bossName})`)
+                      .join('\n');
+                    await navigator.clipboard.writeText(text);
+                    setStatusMessage('Copied reserves summary to clipboard.');
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40]"
+                >
+                  <Copy size={12} />
+                  Copy Reserves List
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

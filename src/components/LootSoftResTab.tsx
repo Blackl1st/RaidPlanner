@@ -19,15 +19,38 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { WOW_CLASSES } from '../data/wowForever';
+import {
+  fetchBlpBalances,
+  fetchLootAwards,
+  fetchSrWeekReserves,
+  fetchSrWeeks,
+  rpcCreateSrWeek,
+  rpcDeleteLootAward,
+  rpcDeleteMySoftReserve,
+  rpcDeleteSrWeek,
+  rpcFinalizeSrWeekBlp,
+  rpcOfficerDeleteSoftReserve,
+  rpcRecordLootAwards,
+  rpcSetCharacterBlp,
+  rpcSubmitMySoftReserve,
+  rpcUpdateSrWeek,
+} from '../lib/softresApi';
 import type {
+  BlpBalance,
+  BnetGuildStatus,
   ExternalLinkItem,
+  HardReserveMetaEntry,
   HardReserveRule,
+  LootAward,
+  LootCategory,
   Raider,
   RaidGroup,
   SoftResConfig,
   SoftResEntry,
+  SrWeek,
+  SrWeekReservesResponse,
 } from '../types';
 import { createId } from '../utils/raidHelpers';
 import {
@@ -36,9 +59,16 @@ import {
   normalizeSoftresUrl,
   parseSoftResInput,
 } from '../utils/softresHelpers';
+import { LootHistoryPanel } from './LootHistoryPanel';
+import { NativeSoftResPanel } from './NativeSoftResPanel';
 
 interface LootSoftResTabProps {
+  guildId?: string;
   guildName?: string;
+  officerName?: string;
+  officerPasscode?: string;
+  bnetStatus?: BnetGuildStatus | null;
+  onBnetSignIn?: () => Promise<void>;
   config: SoftResConfig;
   raidGroups: RaidGroup[];
   raiderMap: Map<string, Raider>;
@@ -54,7 +84,12 @@ interface LootSoftResTabProps {
 }
 
 export function LootSoftResTab({
+  guildId = 'smilers',
   guildName = '<Smilers>',
+  officerName = 'Officer',
+  officerPasscode = '',
+  bnetStatus = null,
+  onBnetSignIn,
   config,
   raidGroups,
   raiderMap,
@@ -64,8 +99,95 @@ export function LootSoftResTab({
   onUpdateConfig,
   onPingMissingDiscord,
 }: LootSoftResTabProps) {
+  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external'>('weekly');
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Native Weekly Soft-Res & WoWAudit Loot History state
+  const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
+  const [activeWeekId, setActiveWeekId] = useState<string | null>(null);
+  const [reservesResponse, setReservesResponse] = useState<SrWeekReservesResponse | null>(null);
+  const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
+  const [lootAwards, setLootAwards] = useState<LootAward[]>([]);
+  const [srSchemaMissing, setSrSchemaMissing] = useState(false);
+  const [srBusy, setSrBusy] = useState(false);
+  const [srError, setSrError] = useState<string | null>(null);
+
+  const activeWeek = useMemo(
+    () => srWeeks.find((w) => w.id === activeWeekId) ?? srWeeks[0] ?? null,
+    [activeWeekId, srWeeks],
+  );
+
+  const refreshNativeData = useCallback(
+    async (targetWeekId?: string | null) => {
+      if (!isSupabaseConfigured) return;
+      try {
+        const [weeksRes, blps, awards] = await Promise.all([
+          fetchSrWeeks(guildId),
+          fetchBlpBalances(guildId),
+          fetchLootAwards(guildId),
+        ]);
+        setSrSchemaMissing(weeksRes.schemaMissing);
+        setSrWeeks(weeksRes.weeks);
+        setBlpBalances(blps);
+        setLootAwards(awards);
+        const resolvedWeekId =
+          targetWeekId && weeksRes.weeks.some((w) => w.id === targetWeekId)
+            ? targetWeekId
+            : activeWeekId && weeksRes.weeks.some((w) => w.id === activeWeekId)
+              ? activeWeekId
+              : weeksRes.weeks[0]?.id ?? null;
+        if (resolvedWeekId) {
+          setActiveWeekId(resolvedWeekId);
+          const resp = await fetchSrWeekReserves(guildId, resolvedWeekId, officerPasscode);
+          setReservesResponse(resp);
+        } else {
+          setReservesResponse(null);
+        }
+        setSrError(null);
+      } catch (err) {
+        setSrError(err instanceof Error ? err.message : 'Failed to load weekly soft-res data.');
+      }
+    },
+    [activeWeekId, guildId, isSupabaseConfigured, officerPasscode],
+  );
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [weeksRes, blps, awards] = await Promise.all([
+          fetchSrWeeks(guildId),
+          fetchBlpBalances(guildId),
+          fetchLootAwards(guildId),
+        ]);
+        if (cancelled) return;
+        setSrSchemaMissing(weeksRes.schemaMissing);
+        setSrWeeks(weeksRes.weeks);
+        setBlpBalances(blps);
+        setLootAwards(awards);
+        const resolvedWeekId =
+          activeWeekId && weeksRes.weeks.some((w) => w.id === activeWeekId)
+            ? activeWeekId
+            : weeksRes.weeks[0]?.id ?? null;
+        if (resolvedWeekId) {
+          setActiveWeekId(resolvedWeekId);
+          const resp = await fetchSrWeekReserves(guildId, resolvedWeekId, officerPasscode);
+          if (!cancelled) setReservesResponse(resp);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSrError(err instanceof Error ? err.message : 'Failed to load weekly soft-res data.');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWeekId, bnetStatus?.linked, guildId, isSupabaseConfigured, officerPasscode]);
+
+  const allRaiders = useMemo(() => Array.from(raiderMap.values()), [raiderMap]);
 
   // Modals / Inline forms
   const [showImportModal, setShowImportModal] = useState(false);
@@ -391,7 +513,192 @@ export function LootSoftResTab({
   };
 
   return (
-    <div className="mx-auto max-w-[1720px] p-4 sm:p-6">
+    <div className="mx-auto max-w-[1720px] space-y-4 p-4 sm:p-6">
+      {/* Sub-navigation: Weekly Soft-Res / Loot History / External Softres.it */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setSubTab('weekly')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'weekly'
+                ? 'bg-purple-600 text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Weekly Soft-Res
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('history')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'history'
+                ? 'bg-purple-600 text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Loot History
+            {lootAwards.length > 0 && (
+              <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px]">
+                {lootAwards.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('external')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'external'
+                ? 'bg-[#5865f2] text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Softres.it / External
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'weekly' ? (
+        <NativeSoftResPanel
+          guildName={guildName}
+          weeks={srWeeks}
+          activeWeek={activeWeek}
+          reservesResponse={reservesResponse}
+          blpBalances={blpBalances}
+          bnetStatus={bnetStatus}
+          canEdit={canEdit}
+          schemaMissing={srSchemaMissing}
+          busy={srBusy}
+          error={srError}
+          onSelectWeek={(weekId) => setActiveWeekId(weekId)}
+          onBnetSignIn={async () => {
+            if (onBnetSignIn) await onBnetSignIn();
+          }}
+          onCreateWeek={async (params) => {
+            setSrBusy(true);
+            try {
+              const newId = await rpcCreateSrWeek({
+                guildId,
+                passcode: officerPasscode,
+                officerName,
+                ...params,
+              });
+              await refreshNativeData(newId);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onUpdateWeek={async (params: {
+            weekId: string;
+            label?: string;
+            maxReserves?: number;
+            allowDoubleReserve?: boolean;
+            enabledRaids?: string[];
+            hardReservedItemIds?: number[];
+            hardReserveMeta?: Record<string, HardReserveMetaEntry>;
+            hideReservesFromRaiders?: boolean;
+            locked?: boolean;
+            blpBonusAmount?: number;
+          }) => {
+            setSrBusy(true);
+            try {
+              await rpcUpdateSrWeek({ guildId, passcode: officerPasscode, ...params });
+              await refreshNativeData(params.weekId);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onDeleteWeek={async (weekId) => {
+            setSrBusy(true);
+            try {
+              await rpcDeleteSrWeek(guildId, officerPasscode, weekId);
+              await refreshNativeData(null);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onSubmitMyReserve={async (params) => {
+            if (!activeWeek) return;
+            setSrBusy(true);
+            try {
+              await rpcSubmitMySoftReserve({
+                guildId,
+                weekId: activeWeek.id,
+                ...params,
+              });
+              await refreshNativeData(activeWeek.id);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onDeleteMyReserve={async (reserveId) => {
+            setSrBusy(true);
+            try {
+              await rpcDeleteMySoftReserve(guildId, reserveId);
+              await refreshNativeData(activeWeek?.id);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onOfficerDeleteReserve={async (reserveId) => {
+            setSrBusy(true);
+            try {
+              await rpcOfficerDeleteSoftReserve(guildId, officerPasscode, reserveId);
+              await refreshNativeData(activeWeek?.id);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onFinalizeWeekBlp={async (weekId) => {
+            setSrBusy(true);
+            try {
+              const res = await rpcFinalizeSrWeekBlp(guildId, officerPasscode, weekId);
+              await refreshNativeData(weekId);
+              return res;
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+        />
+      ) : subTab === 'history' ? (
+        <LootHistoryPanel
+          awards={lootAwards}
+          blpBalances={blpBalances}
+          raiders={allRaiders}
+          weeks={srWeeks}
+          activeWeekId={activeWeek?.id ?? null}
+          activeWeekReserves={reservesResponse?.reserves ?? []}
+          canEdit={canEdit}
+          onRecordAwards={async (awards: Array<{
+            week_id?: string | null;
+            bnet_character_id?: number | null;
+            character_name: string;
+            character_slug?: string;
+            class_id?: string | null;
+            raid_id?: string;
+            instance_name?: string;
+            boss_name?: string;
+            item_id?: number | null;
+            item_name: string;
+            slot?: string;
+            category: LootCategory;
+            awarded_at?: string;
+            source?: string;
+          }>) => {
+            const count = await rpcRecordLootAwards(guildId, officerPasscode, awards);
+            await refreshNativeData(activeWeek?.id);
+            return count;
+          }}
+          onDeleteAward={async (awardId) => {
+            await rpcDeleteLootAward(guildId, officerPasscode, awardId);
+            await refreshNativeData(activeWeek?.id);
+          }}
+          onSetCharacterBlp={async (params) => {
+            await rpcSetCharacterBlp({ guildId, passcode: officerPasscode, ...params });
+            await refreshNativeData(activeWeek?.id);
+          }}
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Main Soft-Reserve & Contention Workspace */}
         <div className="space-y-4 xl:col-span-8">
@@ -1264,6 +1571,7 @@ export function LootSoftResTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* Import Softres.it / Gargul Modal */}
       {showImportModal && (

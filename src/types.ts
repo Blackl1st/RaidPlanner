@@ -221,3 +221,83 @@ export interface PartySwapHint {
   reason: string;
   impactScore: number;
 }
+
+export type LootCategory = 'soft_reserve' | 'mainspec' | 'offspec';
+
+export interface HardReserveMetaEntry {
+  itemName?: string;
+  recipient?: string;
+  note?: string;
+}
+
+export interface SrWeek {
+  id: string;
+  guildId: string;
+  label: string;
+  weekStart: string;
+  maxReserves: number;
+  allowDoubleReserve: boolean;
+  enabledRaids: string[];
+  hardReservedItemIds: number[];
+  hardReserveMeta: Record<string, HardReserveMetaEntry>;
+  hideReservesFromRaiders: boolean;
+  locked: boolean;
+  blpBonusAmount: number;
+  blpFinalizedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface NativeSoftReserve {
+  id: string;
+  weekId: string;
+  bnetCharacterId: number;
+  characterName: string;
+  characterSlug: string;
+  classId: WowClassId;
+  raidId: string;
+  bossName: string;
+  itemId: number;
+  itemName: string;
+  slot: string;
+  note: string | null;
+  bonusRoll: number;
+  createdAt: string;
+}
+
+export interface SrWeekReservesResponse {
+  hidden: boolean;
+  is_officer: boolean;
+  total_count: number;
+  reserves: NativeSoftReserve[];
+}
+
+export interface BlpBalance {
+  guildId: string;
+  bnetCharacterId: number;
+  characterName: string;
+  characterSlug: string;
+  bonusRoll: number;
+  lastUpdatedWeekId: string | null;
+  lastReason: string | null;
+  updatedAt: string;
+}
+
+export interface LootAward {
+  id: string;
+  guildId: string;
+  weekId: string | null;
+  bnetCharacterId: number | null;
+  characterName: string;
+  characterSlug: string;
+  classId: WowClassId | null;
+  raidId: string;
+  instanceName: string;
+  bossName: string;
+  itemId: number | null;
+  itemName: string;
+  slot: string;
+  category: LootCategory;
+  awardedAt: string;
+  source: string;
+}
