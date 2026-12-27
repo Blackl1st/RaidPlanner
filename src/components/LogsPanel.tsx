@@ -1,9 +1,11 @@
 import {
   Activity,
+  Check,
   ExternalLink,
   Eye,
   EyeOff,
   FlaskConical,
+  Minus,
   RefreshCw,
   ScrollText,
   Trophy,
@@ -66,6 +68,8 @@ export function LogsPanel({
   });
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [selectedFightId, setSelectedFightId] = useState<number | null>(null);
+  const [missingConsumesOnly, setMissingConsumesOnly] = useState(false);
   const [view, setView] = useState<'fights' | 'parses' | 'consumables'>('fights');
   const [reportUrlInput, setReportUrlInput] = useState('');
   const [syncing, setSyncing] = useState(false);
@@ -241,7 +245,10 @@ export function LogsPanel({
                 <button
                   key={r.code}
                   type="button"
-                  onClick={() => setSelectedCode(r.code)}
+                  onClick={() => {
+                    setSelectedCode(r.code);
+                    setSelectedFightId(null);
+                  }}
                   className={`w-full rounded-lg border p-3 text-left transition-colors ${
                     selected
                       ? 'border-[#5865f2] bg-[#5865f2]/15'
@@ -475,43 +482,177 @@ export function LogsPanel({
                 </div>
               )}
 
-              {/* Consumables View */}
-              {view === 'consumables' && canSeeConsumables && (
-                <div className="space-y-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3">
-                  {activeReport.consumables.length === 0 ? (
-                    <p className="p-4 text-center text-xs text-[#949ba4]">
-                      No tracked consumable buffs found in this report.
-                    </p>
-                  ) : (
-                    <>
-                      <p className="text-[11px] text-[#949ba4]">
-                        Detected raid consumables &amp; buff uptimes across this report:
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(activeReport.consumables[0]?.buffs ?? []).map((b) => (
-                          <span
-                            key={b.name}
-                            className={`rounded border px-2 py-1 text-[11px] font-medium ${
-                              b.kind === 'flask'
-                                ? 'border-purple-500/40 bg-purple-500/15 text-purple-200'
-                                : b.kind === 'food'
-                                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                                  : 'border-[#3f4147] bg-[#2b2d31] text-[#dbdee1]'
-                            }`}
-                          >
-                            {b.name} · {b.uptimePct}%
-                          </span>
-                        ))}
-                        {(activeReport.consumables[0]?.buffs ?? []).length === 0 && (
-                          <span className="text-xs text-[#949ba4]">
-                            No flask, elixir, food, or world buffs detected.
-                          </span>
-                        )}
+              {/* Consumables View (Per-Boss, Per-Player Matrix) */}
+              {view === 'consumables' && canSeeConsumables && (() => {
+                const fightEntries = (activeReport.consumables ?? []).filter(
+                  (c): c is NonNullable<typeof c> =>
+                    Boolean(c) && typeof c.fightId === 'number' && Array.isArray(c.players),
+                );
+                if (fightEntries.length === 0) {
+                  return (
+                    <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22] p-6 text-center text-xs text-[#949ba4]">
+                      No per-boss consumable data yet — click{' '}
+                      <strong className="text-[#f2f3f5]">Sync Latest</strong> (or re-import this
+                      report URL) to pull per-player buff checks for every boss.
+                    </div>
+                  );
+                }
+
+                const chosenFight =
+                  fightEntries.find((f) => f.fightId === selectedFightId) ?? fightEntries[0];
+                const totalPlayers = chosenFight.players.length;
+                const flaskCount = chosenFight.players.filter((p) => p.hasFlask).length;
+                const elixirCount = chosenFight.players.filter((p) => p.hasElixir).length;
+                const foodCount = chosenFight.players.filter((p) => p.hasFood).length;
+                const worldCount = chosenFight.players.filter((p) => p.hasWorldBuff).length;
+                const rows = missingConsumesOnly
+                  ? chosenFight.players.filter(
+                      (p) => !p.hasFood || (!p.hasFlask && !p.hasElixir),
+                    )
+                  : chosenFight.players;
+
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="text-[11px] font-medium text-[#949ba4]">Boss:</label>
+                        <select
+                          value={chosenFight.fightId}
+                          onChange={(e) => setSelectedFightId(Number(e.target.value))}
+                          style={{ colorScheme: 'dark' }}
+                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        >
+                          {fightEntries.map((fe, idx) => (
+                            <option
+                              key={fe.fightId}
+                              value={fe.fightId}
+                              className="bg-[#2b2d31] text-[#f2f3f5]"
+                            >
+                              {fe.fightName} ({fe.kill ? 'Kill' : 'Wipe'}) #{idx + 1}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => setMissingConsumesOnly((v) => !v)}
+                          className={`rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            missingConsumesOnly
+                              ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
+                              : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1] hover:text-white'
+                          }`}
+                        >
+                          Missing Only
+                        </button>
                       </div>
-                    </>
-                  )}
-                </div>
-              )}
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-[#b5bac1]">
+                        <span>
+                          Flask <strong className="text-purple-300">{flaskCount}/{totalPlayers}</strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Elixir <strong className="text-[#8ea1e1]">{elixirCount}/{totalPlayers}</strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Well Fed <strong className="text-amber-300">{foodCount}/{totalPlayers}</strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          World <strong className="text-[#6ee7a0]">{worldCount}/{totalPlayers}</strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
+                          <tr>
+                            <th className="px-3 py-2">Player</th>
+                            <th className="px-3 py-2 text-center">Flask</th>
+                            <th className="px-3 py-2 text-center">Elixir</th>
+                            <th className="px-3 py-2 text-center">Well Fed</th>
+                            <th className="px-3 py-2 text-center">World Buffs</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#3f4147]/60">
+                          {rows.map((p) => (
+                            <tr key={p.name} className="hover:bg-[#2b2d31]/50">
+                              <td
+                                className="px-3 py-2 font-semibold"
+                                style={{ color: getClassColor(p.className) }}
+                              >
+                                {p.name}
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                {p.hasFlask ? (
+                                  <span
+                                    title={p.flaskNames.join(', ')}
+                                    className="inline-flex items-center gap-1 rounded border border-purple-500/40 bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200"
+                                  >
+                                    <Check size={10} /> Flask
+                                  </span>
+                                ) : (
+                                  <Minus size={12} className="mx-auto text-[#5a5e66]" />
+                                )}
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                {p.hasElixir ? (
+                                  <span
+                                    title={p.elixirNames.join(', ')}
+                                    className="inline-flex items-center gap-1 rounded border border-[#5865f2]/40 bg-[#5865f2]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#c9cdfb]"
+                                  >
+                                    <Check size={10} /> {p.elixirNames.length}
+                                  </span>
+                                ) : (
+                                  <Minus size={12} className="mx-auto text-[#5a5e66]" />
+                                )}
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                {p.hasFood ? (
+                                  <span
+                                    title={p.foodNames.length > 0 ? p.foodNames.join(', ') : 'Well Fed'}
+                                    className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
+                                  >
+                                    <Check size={10} /> Yes
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-semibold text-[#fda4af]">
+                                    Missing
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                {p.hasWorldBuff ? (
+                                  <span
+                                    title={p.worldBuffNames.join(', ')}
+                                    className="inline-flex items-center gap-1 rounded border border-[#23a559]/40 bg-[#23a559]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#6ee7a0]"
+                                  >
+                                    <Check size={10} /> {p.worldBuffNames.length}
+                                  </span>
+                                ) : (
+                                  <Minus size={12} className="mx-auto text-[#5a5e66]" />
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                          {rows.length === 0 && (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="px-4 py-6 text-center text-xs text-[#6ee7a0]"
+                              >
+                                Every player on this boss had Well Fed and Flask/Elixir active!
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

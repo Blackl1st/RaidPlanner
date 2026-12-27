@@ -242,15 +242,24 @@ export interface WclPlayerRanking {
   fightsCount: number;
 }
 
-export interface WclConsumableSummary {
+export interface WclFightConsumablePlayer {
   name: string;
   className: string;
   hasFlask: boolean;
-  flaskName: string | null;
-  flaskUptimePct: number;
+  flaskNames: string[];
   hasElixir: boolean;
+  elixirNames: string[];
   hasFood: boolean;
-  buffs: Array<{ name: string; uptimePct: number; kind: 'flask' | 'elixir' | 'food' | 'world' }>;
+  foodNames: string[];
+  hasWorldBuff: boolean;
+  worldBuffNames: string[];
+}
+
+export interface WclFightConsumables {
+  fightId: number;
+  fightName: string;
+  kill: boolean;
+  players: WclFightConsumablePlayer[];
 }
 
 export interface WclReport {
@@ -266,7 +275,7 @@ export interface WclReport {
   fights: WclFightSummary[];
   actors: WclActorSummary[];
   rankings: WclPlayerRanking[];
-  consumables: WclConsumableSummary[];
+  consumables: WclFightConsumables[];
   attendanceSyncedCount: number;
   syncedAt: string;
 }

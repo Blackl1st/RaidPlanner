@@ -60,6 +60,10 @@ import type {
   SrWeek,
   SrWeekReservesResponse,
 } from '../types';
+import {
+  dedupeAttendanceSnapshots,
+  is20ManAttendance,
+} from '../utils/raidAttendance';
 import { createId } from '../utils/raidHelpers';
 import {
   computeSoftResAnalysis,
@@ -166,6 +170,11 @@ export function LootSoftResTab({
   const activeWeek = useMemo(
     () => srWeeks.find((w) => w.id === activeWeekId) ?? srWeeks[0] ?? null,
     [activeWeekId, srWeeks],
+  );
+
+  const twentyManAttendanceCount = useMemo(
+    () => dedupeAttendanceSnapshots(attendanceSnapshots).filter(is20ManAttendance).length,
+    [attendanceSnapshots],
   );
 
   const refreshNativeData = useCallback(
@@ -608,9 +617,9 @@ export function LootSoftResTab({
             }`}
           >
             Attendance
-            {attendanceSnapshots.length > 0 && (
+            {twentyManAttendanceCount > 0 && (
               <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px]">
-                {attendanceSnapshots.length}
+                {twentyManAttendanceCount}
               </span>
             )}
           </button>

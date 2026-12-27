@@ -7,6 +7,11 @@ import type {
   SrWeek,
   WowClassId,
 } from '../types';
+import {
+  type AttendanceSizeFilter,
+  dedupeAttendanceSnapshots,
+  matchesAttendanceSizeFilter,
+} from '../utils/raidAttendance';
 
 interface RaidAttendancePanelProps {
   snapshots: RaidAttendanceSnapshot[];
@@ -41,21 +46,32 @@ export function RaidAttendancePanel({
   raiders,
 }: RaidAttendancePanelProps) {
   const [weekFilter, setWeekFilter] = useState<string>('all');
+  const [sizeFilter, setSizeFilter] = useState<AttendanceSizeFilter>('20m');
   const [instanceFilter, setInstanceFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const uniqueSnapshots = useMemo(
+    () => dedupeAttendanceSnapshots(snapshots),
+    [snapshots],
+  );
+
+  const sizeFilteredSnapshots = useMemo(
+    () => uniqueSnapshots.filter((s) => matchesAttendanceSizeFilter(s, sizeFilter)),
+    [sizeFilter, uniqueSnapshots],
+  );
+
   const instanceOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const s of snapshots) {
+    for (const s of sizeFilteredSnapshots) {
       if (s.instanceName) set.add(s.instanceName);
     }
     return Array.from(set).sort();
-  }, [snapshots]);
+  }, [sizeFilteredSnapshots]);
 
   const filteredSnapshots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return snapshots.filter((s) => {
+    return sizeFilteredSnapshots.filter((s) => {
       if (weekFilter !== 'all' && s.weekId !== weekFilter) return false;
       if (instanceFilter !== 'all' && s.instanceName !== instanceFilter) return false;
       if (q) {
@@ -69,7 +85,7 @@ export function RaidAttendancePanel({
       }
       return true;
     });
-  }, [instanceFilter, searchQuery, snapshots, weekFilter]);
+  }, [instanceFilter, searchQuery, sizeFilteredSnapshots, weekFilter]);
 
   const playerSummary = useMemo(() => {
     const map = new Map<
@@ -134,8 +150,23 @@ export function RaidAttendancePanel({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <select
+            value={sizeFilter}
+            onChange={(e) => {
+              setSizeFilter(e.target.value as AttendanceSizeFilter);
+              setInstanceFilter('all');
+            }}
+            style={{ colorScheme: 'dark' }}
+            className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+          >
+            <option value="20m">20-Man Raids</option>
+            <option value="20m_plus">20m+ (Excl. 10m)</option>
+            <option value="all">All Sizes (incl. 10m)</option>
+          </select>
+
+          <select
             value={weekFilter}
             onChange={(e) => setWeekFilter(e.target.value)}
+            style={{ colorScheme: 'dark' }}
             className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
           >
             <option value="all">All Raid Weeks</option>
@@ -149,6 +180,7 @@ export function RaidAttendancePanel({
           <select
             value={instanceFilter}
             onChange={(e) => setInstanceFilter(e.target.value)}
+            style={{ colorScheme: 'dark' }}
             className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
           >
             <option value="all">All Instances</option>
@@ -177,8 +209,9 @@ export function RaidAttendancePanel({
         <div className="flex items-center gap-3 text-xs text-[#949ba4]">
           <span className="inline-flex items-center gap-1">
             <CalendarCheck2 size={13} className="text-[#23a559]" />
-            <strong className="text-[#f2f3f5]">{totalSnapshots}</strong> boss kill / snapshot
-            {totalSnapshots === 1 ? '' : 's'}
+            <strong className="text-[#f2f3f5]">{totalSnapshots}</strong>{' '}
+            {sizeFilter === '20m' ? '20m ' : sizeFilter === '20m_plus' ? '20m+ ' : ''}
+            boss kill{totalSnapshots === 1 ? '' : 's'}
           </span>
         </div>
       </div>
@@ -193,6 +226,17 @@ export function RaidAttendancePanel({
             ) records your raid roster automatically and syncs via the desktop app on{' '}
             <code className="rounded bg-[#1e1f22] px-1 py-0.5 text-[#c9cdfb]">/reload</code> or
             logout.
+          </p>
+        </div>
+      ) : sizeFilteredSnapshots.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center text-xs text-[#949ba4]">
+          <Users size={24} className="mx-auto mb-2 text-[#5865f2]" />
+          <p className="font-semibold text-[#dbdee1]">
+            No attendance snapshots match this raid size filter
+          </p>
+          <p className="mt-1">
+            Switch the size filter to <strong>All Sizes (incl. 10m)</strong> to view all{' '}
+            {uniqueSnapshots.length} recorded snapshot{uniqueSnapshots.length === 1 ? '' : 's'}.
           </p>
         </div>
       ) : (

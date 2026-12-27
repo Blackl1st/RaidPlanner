@@ -40,6 +40,10 @@ import type {
   WclReport,
   WowClassId,
 } from '../types';
+import {
+  dedupeAttendanceSnapshots,
+  is20ManAttendance,
+} from '../utils/raidAttendance';
 import { GuildEmblem } from './GuildEmblem';
 import { RoleIcon } from './RoleIcon';
 
@@ -298,9 +302,14 @@ export function OverviewTab({
     [awards, nonRaiderLookup],
   );
 
+  const twentyManAttendance = useMemo(
+    () => dedupeAttendanceSnapshots(attendance).filter(is20ManAttendance),
+    [attendance],
+  );
+
   const recentAwards = filteredAwards.slice(0, 8);
   const latestLootAt = filteredAwards[0]?.awardedAt ?? null;
-  const latestAttendance = attendance[0] ?? null;
+  const latestAttendance = twentyManAttendance[0] ?? null;
 
   const blpLeaderboard = useMemo(() => {
     const merged = new Map<string, { name: string; bonusRoll: number; classId: WowClassId | null }>();
@@ -325,11 +334,11 @@ export function OverviewTab({
 
   const attendanceLeaders = useMemo(() => {
     const cutoffMs = nowMs - 28 * 24 * 60 * 60 * 1000;
-    const recentSnaps = attendance.filter((s) => {
+    const recentSnaps = twentyManAttendance.filter((s) => {
       const ts = new Date(s.recordedAt).getTime();
       return Number.isFinite(ts) && ts >= cutoffMs;
     });
-    const pool = recentSnaps.length > 0 ? recentSnaps : attendance;
+    const pool = recentSnaps.length > 0 ? recentSnaps : twentyManAttendance;
     if (pool.length === 0) return { totalSnapshots: 0, leaders: [] as Array<{ name: string; count: number; pct: number; classId: WowClassId | null }> };
 
     const counts = new Map<string, { name: string; count: number; classId: WowClassId | null }>();
@@ -359,7 +368,7 @@ export function OverviewTab({
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       .slice(0, 5);
     return { totalSnapshots: pool.length, leaders };
-  }, [attendance, classBySlug, nonRaiderLookup.slugs, nowMs]);
+  }, [classBySlug, nonRaiderLookup.slugs, nowMs, twentyManAttendance]);
 
   const hardReservesList = useMemo(() => {
     if (!activeWeek) return [];
@@ -927,7 +936,7 @@ export function OverviewTab({
         <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
           <h3 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
             <CheckCircle2 size={13} className="text-[#23a559]" />
-            Attendance Leaders
+            Attendance Leaders (20m)
           </h3>
           {attendanceLeaders.leaders.length === 0 ? (
             <p className="text-xs text-[#949ba4]">No attendance snapshots yet.</p>

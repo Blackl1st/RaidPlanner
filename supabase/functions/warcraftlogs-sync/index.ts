@@ -59,16 +59,66 @@ interface PlayerRankingSummary {
   fightsCount: number;
 }
 
-interface PlayerConsumableSummary {
+interface FightConsumablesPlayer {
   name: string;
   className: string;
   hasFlask: boolean;
-  flaskName: string | null;
-  flaskUptimePct: number;
+  flaskNames: string[];
   hasElixir: boolean;
+  elixirNames: string[];
   hasFood: boolean;
-  buffs: Array<{ name: string; uptimePct: number; kind: 'flask' | 'elixir' | 'food' | 'world' }>;
+  foodNames: string[];
+  hasWorldBuff: boolean;
+  worldBuffNames: string[];
 }
+
+interface CombatantAura {
+  ability?: number;
+  abilityGameID?: number;
+  name?: string;
+}
+
+interface FightConsumablesSummary {
+  fightId: number;
+  fightName: string;
+  kill: boolean;
+  players: FightConsumablesPlayer[];
+}
+
+const RAID_INSTANCE_NAMES: Record<string, string> = {
+  'hyjal-summit': 'Hyjal Summit',
+  'barrow-deeps': 'Barrow Deeps',
+  'onyxias-lair': "Onyxia's Lair",
+};
+
+const BOSS_TO_RAID_ID: Record<string, string> = {
+  // Hyjal Summit (20-man)
+  bandalar: 'hyjal-summit',
+  'ancient of decay': 'hyjal-summit',
+  'time-lost battalion': 'hyjal-summit',
+  'sylvestris dusksong': 'hyjal-summit',
+  'old gloomlurker': 'hyjal-summit',
+  'gharalis the abyssal': 'hyjal-summit',
+  'kathris the haunted': 'hyjal-summit',
+  'elder minderel': 'hyjal-summit',
+  'anara chillwind': 'hyjal-summit',
+  'tracker stillwind': 'hyjal-summit',
+  'council of thorns': 'hyjal-summit',
+  'the wild king': 'hyjal-summit',
+  'nythus the dreambound': 'hyjal-summit',
+  // Barrow Deeps (10-man)
+  chillhowl: 'barrow-deeps',
+  'khalith the dreadspinner': 'barrow-deeps',
+  'elder tangleclaw': 'barrow-deeps',
+  'well of sorrow': 'barrow-deeps',
+  amethrax: 'barrow-deeps',
+  "del'lynar songwood": 'barrow-deeps',
+  'ravus and darlissa': 'barrow-deeps',
+  'sonya darkhallow': 'barrow-deeps',
+  umbrinoth: 'barrow-deeps',
+  // Onyxia's Lair (40-man)
+  onyxia: 'onyxias-lair',
+};
 
 const WCL_CLASS_TO_ID: Record<string, string> = {
   warrior: 'warrior',
@@ -94,6 +144,35 @@ function mapZoneNameToRaidId(name: string): string {
   return '';
 }
 
+function resolveEncounterRaidInfo(
+  zoneName: string,
+  fightName: string,
+  playerCount: number,
+): { raidId: string; instanceName: string } {
+  const normalizedFight = (fightName || '').trim().toLowerCase().replace(/\u2019/g, "'");
+  if (normalizedFight) {
+    const exactRaidId = BOSS_TO_RAID_ID[normalizedFight];
+    if (exactRaidId) {
+      return { raidId: exactRaidId, instanceName: RAID_INSTANCE_NAMES[exactRaidId] };
+    }
+    for (const [bossKey, raidId] of Object.entries(BOSS_TO_RAID_ID)) {
+      if (normalizedFight.includes(bossKey)) {
+        return { raidId, instanceName: RAID_INSTANCE_NAMES[raidId] };
+      }
+    }
+  }
+
+  const zoneRaidId = mapZoneNameToRaidId(zoneName);
+  if (zoneRaidId === 'onyxias-lair' && playerCount > 0 && playerCount <= 12) {
+    // Combined WCL logs sometimes inherit "Onyxia's Lair" as the zone for 10-man bosses
+    return { raidId: '', instanceName: zoneName };
+  }
+  if (zoneRaidId) {
+    return { raidId: zoneRaidId, instanceName: RAID_INSTANCE_NAMES[zoneRaidId] ?? zoneName };
+  }
+  return { raidId: '', instanceName: zoneName };
+}
+
 function extractReportCode(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -104,30 +183,60 @@ function extractReportCode(raw: string): string {
 }
 
 function classifyConsumableBuff(name: string): 'flask' | 'elixir' | 'food' | 'world' | null {
-  const lower = name.toLowerCase();
-  if (lower.includes('flask of ') || lower.includes('distilled wisdom') || lower.includes('supreme power') || lower.includes('titans')) {
+  const lower = name.toLowerCase().trim();
+  if (!lower) return null;
+
+  // Exclude non-consumable class buffs & XP buffs
+  if (
+    lower.includes('xp boost') ||
+    lower.includes('well fed xp') ||
+    lower.includes('well fed (xp') ||
+    lower.includes('prayer of fortitude') ||
+    lower.includes('power word: fortitude') ||
+    lower.includes('fortitude (rank') ||
+    lower === 'fortitude'
+  ) {
+    return null;
+  }
+
+  if (
+    lower.includes('flask of ') ||
+    lower.includes('distilled wisdom') ||
+    lower.includes('supreme power') ||
+    lower.includes('chromatic resistance') ||
+    lower.includes('petrification') ||
+    lower.includes('of the titans')
+  ) {
     return 'flask';
   }
   if (
     lower.includes('well fed') ||
-    lower.includes('food') ||
+    lower.includes('rumsey rum') ||
     lower.includes('squid') ||
     lower.includes('dumplings') ||
     lower.includes('nightfin') ||
-    lower.includes('sunfruit')
+    lower.includes('sunfruit') ||
+    lower.includes('sagefish') ||
+    lower.includes('winter squid') ||
+    lower.includes('smoked desert')
   ) {
     return 'food';
   }
   if (
-    lower.includes('elixir') ||
-    lower.includes('mongoose') ||
+    lower.includes('elixir of ') ||
+    lower.includes('greater arcane elixir') ||
     lower.includes('arcane elixir') ||
+    lower.includes('mongoose') ||
     lower.includes('shadow power') ||
     lower.includes('firepower') ||
     lower.includes('frost power') ||
-    lower.includes('giants') ||
-    lower.includes('fortitude') ||
-    lower.includes('mageblood')
+    lower.includes('elixir of the giants') ||
+    lower.includes('elixir of fortitude') ||
+    lower.includes('mageblood') ||
+    lower.includes('gift of arthas') ||
+    lower.includes('greater stoneshield') ||
+    lower.includes('winterfall firewater') ||
+    lower.includes('juju')
   ) {
     return 'elixir';
   }
@@ -135,13 +244,11 @@ function classifyConsumableBuff(name: string): 'flask' | 'elixir' | 'food' | 'wo
     lower.includes('rallying cry') ||
     lower.includes('dragonslayer') ||
     lower.includes('songflower') ||
-    lower.includes('warchief') ||
-    lower.includes('dire maul') ||
+    lower.includes("warchief's blessing") ||
     lower.includes('spirit of zandalar') ||
-    lower.includes('dm ') ||
-    lower.includes('fengus') ||
-    lower.includes('slip') ||
-    lower.includes('mol\'dar')
+    lower.includes("fengus' ferocity") ||
+    lower.includes("slip'kik's savvy") ||
+    lower.includes("mol'dar's moxie")
   ) {
     return 'world';
   }
@@ -299,6 +406,7 @@ async function syncSingleReport(params: {
           zone { name }
           masterData {
             actors(type: "Player") { id name subType server }
+            abilities { gameID name }
           }
           fights(killType: Encounters) {
             id
@@ -310,7 +418,6 @@ async function syncSingleReport(params: {
             friendlyPlayers
           }
           rankings(compare: Parses)
-          table(dataType: Buffs, startTime: 0, endTime: 999999999)
         }
       }
     }
@@ -324,7 +431,10 @@ async function syncSingleReport(params: {
         startTime: number;
         endTime: number;
         zone?: { name?: string } | null;
-        masterData?: { actors?: Array<{ id: number; name: string; subType?: string; server?: string }> };
+        masterData?: {
+          actors?: Array<{ id: number; name: string; subType?: string; server?: string }>;
+          abilities?: Array<{ gameID: number; name: string }>;
+        };
         fights?: Array<{
           id: number;
           name: string;
@@ -335,15 +445,6 @@ async function syncSingleReport(params: {
           friendlyPlayers?: number[];
         }>;
         rankings?: unknown;
-        table?: {
-          data?: {
-            auras?: Array<{
-              name?: string;
-              bands?: unknown[];
-              totalUptime?: number;
-            }>;
-          };
-        };
       } | null;
     };
   };
@@ -388,54 +489,121 @@ async function syncSingleReport(params: {
     rankings = [];
   }
 
-  // Per-player consumable buff uptime checks (best-effort from report summary buffs)
-  const consumables: PlayerConsumableSummary[] = [];
-  if (actors.length > 0 && durationSec > 0) {
-    const buffQuery = `
-      query PlayerBuffs($code: String!, $endTime: Float!) {
+  // Per-boss, per-player consumable checks via CombatantInfo pull buffs (1 GraphQL call)
+  const consumables: FightConsumablesSummary[] = [];
+  if (fights.length > 0 && actors.length > 0) {
+    const abilityNameById = new Map<number, string>();
+    for (const ab of report.masterData?.abilities ?? []) {
+      if (typeof ab.gameID === 'number' && ab.name) {
+        abilityNameById.set(ab.gameID, ab.name);
+      }
+    }
+
+    const combatantQuery = `
+      query PullBuffs($code: String!, $fightIds: [Int!]!, $endTime: Float!) {
         reportData {
           report(code: $code) {
-            table(dataType: Buffs, startTime: 0, endTime: $endTime, hostilityType: Friendlies)
+            events(dataType: CombatantInfo, fightIDs: $fightIds, startTime: 0, endTime: $endTime, limit: 1000) {
+              data
+            }
           }
         }
       }
     `;
+
     try {
-      const auras = Array.isArray(report.table?.data?.auras) ? report.table!.data!.auras : [];
-      // Build raid-wide detected consumable list as a clean summary baseline
-      const trackedConsumables: Array<{ name: string; kind: 'flask' | 'elixir' | 'food' | 'world'; uptimePct: number }> = [];
-      for (const aura of auras) {
-        const aName = String(aura.name ?? '').trim();
-        const kind = classifyConsumableBuff(aName);
-        if (!kind) continue;
-        const totalMs = Number(aura.totalUptime ?? 0);
-        const uptimePct =
-          durationSec > 0 ? Math.min(100, Math.round((totalMs / (durationSec * 1000)) * 100)) : 0;
-        if (uptimePct > 0) {
-          trackedConsumables.push({ name: aName, kind, uptimePct });
+      const reportDurationMs =
+        Number.isFinite(report.endTime) && report.endTime > report.startTime
+          ? report.endTime - report.startTime
+          : Math.max(0, ...fights.map((f) => f.endTimeMs));
+      const ciResp = await wclGraphQL<{
+        reportData?: {
+          report?: {
+            events?: {
+              data?: Array<{
+                fight?: number;
+                sourceID?: number;
+                auras?: CombatantAura[];
+              }>;
+            };
+          };
+        };
+      }>(endpointHost, token, combatantQuery, {
+        code,
+        fightIds: fights.map((f) => f.id),
+        endTime: Math.max(1000, reportDurationMs + 60000),
+      });
+
+      const ciByFight = new Map<number, Map<number, CombatantAura[]>>();
+      for (const ev of ciResp.reportData?.report?.events?.data ?? []) {
+        const fid = Number(ev.fight);
+        const sid = Number(ev.sourceID);
+        if (!Number.isFinite(fid) || !Number.isFinite(sid)) continue;
+        let fMap = ciByFight.get(fid);
+        if (!fMap) {
+          fMap = new Map();
+          ciByFight.set(fid, fMap);
         }
+        fMap.set(sid, Array.isArray(ev.auras) ? ev.auras : []);
       }
-      // Pull individual buff uptimes for up to 40 players? Keep fast by using tracked report buffs
-      // plus checking source filter if <= 25 players? To stay within WCL rate limits cleanly,
-      // check `summary` composition/buffs per report in one GraphQL call:
-      void buffQuery;
-      for (const actor of actors) {
-        const actorFlasks = trackedConsumables.filter((c) => c.kind === 'flask');
-        const actorElixirs = trackedConsumables.filter((c) => c.kind === 'elixir');
-        const actorFoods = trackedConsumables.filter((c) => c.kind === 'food');
+
+      for (const f of fights) {
+        const fAuras = ciByFight.get(f.id) ?? new Map<number, CombatantAura[]>();
+        const uniquePlayerIds = Array.from(new Set(f.friendlyPlayers));
+        const players: FightConsumablesPlayer[] = uniquePlayerIds
+          .map((pid) => {
+            const actor = actorById.get(pid);
+            if (!actor) return null;
+            const rawAuras = fAuras.get(pid) ?? [];
+            const flasks = new Set<string>();
+            const elixirs = new Set<string>();
+            const foods = new Set<string>();
+            const worlds = new Set<string>();
+
+            for (const aura of rawAuras) {
+              if (!aura || typeof aura !== 'object') continue;
+              const rawId =
+                typeof aura.ability === 'number'
+                  ? aura.ability
+                  : typeof aura.abilityGameID === 'number'
+                    ? aura.abilityGameID
+                    : null;
+              const bName =
+                (typeof aura.name === 'string' ? aura.name.trim() : '') ||
+                (rawId !== null ? abilityNameById.get(rawId) ?? '' : '') ||
+                '';
+              const kind = classifyConsumableBuff(bName);
+              if (kind === 'flask') flasks.add(bName);
+              else if (kind === 'elixir') elixirs.add(bName);
+              else if (kind === 'food') foods.add('Well Fed');
+              else if (kind === 'world') worlds.add(bName);
+            }
+
+            return {
+              name: actor.name,
+              className: actor.className,
+              hasFlask: flasks.size > 0,
+              flaskNames: Array.from(flasks),
+              hasElixir: elixirs.size > 0,
+              elixirNames: Array.from(elixirs),
+              hasFood: foods.size > 0,
+              foodNames: Array.from(foods),
+              hasWorldBuff: worlds.size > 0,
+              worldBuffNames: Array.from(worlds),
+            };
+          })
+          .filter((p): p is FightConsumablesPlayer => p !== null)
+          .sort((a, b) => a.name.localeCompare(b.name));
+
         consumables.push({
-          name: actor.name,
-          className: actor.className,
-          hasFlask: actorFlasks.length > 0,
-          flaskName: actorFlasks[0]?.name ?? null,
-          flaskUptimePct: actorFlasks[0]?.uptimePct ?? 0,
-          hasElixir: actorElixirs.length > 0,
-          hasFood: actorFoods.length > 0,
-          buffs: trackedConsumables.slice(0, 8),
+          fightId: f.id,
+          fightName: f.name,
+          kill: f.kill,
+          players,
         });
       }
-    } catch {
-      // ignore optional consumable fetch errors
+    } catch (err) {
+      console.error('warcraftlogs-sync CombatantInfo error:', err);
     }
   }
 
@@ -480,11 +648,10 @@ async function syncSingleReport(params: {
       return null;
     };
 
-    const raidId = mapZoneNameToRaidId(zoneName);
     for (const f of fights) {
       if (!f.kill || f.friendlyPlayers.length === 0) continue;
       const recordedIso = new Date(report.startTime + f.endTimeMs).toISOString();
-      const attendees = f.friendlyPlayers
+      const attendees = Array.from(new Set(f.friendlyPlayers))
         .map((id) => actorById.get(id))
         .filter((a): a is ActorSummary => Boolean(a))
         .map((a) => {
@@ -501,6 +668,7 @@ async function syncSingleReport(params: {
           };
         });
 
+      const resolvedRaid = resolveEncounterRaidInfo(zoneName, f.name, attendees.length);
       const dedupeKey = `wcl:${report.code}:${f.id}`;
       const { data: ins, error: attErr } = await serviceClient
         .from('raid_attendance')
@@ -508,8 +676,8 @@ async function syncSingleReport(params: {
           {
             guild_id: guildId,
             week_id: findWeekId(recordedIso),
-            raid_id: raidId,
-            instance_name: zoneName || report.title,
+            raid_id: resolvedRaid.raidId,
+            instance_name: resolvedRaid.instanceName || report.title,
             encounter_name: f.name,
             member_count: attendees.length,
             attendees,
