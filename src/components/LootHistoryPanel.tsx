@@ -2,14 +2,11 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
-  Award,
   Check,
-  ExternalLink,
   FileSpreadsheet,
   Plus,
   Search,
   Sparkles,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -30,6 +27,7 @@ import type {
   SrWeek,
   WowClassId,
 } from '../types';
+import { CharacterProfileModal } from './CharacterProfileModal';
 
 export interface LootHistoryPanelProps {
   awards: LootAward[];
@@ -242,16 +240,6 @@ function formatShortDate(iso: string | null): string {
   });
 }
 
-function formatFullDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 function parseFlexibleDateToIso(raw: string | undefined): string {
   const trimmed = (raw ?? '').trim();
   if (!trimmed) return new Date().toISOString();
@@ -382,14 +370,6 @@ function getRaidIdByInstanceName(instanceName: string): string {
 function getClassColor(classId: WowClassId | null): string {
   if (!classId) return '#f2f3f5';
   return WOW_CLASSES[classId]?.color ?? '#f2f3f5';
-}
-
-function getSourceLabel(source: string): string {
-  if (!source) return 'Manual';
-  if (source === 'gargul_csv') return 'Gargul CSV';
-  if (source === 'gargul_json') return 'Gargul JSON';
-  if (source === 'manual') return 'Manual';
-  return source;
 }
 
 export function LootHistoryPanel({
@@ -1624,257 +1604,37 @@ export function LootHistoryPanel({
 
       {/* Character Loot History Modal */}
       {selectedCharacter && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => setSelectedSlug(null)}
-        >
-          <div
-            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#313338] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#3f4147] bg-[#2b2d31] px-5 py-4">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3
-                    className="text-lg font-bold"
-                    style={{ color: getClassColor(selectedCharacter.classId) }}
-                  >
-                    {selectedCharacter.name}
-                  </h3>
-                  {selectedCharacter.classId && (
-                    <span className="text-xs font-medium text-[#949ba4]">
-                      {WOW_CLASSES[selectedCharacter.classId].name}
-                    </span>
-                  )}
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                      selectedCharacter.bonusRoll > 0
-                        ? 'border-[#a855f7]/45 bg-[#a855f7]/15 text-[#d8b4fe]'
-                        : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1]'
-                    }`}
-                  >
-                    <Award size={11} />+{selectedCharacter.bonusRoll} BLP
-                  </span>
-                </div>
-                {selectedCharacter.blpReason && (
-                  <p className="text-[11px] text-[#949ba4]">
-                    Last BLP note: {selectedCharacter.blpReason}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const name = selectedCharacter.name;
-                      setSelectedSlug(null);
-                      openLogLootModal(name);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#5865f2] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4]"
-                  >
-                    <Plus size={12} />
-                    Log Loot
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSelectedSlug(null)}
-                  className="rounded-md p-1 text-[#949ba4] hover:bg-[#3f4147] hover:text-[#f2f3f5]"
-                  aria-label="Close modal"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Body */}
-            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-              {/* Category Breakdown */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-2">
-                  <div className="text-[11px] text-[#949ba4]">Total</div>
-                  <div className="text-lg font-bold tabular-nums text-[#f2f3f5]">
-                    {selectedCharacterAwards.length}
-                  </div>
-                </div>
-                {CATEGORY_ORDER.map((cat) => {
-                  const meta = CATEGORY_META[cat];
-                  const count = selectedCharacterAwards.filter((a) => a.category === cat).length;
-                  return (
-                    <div
-                      key={cat}
-                      className="rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-2"
-                    >
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#b5bac1]">
-                        <span
-                          className="h-2 w-2 rounded-xs"
-                          style={{ backgroundColor: meta.color }}
-                        />
-                        {meta.label}
-                      </div>
-                      <div className="text-lg font-bold tabular-nums text-[#f2f3f5]">{count}</div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Officer Inline BLP Adjuster */}
-              {canEdit && (
-                <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#f2f3f5]">
-                      Adjust Bonus Roll (BLP)
-                    </span>
-                    {!selectedCharacter.bnetCharacterId && (
-                      <span className="text-[11px] text-[#eab308]">
-                        Requires Battle.net linked character
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={blpDraft}
-                      disabled={!selectedCharacter.bnetCharacterId || savingBlp}
-                      onChange={(e) => setBlpDraft(e.target.value)}
-                      className="w-24 rounded-md border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs tabular-nums text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none disabled:opacity-50"
-                      placeholder="0"
-                    />
-                    <input
-                      type="text"
-                      value={blpReasonDraft}
-                      disabled={!selectedCharacter.bnetCharacterId || savingBlp}
-                      onChange={(e) => setBlpReasonDraft(e.target.value)}
-                      className="min-w-[160px] flex-1 rounded-md border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none disabled:opacity-50"
-                      placeholder="Reason (optional)"
-                    />
-                    <button
-                      type="button"
-                      disabled={!selectedCharacter.bnetCharacterId || savingBlp}
-                      onClick={() => void handleSaveBlp()}
-                      className="rounded-md bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
-                    >
-                      {savingBlp ? 'Saving...' : 'Save BLP'}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {modalError && (
-                <div className="rounded-md border border-[#f23f42]/45 bg-[#f23f42]/10 px-3 py-2 text-xs text-[#fda4af]">
-                  {modalError}
-                </div>
-              )}
-              {modalSuccess && (
-                <div className="rounded-md border border-[#22c55e]/40 bg-[#22c55e]/10 px-3 py-2 text-xs text-[#86efac]">
-                  {modalSuccess}
-                </div>
-              )}
-
-              {/* Chronological Item History */}
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-[#949ba4]">
-                    Awarded Items ({selectedCharacterAwards.length})
-                  </h4>
-                  {hasActiveFilters && (
-                    <button
-                      type="button"
-                      onClick={() => setModalShowAllLoot((v) => !v)}
-                      className="text-[11px] font-medium text-[#949ba4] underline-offset-2 hover:text-[#f2f3f5] hover:underline"
-                    >
-                      {modalShowAllLoot
-                        ? 'Show active filter only'
-                        : `Show all loot (${selectedCharacter.awards.length})`}
-                    </button>
-                  )}
-                </div>
-
-                {selectedCharacterAwards.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/50 px-4 py-8 text-center text-xs text-[#949ba4]">
-                    No loot awarded{hasActiveFilters && !modalShowAllLoot ? ' matching active filters' : ''} yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#3f4147]/70 overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31]">
-                    {selectedCharacterAwards.map((award) => {
-                      const catMeta = CATEGORY_META[award.category] ?? CATEGORY_META.mainspec;
-                      const inst = award.instanceName?.trim() || findInstanceName(award.raidId);
-                      return (
-                        <div
-                          key={award.id}
-                          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-[#313338]/70"
-                        >
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {award.itemId ? (
-                                <a
-                                  href={`https://www.wowhead.com/forever/item=${award.itemId}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-semibold text-[#f2f3f5] hover:text-[#d8b4fe] hover:underline"
-                                >
-                                  {award.itemName}
-                                  <ExternalLink size={11} className="text-[#949ba4]" />
-                                </a>
-                              ) : (
-                                <span className="font-semibold text-[#f2f3f5]">
-                                  {award.itemName}
-                                </span>
-                              )}
-                              <span
-                                className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.pillClass}`}
-                              >
-                                {catMeta.label}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#949ba4]">
-                              {award.bossName && <span>{award.bossName}</span>}
-                              {award.bossName && inst && <span>·</span>}
-                              {inst && <span>{inst}</span>}
-                              {(award.bossName || inst) && <span>·</span>}
-                              <span>{normalizeSlotCategory(award.slot)}</span>
-                              {award.source && award.source !== 'manual' && (
-                                <>
-                                  <span>·</span>
-                                  <span className="text-[#b5bac1]">
-                                    {getSourceLabel(award.source)}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className="tabular-nums text-[11px] text-[#b5bac1]">
-                              {formatFullDate(award.awardedAt)}
-                            </span>
-                            {canEdit && (
-                              <button
-                                type="button"
-                                disabled={deletingAwardId === award.id}
-                                onClick={() => void handleDeleteAwardClick(award)}
-                                className="rounded p-1 text-[#949ba4] hover:bg-[#f23f42]/15 hover:text-[#fda4af] disabled:opacity-40"
-                                title="Delete award"
-                                aria-label={`Delete ${award.itemName}`}
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <CharacterProfileModal
+          character={{
+            name: selectedCharacter.name,
+            slug: selectedCharacter.slug,
+            classId: selectedCharacter.classId,
+            bnetCharacterId: selectedCharacter.bnetCharacterId,
+            bonusRoll: selectedCharacter.bonusRoll,
+            blpReason: selectedCharacter.blpReason,
+            totalAwardsCount: selectedCharacter.awards.length,
+          }}
+          awards={selectedCharacterAwards}
+          canEdit={canEdit}
+          blpDraft={blpDraft}
+          blpReasonDraft={blpReasonDraft}
+          savingBlp={savingBlp}
+          deletingAwardId={deletingAwardId}
+          modalError={modalError}
+          modalSuccess={modalSuccess}
+          hasActiveFilters={hasActiveFilters}
+          modalShowAllLoot={modalShowAllLoot}
+          onToggleShowAllLoot={() => setModalShowAllLoot((v) => !v)}
+          onBlpDraftChange={setBlpDraft}
+          onBlpReasonDraftChange={setBlpReasonDraft}
+          onSaveBlp={handleSaveBlp}
+          onDeleteAward={handleDeleteAwardClick}
+          onOpenLogLoot={(name) => {
+            setSelectedSlug(null);
+            openLogLootModal(name);
+          }}
+          onClose={() => setSelectedSlug(null)}
+        />
       )}
 
       {/* + Log Loot Modal */}

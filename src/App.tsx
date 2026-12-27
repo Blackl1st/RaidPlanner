@@ -2638,6 +2638,9 @@ function GuildPlannerWorkspace({
       {effectiveActiveTab === 'roster' ? (
         <div className="flex-1">
           <RosterOverviewTab
+            guildId={guildProfile.id}
+            officerPasscode={officerPasscode}
+            isSupabaseConfigured={isSupabaseConfigured}
             raiders={raiders}
             raidSize={raidSize}
             readOnly={!canEdit}
