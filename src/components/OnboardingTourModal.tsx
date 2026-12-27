@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Home,
   LayoutGrid,
+  ScrollText,
   ShieldCheck,
   Sparkles,
   Users,
@@ -16,7 +17,7 @@ import {
 import { useState } from 'react';
 
 export type TourRole = 'raider' | 'officer';
-export type TourTargetTab = 'overview' | 'draft' | 'roster' | 'loot' | 'settings';
+export type TourTargetTab = 'overview' | 'draft' | 'roster' | 'loot' | 'logs' | 'settings';
 
 interface TourStep {
   title: string;
@@ -31,6 +32,7 @@ interface TourStep {
 interface OnboardingTourModalProps {
   isOpen: boolean;
   guildName: string;
+  canEdit?: boolean;
   onClose: (markCompleted: boolean) => void;
   onNavigate: (tab: TourTargetTab, subTab?: 'sr' | 'history' | 'attendance') => void;
 }
@@ -54,7 +56,8 @@ const RAIDER_STEPS: TourStep[] = [
     icon: <Home size={20} className="text-[#5865f2]" />,
     points: [
       'See which raids are open this week, when SRs lock, and your live completion bar.',
-      'Check the Highest BLP leaderboard, Attendance leaders, and latest loot drops.',
+      'Check Highest BLP, 20-man Attendance leaders, latest loot drops, and active raid splits.',
+      'When enabled by officers, view the Parse (Best Perf. Avg) and 20m Consumables leaderboards right on Overview.',
       'Refreshing the page always brings you right back to the exact tab you were viewing.',
     ],
     actionLabel: 'Go to Overview',
@@ -74,13 +77,13 @@ const RAIDER_STEPS: TourStep[] = [
     actionSubTab: 'sr',
   },
   {
-    title: 'Loot History, BLP & Attendance',
+    title: 'Loot History, BLP & 20m Attendance',
     subtitle: 'Step 4 of 4 · Transparent guild loot',
     icon: <Sparkles size={20} className="text-[#23a559]" />,
     points: [
       'Click any character name in Loot History or Guild Roster to view their items and BLP.',
       'Attend the week’s raid with 0 loot to earn +10 BLP (used on SR items). Winning an SR resets BLP to 0.',
-      'Use the Attendance sub-tab to check synced boss-kill attendance snapshots.',
+      'Attendance tracks 20-man raid nights (any 20m boss kill that night counts as attended; 10m splits are excluded by default).',
     ],
     actionLabel: 'View Loot History',
     targetTab: 'loot',
@@ -91,44 +94,45 @@ const RAIDER_STEPS: TourStep[] = [
 const OFFICER_STEPS: TourStep[] = [
   {
     title: 'Auth, Ranks & Hourly Auto-Sync',
-    subtitle: 'Step 1 of 5 · Settings & Sync',
+    subtitle: 'Step 1 of 6 · Settings & Sync',
     icon: <ShieldCheck size={20} className="text-[#0074e0]" />,
     points: [
       'Open Settings & Sync in the top right — use Battle.net Only or Hybrid officer editing.',
       'Under Roster Sync, name your guild ranks (R0–R6) and click "All Ranks" to save them permanently.',
-      'Once saved, your WoW: Forever guild roster automatically refreshes every 60 minutes.',
+      'Your WoW: Forever guild roster automatically refreshes every hour on the hour.',
     ],
     actionLabel: 'Open Settings & Sync',
     targetTab: 'settings',
   },
   {
     title: 'Manage Roster, Alts & Non-Raiders',
-    subtitle: 'Step 2 of 5 · Guild Roster tab',
+    subtitle: 'Step 2 of 6 · Guild Roster tab',
     icon: <Users size={20} className="text-[#23a559]" />,
     points: [
       'Add player aliases (nicknames) so everyone is easy to find across Roster and Draft.',
       'Use "Set Main" on Battle.net-linked groups to auto-tag a player’s other characters as Alts.',
-      'Mark socials/banks as Non-Raider to exclude them from Auto-Balance, Loot History, and SR pings.',
+      'Mark socials/banks as Non-Raider to exclude them from Active Raiders, Auto-Balance, Loot History, SR pings, and WCL leaderboards.',
       'Click any character name to view their loot history and adjust BLP inline.',
     ],
     actionLabel: 'Go to Guild Roster',
     targetTab: 'roster',
   },
   {
-    title: 'Draft Splits & Raid-Helper Signups',
-    subtitle: 'Step 3 of 5 · Raid Draft tab',
+    title: 'Draft Splits & Raid-Helper Auto-Drafts',
+    subtitle: 'Step 3 of 6 · Raid Draft tab',
     icon: <LayoutGrid size={20} className="text-[#5865f2]" />,
     points: [
-      'Click "Signups" to paste a Raid-Helper event ID — match each Discord user once to remember forever.',
-      'Drag raiders into 10/20/40-man splits or click Auto-Balance. Alts are blocked from joining their main’s raid.',
-      'Rare tools (Hide Draft, History, Clear Draft, JSON, Reset Roster) live neatly inside the "More" menu.',
+      'Connect your Raid-Helper server API key in Integrations to auto-create drafts from upcoming events every 30 minutes.',
+      'Open "Signups" to link each Discord user to a character once — matches are remembered permanently.',
+      'Auto-Balance prioritizes Confirmed → Late → Tentative signups (skipping Absent, Bench, No-Response, and Non-Raiders) and blocks alts from joining their main’s raid.',
+      'Rare tools (Hide Draft, History, Clear Draft, JSON, Reset Roster) live inside the "More" menu.',
     ],
     actionLabel: 'Go to Raid Draft',
     targetTab: 'draft',
   },
   {
     title: 'Weekly Soft-Res & Automated Pings',
-    subtitle: 'Step 4 of 5 · Loot & Soft-Res tab',
+    subtitle: 'Step 4 of 6 · Loot & Soft-Res tab',
     icon: <Gavel size={20} className="text-purple-400" />,
     points: [
       'Toggle raids, max SRs, double-reserve, hard reserves, and hide-from-raiders per week.',
@@ -140,8 +144,20 @@ const OFFICER_STEPS: TourStep[] = [
     actionSubTab: 'sr',
   },
   {
+    title: 'WarcraftLogs, Parses & Consumables',
+    subtitle: 'Step 5 of 6 · Officer-only Logs tab',
+    icon: <ScrollText size={20} className="text-amber-400" />,
+    points: [
+      'Add your forever.warcraftlogs.com Client ID & Secret, Guild Name, and Server Slug in Settings → Integrations.',
+      'In the officer-only Logs tab, click "Sync Latest" to pull up to 20 recent reports, backup 20-man night attendance, per-boss Consumables (Flask / Elixir / Well Fed), and WCL Best Perf. Avg.',
+      'Toggle Parses and Consumables public to show leaderboards on Overview for raiders while keeping the Logs tab officer-only.',
+    ],
+    actionLabel: 'Open Logs Tab',
+    targetTab: 'logs',
+  },
+  {
     title: 'Desktop App, Addon & Discord',
-    subtitle: 'Step 5 of 5 · Settings → Integrations',
+    subtitle: 'Step 6 of 6 · Settings → Integrations',
     icon: <Download size={20} className="text-amber-400" />,
     points: [
       'Download the Windows Gargul Sync app and RaidPlannerSync.zip addon straight from Integrations.',
@@ -156,6 +172,7 @@ const OFFICER_STEPS: TourStep[] = [
 export function OnboardingTourModal({
   isOpen,
   guildName,
+  canEdit = false,
   onClose,
   onNavigate,
 }: OnboardingTourModalProps) {
@@ -253,12 +270,12 @@ export function OnboardingTourModal({
                   <div>
                     <div className="text-sm font-bold text-[#f2f3f5]">I&apos;m an Officer</div>
                     <p className="mt-1 text-[11px] leading-relaxed text-[#949ba4]">
-                      Sync the roster, draft splits with Raid-Helper, configure SR/BLP rules, and
-                      set up the Gargul desktop app.
+                      Sync the roster, draft splits with Raid-Helper, configure SR/BLP rules, check
+                      WarcraftLogs, and set up the Gargul desktop app.
                     </p>
                   </div>
                   <span className="mt-auto inline-flex items-center gap-1 pt-1 text-[11px] font-semibold text-[#6ee7a0]">
-                    5-step guide <ArrowRight size={12} />
+                    6-step guide <ArrowRight size={12} />
                   </span>
                 </button>
               </div>
@@ -297,7 +314,9 @@ export function OnboardingTourModal({
                   ))}
                 </ul>
 
-                {currentStep.targetTab && currentStep.actionLabel && (
+                {currentStep.targetTab &&
+                  currentStep.actionLabel &&
+                  (currentStep.targetTab !== 'logs' || canEdit) && (
                   <div>
                     <button
                       type="button"

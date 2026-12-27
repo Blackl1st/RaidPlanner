@@ -3297,6 +3297,7 @@ function GuildPlannerWorkspace({
       <OnboardingTourModal
         isOpen={showTourModal}
         guildName={guildProfile.name}
+        canEdit={canEdit}
         onClose={handleCloseTour}
         onNavigate={handleTourNavigate}
       />
