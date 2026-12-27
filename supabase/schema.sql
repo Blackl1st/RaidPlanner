@@ -4731,6 +4731,10 @@ GRANT EXECUTE ON FUNCTION public.update_raid_helper_settings(TEXT, TEXT, TEXT, T
 REVOKE ALL ON FUNCTION public.trigger_raid_helper_auto_sync() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.trigger_raid_helper_auto_sync() TO service_role;
 
+GRANT SELECT ON public.guild_secrets TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.raid_plans TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.raid_groups TO service_role;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
