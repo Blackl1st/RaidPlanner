@@ -531,8 +531,15 @@ export function OverviewTab({
             {rosterStats.active.length}
           </div>
           <div className="mt-0.5 text-[11px] text-[#949ba4] tabular-nums">
-            {rosterStats.mains.length} mains · {rosterStats.alts.length} alts ·{' '}
-            {rosterStats.nonRaiders.length} non-raiders
+            {rosterStats.mains.length} {rosterStats.mains.length === 1 ? 'main' : 'mains'} ·{' '}
+            {rosterStats.alts.length} {rosterStats.alts.length === 1 ? 'alt' : 'alts'}
+            {rosterStats.nonRaiders.length > 0 && (
+              <span className="text-[#7c828d]">
+                {' '}
+                ({rosterStats.nonRaiders.length} non-raider
+                {rosterStats.nonRaiders.length === 1 ? '' : 's'} excluded)
+              </span>
+            )}
           </div>
         </button>
 
