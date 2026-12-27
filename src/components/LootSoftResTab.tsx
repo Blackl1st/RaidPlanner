@@ -117,6 +117,7 @@ export function LootSoftResTab({
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (tab === 'history') return 'history';
     if (tab === 'attendance') return 'attendance';
+    if (tab === 'external') return 'external';
     return 'weekly';
   });
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
@@ -128,6 +129,32 @@ export function LootSoftResTab({
     if (typeof window === 'undefined') return null;
     return new URLSearchParams(window.location.search).get('week');
   });
+
+  // Persist active sub-tab (and selected SR week) in URL so refresh returns here
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('code') || url.searchParams.has('error')) return;
+    const paramValue =
+      subTab === 'weekly'
+        ? 'sr'
+        : subTab === 'history'
+          ? 'history'
+          : subTab === 'attendance'
+            ? 'attendance'
+            : 'external';
+    url.searchParams.set('tab', paramValue);
+    if (subTab === 'weekly' && activeWeekId) {
+      url.searchParams.set('week', activeWeekId);
+    } else if (subTab !== 'weekly') {
+      url.searchParams.delete('week');
+    }
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const curr = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== curr) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [subTab, activeWeekId]);
   const [reservesResponse, setReservesResponse] = useState<SrWeekReservesResponse | null>(null);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [lootAwards, setLootAwards] = useState<LootAward[]>([]);

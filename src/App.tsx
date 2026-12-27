@@ -333,12 +333,51 @@ function GuildPlannerWorkspace({
   const [activeTab, setActiveTab] = useState<'draft' | 'roster' | 'loot'>(() => {
     if (typeof window === 'undefined') return 'draft';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
-    if (tab === 'sr' || tab === 'softres' || tab === 'loot' || tab === 'history' || tab === 'attendance') {
+    if (
+      tab === 'sr' ||
+      tab === 'softres' ||
+      tab === 'loot' ||
+      tab === 'history' ||
+      tab === 'attendance' ||
+      tab === 'external'
+    ) {
       return 'loot';
     }
     if (tab === 'roster') return 'roster';
     return 'draft';
   });
+
+  // Persist active tab in URL query so refreshing returns to the same page
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    // Avoid altering query params mid-OAuth callback
+    if (url.searchParams.has('code') || url.searchParams.has('error')) return;
+    const currentTab = (url.searchParams.get('tab') ?? '').toLowerCase();
+
+    if (activeTab === 'draft') {
+      url.searchParams.delete('tab');
+      url.searchParams.delete('week');
+    } else if (activeTab === 'roster') {
+      url.searchParams.set('tab', 'roster');
+      url.searchParams.delete('week');
+    } else if (
+      currentTab !== 'sr' &&
+      currentTab !== 'softres' &&
+      currentTab !== 'loot' &&
+      currentTab !== 'history' &&
+      currentTab !== 'attendance' &&
+      currentTab !== 'external'
+    ) {
+      url.searchParams.set('tab', 'sr');
+    }
+
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const curr = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== curr) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [activeTab]);
   const [, setDraggingPayload] = useState<DragPayload | null>(null);
 
   // Preset rename / create UI
