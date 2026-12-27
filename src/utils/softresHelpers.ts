@@ -659,39 +659,137 @@ function parseSoftResCsv(csvText: string): {
   };
 }
 
+export interface SyntheticGargulOptions {
+  id?: string;
+  url?: string;
+  instances?: string[];
+  maxReservesPerPlayer?: number;
+  hardReserves?: Array<{ id: number; for?: string; note?: string }>;
+  hidden?: boolean;
+  raidStartsAt?: number;
+  note?: string | null;
+}
+
+const GARGUL_INSTANCE_SLUGS: Record<string, string> = {
+  'hyjal-summit': 'hyjalsummit',
+  'barrow-deeps': 'barrowdeeps',
+  'onyxias-lair': 'onyxiaslair',
+};
+
+export function toGargulInstanceSlug(raidId: string): string {
+  const key = raidId.trim().toLowerCase();
+  return GARGUL_INSTANCE_SLUGS[key] ?? key.replace(/[^a-z0-9]/g, '');
+}
+
 export function buildSyntheticGargulPayload(
   entries: SoftResEntry[],
   bonusRolls: Record<string, number> = {},
+  options: SyntheticGargulOptions = {},
 ): Record<string, unknown> {
   const byPlayer = new Map<
     string,
-    { name: string; class?: string; items: number[]; note?: string }
+    {
+      name: string;
+      class: string;
+      note: string | null;
+      items: Array<{ id: number; note: string; order: number }>;
+    }
   >();
 
-  for (const e of entries) {
-    if (!e.itemId) continue;
-    const key = e.playerName.trim().toLowerCase();
-    if (!key) continue;
-    const existing = byPlayer.get(key) ?? {
-      name: e.playerName.trim(),
-      ...(e.className ? { class: e.className.toUpperCase() } : {}),
-      items: [],
-      ...(e.note ? { note: e.note } : {}),
-    };
-    existing.items.push(e.itemId);
-    byPlayer.set(key, existing);
+  // Collect per-entry bonus rolls too so Native Soft-Res always populates bonusrolls
+  const mergedBonus = new Map<string, { name: string; bonus: number }>();
+  for (const [k, v] of Object.entries(bonusRolls)) {
+    if (typeof v === 'number' && v > 0) {
+      mergedBonus.set(k.trim().toLowerCase(), { name: k.trim(), bonus: Math.round(v) });
+    }
   }
 
-  const formattedBonusRolls: Record<string, number> = {};
-  for (const [k, v] of Object.entries(bonusRolls)) {
-    const match = byPlayer.get(k.toLowerCase());
-    formattedBonusRolls[match ? match.name : k] = v;
+  for (const e of entries) {
+    if (!e.itemId || !Number.isFinite(e.itemId)) continue;
+    const displayName = e.playerName.trim();
+    const key = displayName.toLowerCase();
+    if (!key) continue;
+
+    const existing = byPlayer.get(key) ?? {
+      name: displayName,
+      class: (e.className ?? 'warrior').trim().toLowerCase(),
+      note: null,
+      items: [],
+    };
+    existing.items.push({
+      id: Math.round(e.itemId),
+      note: (e.note ?? '').trim(),
+      order: existing.items.length,
+    });
+    byPlayer.set(key, existing);
+
+    if (typeof e.bonusRoll === 'number' && e.bonusRoll > 0) {
+      mergedBonus.set(key, { name: displayName, bonus: Math.round(e.bonusRoll) });
+    } else if (mergedBonus.has(key)) {
+      mergedBonus.set(key, {
+        name: displayName,
+        bonus: mergedBonus.get(key)!.bonus,
+      });
+    }
   }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const instances =
+    options.instances && options.instances.length > 0
+      ? options.instances.map(toGargulInstanceSlug)
+      : ['hyjalsummit'];
+
+  const raidLimits: Record<string, number> = {};
+  const disabledBosses: Record<string, number[]> = {};
+  for (const inst of instances) {
+    raidLimits[inst] = 0;
+    disabledBosses[inst] = [];
+  }
+
+  const maxReservesPerPlayer =
+    options.maxReservesPerPlayer ??
+    Math.max(
+      1,
+      ...Array.from(byPlayer.values()).map((p) => p.items.length),
+    );
+
+  const hardreserves = (options.hardReserves ?? [])
+    .filter((hr) => Number.isFinite(hr.id) && hr.id > 0)
+    .map((hr) => ({
+      id: Math.round(hr.id),
+      for: (hr.for ?? '').trim(),
+      note: (hr.note ?? '').trim(),
+    }));
+
+  const bonusrolls = Array.from(mergedBonus.values())
+    .filter((b) => b.bonus > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const code = (options.id ?? 'RPFOREVER').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'RPFOREVER';
 
   return {
-    metadata: { source: 'smilers-raid-planner' },
-    softreserves: Array.from(byPlayer.values()),
-    bonusrolls: formattedBonusRolls,
+    metadata: {
+      id: code,
+      url: options.url ?? `https://softres.it/raid/${code}`,
+      instances,
+      maxReservesPerPlayer,
+      raidLimits,
+      disabledBosses,
+      hidden: Boolean(options.hidden ?? false),
+      created_at: nowSec,
+      updated_at: nowSec,
+      raidStartsAt: options.raidStartsAt ?? nowSec,
+      lockedAt: null,
+      discordUrl: '',
+      note: options.note ?? null,
+      bonusrolls_reserved_only: false,
+      bonusrolls_consumed_on_use: false,
+    },
+    softreserves: Array.from(byPlayer.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+    hardreserves,
+    bonusrolls,
   };
 }
 
@@ -812,14 +910,26 @@ export async function exportGargulStringForRoster(
     nextPayload.softreserves = filteredList;
   }
 
-  if (normalizedTarget && basePayload.bonusrolls && typeof basePayload.bonusrolls === 'object' && !Array.isArray(basePayload.bonusrolls)) {
+  if (normalizedTarget && Array.isArray(basePayload.bonusrolls)) {
+    nextPayload.bonusrolls = (basePayload.bonusrolls as Array<Record<string, unknown>>).filter(
+      (b) => {
+        const name = String(b?.name ?? b?.player ?? b?.character ?? '')
+          .trim()
+          .toLowerCase();
+        return name.length > 0 && normalizedTarget.has(name);
+      },
+    );
+  } else if (normalizedTarget && basePayload.bonusrolls && typeof basePayload.bonusrolls === 'object' && !Array.isArray(basePayload.bonusrolls)) {
     const filteredBonus: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(basePayload.bonusrolls as Record<string, unknown>)) {
       if (normalizedTarget.has(k.trim().toLowerCase())) {
         filteredBonus[k] = v;
       }
     }
-    nextPayload.bonusrolls = filteredBonus;
+    nextPayload.bonusrolls = Object.entries(filteredBonus).map(([name, bonus]) => ({
+      name,
+      bonus: Number(bonus) || 0,
+    }));
   }
 
   const gargulString = await encodeGargulString(nextPayload);

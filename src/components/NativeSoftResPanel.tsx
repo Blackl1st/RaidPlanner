@@ -32,7 +32,10 @@ import type {
   SrWeek,
   SrWeekReservesResponse,
 } from '../types';
-import { exportGargulStringForRoster } from '../utils/softresHelpers';
+import {
+  buildSyntheticGargulPayload,
+  encodeGargulString,
+} from '../utils/softresHelpers';
 
 interface NativeSoftResPanelProps {
   guildName: string;
@@ -282,25 +285,45 @@ export function NativeSoftResPanel({
       const entries = reserves.map((r) => ({
         id: r.id,
         playerName: r.characterName,
-        className: WOW_CLASSES[r.classId]?.name,
+        className: WOW_CLASSES[r.classId]?.name?.toLowerCase() ?? r.classId,
         itemId: r.itemId,
         itemName: r.itemName,
         boss: r.bossName,
         slot: r.slot,
+        note: r.note ?? '',
         bonusRoll: blpByCharId.get(r.bnetCharacterId)?.bonusRoll ?? r.bonusRoll ?? 0,
       }));
-      const { gargulString, includedCount } = await exportGargulStringForRoster(
-        {
-          entries,
-          lootRules: { systemTitle: '', hardReserves: [], tieBreakerNote: '' },
-          externalLinks: [],
-        },
-        null,
+      const bonusRollMap: Record<string, number> = {};
+      for (const b of blpBalances) {
+        if (b.bonusRoll > 0) {
+          bonusRollMap[b.characterName] = b.bonusRoll;
+        }
+      }
+      const hardReserves = activeWeek.hardReservedItemIds.map((id) => {
+        const meta = activeWeek.hardReserveMeta[String(id)];
+        return {
+          id,
+          for: meta?.recipient ?? '',
+          note: meta?.note ?? '',
+        };
+      });
+      const startSec = Math.floor(
+        new Date(`${activeWeek.weekStart}T20:00:00Z`).getTime() / 1000,
       );
+      const payload = buildSyntheticGargulPayload(entries, bonusRollMap, {
+        id: activeWeek.id.replace(/-/g, '').slice(0, 8),
+        instances: activeWeek.enabledRaids,
+        maxReservesPerPlayer: activeWeek.maxReserves,
+        hardReserves,
+        hidden: activeWeek.hideReservesFromRaiders,
+        raidStartsAt: Number.isFinite(startSec) ? startSec : Math.floor(Date.now() / 1000),
+        note: `${guildName} — ${activeWeek.label}`,
+      });
+      const gargulString = await encodeGargulString(payload);
       await navigator.clipboard.writeText(gargulString);
       setCopiedGargul(true);
       setStatusMessage(
-        `Copied Gargul SR import string for ${includedCount} reserve(s) (including Bonus Rolls)!`,
+        `Copied Gargul v8 import string (${entries.length} SR${entries.length === 1 ? '' : 's'}, ${hardReserves.length} HR${hardReserves.length === 1 ? '' : 's'})!`,
       );
       setTimeout(() => setCopiedGargul(false), 2500);
     } catch (err) {
@@ -756,6 +779,50 @@ export function NativeSoftResPanel({
             )}
           </div>
 
+          {/* Visible Hard Reserves Summary */}
+          {activeWeek.hardReservedItemIds.length > 0 && (
+            <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs">
+              <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-amber-200">
+                <Lock size={13} />
+                Hard Reserved This Week (cannot be soft reserved)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeWeek.hardReservedItemIds.map((id) => {
+                  const meta = activeWeek.hardReserveMeta[String(id)];
+                  const itemLabel = meta?.itemName || `Item #${id}`;
+                  return (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1.5 rounded border border-amber-500/40 bg-[#1e1f22] px-2 py-1 text-[11px] text-amber-100"
+                    >
+                      <a
+                        href={`https://www.wowhead.com/forever/item=${id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium hover:underline"
+                      >
+                        {itemLabel}
+                      </a>
+                      {meta?.recipient && (
+                        <span className="text-[10px] text-amber-300/80">→ {meta.recipient}</span>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleHardReserve(id, itemLabel)}
+                          className="text-amber-300 hover:text-white"
+                          title="Remove Hard Reserve"
+                        >
+                          <X size={11} />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Player Battle.net Selection Card */}
           <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-xs">
             {!bnetStatus?.linked ? (
@@ -967,14 +1034,15 @@ export function NativeSoftResPanel({
                           <button
                             type="button"
                             onClick={() => void handleToggleHardReserve(item.id, item.name)}
-                            className={`rounded border p-1.5 ${
+                            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-semibold ${
                               isHr
-                                ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                                : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4] hover:text-amber-200'
+                                ? 'border-amber-500/60 bg-amber-500/25 text-amber-100'
+                                : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1] hover:border-amber-500/40 hover:text-amber-200'
                             }`}
                             title={isHr ? 'Remove Hard Reserve' : 'Hard Reserve this item'}
                           >
-                            <Lock size={12} />
+                            <Lock size={11} />
+                            {isHr ? 'Un-HR' : 'HR'}
                           </button>
                         )}
                         <button
