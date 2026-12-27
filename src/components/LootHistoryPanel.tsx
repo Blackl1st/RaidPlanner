@@ -181,13 +181,9 @@ const ALL_CATALOG_ITEMS: FlatForeverLootItem[] = (() => {
 })();
 
 function stripRealmSuffix(rawName: string): string {
-  const trimmed = rawName.trim().replace(/^["']|["']$/g, '');
-  if (!trimmed) return '';
-  const dashIdx = trimmed.indexOf('-');
-  if (dashIdx > 0 && !trimmed.includes(' ')) {
-    return trimmed.slice(0, dashIdx).trim();
-  }
-  return trimmed;
+  // WoW: Forever is realmless and uses Name Surname (hyphenated in slugs like "black-list").
+  // Only strip surrounding whitespace and quotes so surnames are never truncated.
+  return rawName.trim().replace(/^["']|["']$/g, '');
 }
 
 function toCharacterSlug(name: string): string {
@@ -821,9 +817,9 @@ export function LootHistoryPanel({
   }, [logItemSearch]);
 
   const rosterNameOptions = useMemo(() => {
-    return allCharacterSummaries
-      .map((c) => c.name)
-      .sort((a, b) => a.localeCompare(b));
+    return Array.from(new Set(allCharacterSummaries.map((c) => c.name))).sort((a, b) =>
+      a.localeCompare(b),
+    );
   }, [allCharacterSummaries]);
 
   const handleSort = (key: SortKey) => {

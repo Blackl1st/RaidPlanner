@@ -134,8 +134,9 @@ export function RosterOverviewTab({
     raw
       .trim()
       .toLowerCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9-]/g, '');
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
 
   const getAwardsForRaider = (r: Raider): LootAward[] => {
     const slug = toSlug(r.name);
