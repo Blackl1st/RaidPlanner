@@ -354,16 +354,10 @@
 
   <section class="card">
     <div class="card-title">Guild &amp; SavedVariables Config</div>
-    <div class="grid-2">
-      <label>
-        Supabase URL
-        <input id="supabaseUrl" type="text" placeholder="https://hskoqnufzjysevkwvkpd.supabase.co" />
-      </label>
-      <label>
-        Guild ID
-        <input id="guildId" type="text" placeholder="smilers" />
-      </label>
-    </div>
+    <label>
+      Guild ID
+      <input id="guildId" type="text" placeholder="smilers" />
+    </label>
 
     <label>
       Guild Sync Token
@@ -423,6 +417,11 @@
         <span>Local awards found</span>
         <span id="localCount" class="stat-num">0</span>
       </div>
+      <label class="toggle" style="flex-direction: row; font-size: 11px; color: #b5bac1;">
+        <input id="filterByWeekRaids" type="checkbox" />
+        Only selected week&apos;s raid(s)
+      </label>
+      <div id="filterMeta" class="hint" style="margin-top: -4px;">Matches enabled raids from the active SR week.</div>
       <button id="uploadBtn" class="btn-success" type="button">
         Upload Loot History Now
       </button>
@@ -444,12 +443,13 @@
     const api = window.raidPlannerApi;
 
     const els = {
-      supabaseUrl: document.getElementById('supabaseUrl'),
       guildId: document.getElementById('guildId'),
       syncToken: document.getElementById('syncToken'),
       gargulPath: document.getElementById('gargulPath'),
       autoUpload: document.getElementById('autoUpload'),
       pullOnLaunch: document.getElementById('pullOnLaunch'),
+      filterByWeekRaids: document.getElementById('filterByWeekRaids'),
+      filterMeta: document.getElementById('filterMeta'),
       detectBtn: document.getElementById('detectBtn'),
       browseBtn: document.getElementById('browseBtn'),
       saveBtn: document.getElementById('saveBtn'),
@@ -492,15 +492,21 @@
 
     function readFormConfig() {
       return {
-        supabaseUrl: els.supabaseUrl.value.trim(),
         guildId: els.guildId.value.trim(),
         syncToken: els.syncToken.value.trim(),
         gargulPath: els.gargulPath.value.trim(),
         autoUpload: els.autoUpload.checked,
         pullOnLaunch: els.pullOnLaunch.checked,
+        filterByWeekRaids: els.filterByWeekRaids.checked,
         selectedWeekId: els.weekSelect.value,
       };
     }
+
+    const RAID_LABELS = {
+      'hyjal-summit': 'Hyjal Summit',
+      'barrow-deeps': 'Barrow Deeps',
+      'onyxias-lair': "Onyxia's Lair",
+    };
 
     function updateWeekDropdown(weeks, selectedWeekId) {
       currentWeeks = Array.isArray(weeks) ? weeks : [];
@@ -577,6 +583,13 @@
           const bonus = res.week.blp_bonus_amount ?? 10;
           if (!res.week.blp_finalized_at) {
             els.finalizeBtn.textContent = `Finalize Week (+${bonus} BLP)`;
+          }
+          const raids = Array.isArray(res.week.enabled_raids) ? res.week.enabled_raids : [];
+          if (raids.length > 0 && els.filterMeta) {
+            const labels = raids.map((r) => RAID_LABELS[r] || r).join(', ');
+            els.filterMeta.textContent = els.filterByWeekRaids.checked
+              ? `Uploading only: ${labels}`
+              : 'Uploading all raids (filter off)';
           }
           els.weekMeta.textContent = copy
             ? `Copied ${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP (${res.encodedLength} chars)`
@@ -664,12 +677,21 @@
 
     async function init() {
       const cfg = await api.getConfig();
-      els.supabaseUrl.value = cfg.supabaseUrl || '';
       els.guildId.value = cfg.guildId || '';
       els.syncToken.value = cfg.syncToken || '';
       els.gargulPath.value = cfg.gargulPath || '';
       els.autoUpload.checked = cfg.autoUpload !== false;
       els.pullOnLaunch.checked = Boolean(cfg.pullOnLaunch);
+      els.filterByWeekRaids.checked = cfg.filterByWeekRaids !== false;
+
+      els.filterByWeekRaids.addEventListener('change', async () => {
+        await saveConfig();
+        if (els.filterMeta && !els.filterByWeekRaids.checked) {
+          els.filterMeta.textContent = 'Uploading all raids (filter off)';
+        } else {
+          await pullSr(false);
+        }
+      });
 
       const logEntries = await api.getLog();
       els.logList.innerHTML = '';

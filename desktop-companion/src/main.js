@@ -27,7 +27,14 @@ const DEFAULT_CONFIG = {
   gargulPath: '',
   autoUpload: true,
   pullOnLaunch: false,
+  filterByWeekRaids: true,
   selectedWeekId: '',
+};
+
+const RAID_LABELS = {
+  'hyjal-summit': 'Hyjal Summit',
+  'barrow-deeps': 'Barrow Deeps',
+  'onyxias-lair': "Onyxia's Lair",
 };
 
 const MAX_LOG_ENTRIES = 120;
@@ -452,22 +459,67 @@ async function uploadAwardsAction() {
 
   isUploading = true;
   try {
-    const awards = parseGargulFile(filePath);
-    if (awards.length === 0) {
+    const allAwards = parseGargulFile(filePath);
+    if (allAwards.length === 0) {
       pushLog('info', 'No eligible loot awards found in Gargul.lua.');
-      return { inserted: 0, skipped: 0, total_received: 0, localCount: 0 };
+      return { inserted: 0, skipped: 0, total_received: 0, localCount: 0, filteredOut: 0 };
     }
 
-    const res = await postGargulSync({
+    let awardsToSend = allAwards;
+    let filteredOut = 0;
+    let targetWeekId = config.selectedWeekId || undefined;
+
+    if (config.filterByWeekRaids !== false) {
+      const pullPayload = { action: 'pull_sr' };
+      if (targetWeekId) pullPayload.week_id = targetWeekId;
+      const weekRes = await postGargulSync(pullPayload);
+      const activeWeek = weekRes && weekRes.week ? weekRes.week : null;
+      const enabledRaids =
+        activeWeek && Array.isArray(activeWeek.enabled_raids)
+          ? activeWeek.enabled_raids.map((r) => String(r).toLowerCase())
+          : [];
+
+      if (activeWeek && activeWeek.id) {
+        targetWeekId = activeWeek.id;
+      }
+
+      if (enabledRaids.length > 0) {
+        const enabledSet = new Set(enabledRaids);
+        awardsToSend = allAwards.filter(
+          (a) => a.raid_id && enabledSet.has(String(a.raid_id).toLowerCase()),
+        );
+        filteredOut = allAwards.length - awardsToSend.length;
+        const raidNames = enabledRaids.map((r) => RAID_LABELS[r] || r).join(', ');
+        pushLog(
+          'info',
+          `Filtering loot to ${activeWeek.label || 'selected week'} (${raidNames}): ${awardsToSend.length} matched, ${filteredOut} skipped from other raids.`,
+        );
+        if (awardsToSend.length === 0) {
+          pushLog('info', `No awards in Gargul.lua matched ${raidNames}.`);
+          return {
+            inserted: 0,
+            skipped: 0,
+            total_received: 0,
+            localCount: allAwards.length,
+            filteredOut,
+          };
+        }
+      }
+    }
+
+    const uploadPayload = {
       action: 'upload_awards',
-      awards,
-    });
+      awards: awardsToSend,
+    };
+    if (targetWeekId) uploadPayload.week_id = targetWeekId;
+
+    const res = await postGargulSync(uploadPayload);
 
     pushLog(
       'success',
-      `Uploaded awards: ${res.inserted} new, ${res.skipped} skipped (${res.total_received} sent).`,
+      `Uploaded awards: ${res.inserted} new, ${res.skipped} duplicate${filteredOut > 0 ? `, ${filteredOut} filtered (other raids)` : ''}.`,
     );
-    return { ...res, localCount: awards.length };
+    return { ...res, localCount: allAwards.length, filteredOut };
   } catch (err) {
     pushLog('error', `Upload failed: ${err.message}`);
     throw err;
