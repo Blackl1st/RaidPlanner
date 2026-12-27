@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: RaidPlanner Sync |cff5865f2(Gargul Bridge)|r
+## Notes: Automatically imports weekly Soft-Reserves, Hard Reserves, and +10 Bonus Rolls from RaidPlanner Desktop Companion into Gargul.
+## Author: RaidPlanner
+## Version: 1.0.0
+## Dependencies: Gargul
+## SavedVariables: RaidPlannerSyncDB
+
+SyncData.lua
+RaidPlannerSync.lua

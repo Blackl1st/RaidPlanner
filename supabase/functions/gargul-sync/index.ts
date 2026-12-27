@@ -267,7 +267,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           lockedAt: null,
           discordUrl: '',
           note: `${guildRow?.name ?? guildId} — ${targetWeek.label}`,
-          bonusrolls_reserved_only: false,
+          bonusrolls_reserved_only: true,
           bonusrolls_consumed_on_use: false,
         },
         softreserves: Array.from(byPlayer.values()).sort((a, b) => a.name.localeCompare(b.name)),

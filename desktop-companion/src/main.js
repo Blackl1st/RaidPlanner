@@ -25,6 +25,7 @@ const DEFAULT_CONFIG = {
   guildId: 'smilers',
   syncToken: '',
   gargulPath: '',
+  addonPath: '',
   autoUpload: true,
   pullOnLaunch: false,
   filterByWeekRaids: true,
@@ -528,6 +529,67 @@ async function uploadAwardsAction() {
   }
 }
 
+function detectAddonPathFromGargul(gargulPath) {
+  if (!gargulPath) return '';
+  const match = /^(.+?\\_forever_)/i.exec(gargulPath);
+  if (match) {
+    return path.join(match[1], 'Interface', 'AddOns', 'RaidPlannerSync');
+  }
+  return '';
+}
+
+function escapeLuaString(str) {
+  return String(str ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
+}
+
+function writeAddonSyncData({ gargulString, week, reserveCount, hardReserveCount, bonusRollCount }) {
+  const crypto = require('crypto');
+  const addonDir =
+    (config.addonPath || '').trim() ||
+    detectAddonPathFromGargul(config.gargulPath) ||
+    'C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns\\RaidPlannerSync';
+
+  if (!fs.existsSync(addonDir)) {
+    fs.mkdirSync(addonDir, { recursive: true });
+  }
+  const bundledAddonDir = path.join(__dirname, '..', '..', 'wow-addon', 'RaidPlannerSync');
+  for (const fname of ['RaidPlannerSync.toc', 'RaidPlannerSync.lua']) {
+    const target = path.join(addonDir, fname);
+    const source = path.join(bundledAddonDir, fname);
+    if (!fs.existsSync(target) && fs.existsSync(source)) {
+      fs.copyFileSync(source, target);
+    }
+  }
+
+  const dataHash = crypto.createHash('sha256').update(gargulString).digest('hex').slice(0, 12);
+  const exportedAt = Math.floor(Date.now() / 1000);
+  const weekId = (week && week.id) || '';
+  const weekLabel = (week && week.label) || 'Active Week';
+
+  const lua = [
+    '-- Generated automatically by RaidPlanner Gargul Sync desktop app.',
+    'RaidPlannerSyncData = {',
+    `  weekId = "${escapeLuaString(weekId)}",`,
+    `  weekLabel = "${escapeLuaString(weekLabel)}",`,
+    `  dataHash = "${dataHash}",`,
+    `  exportedAt = ${exportedAt},`,
+    `  reserveCount = ${Number(reserveCount) || 0},`,
+    `  hardReserveCount = ${Number(hardReserveCount) || 0},`,
+    `  bonusRollCount = ${Number(bonusRollCount) || 0},`,
+    `  gargulString = "${escapeLuaString(gargulString)}",`,
+    '}',
+    '',
+  ].join('\n');
+
+  const outPath = path.join(addonDir, 'SyncData.lua');
+  fs.writeFileSync(outPath, lua, 'utf8');
+  return { outPath, addonDir, dataHash };
+}
+
 async function pullSrToClipboardAction(options = {}) {
   const weekId = typeof options.weekId === 'string' ? options.weekId : config.selectedWeekId;
   const copy = options.copy !== false;
@@ -537,6 +599,7 @@ async function pullSrToClipboardAction(options = {}) {
 
   const res = await postGargulSync(payload);
   let encodedLength = 0;
+  let addonWrittenPath = null;
 
   if (copy) {
     if (!res.gargul_payload) {
@@ -546,10 +609,25 @@ async function pullSrToClipboardAction(options = {}) {
     clipboard.writeText(importString);
     encodedLength = importString.length;
 
+    try {
+      const wrote = writeAddonSyncData({
+        gargulString: importString,
+        week: res.week,
+        reserveCount: res.reserve_count || 0,
+        hardReserveCount: res.hard_reserve_count || 0,
+        bonusRollCount: res.bonus_roll_count || 0,
+      });
+      addonWrittenPath = wrote.outPath;
+    } catch (err) {
+      pushLog('error', `Could not write RaidPlannerSync addon file: ${err.message}`);
+    }
+
     const weekLabel = (res.week && res.week.label) || 'Active Week';
     pushLog(
       'success',
-      `Copied SR string for "${weekLabel}" (${res.reserve_count || 0} SRs, ${res.hard_reserve_count || 0} HRs, ${res.bonus_roll_count || 0} BLP, ${encodedLength} chars).`,
+      addonWrittenPath
+        ? `Synced "${weekLabel}" to RaidPlannerSync addon + clipboard (${res.reserve_count || 0} SRs, ${res.hard_reserve_count || 0} HRs, ${res.bonus_roll_count || 0} BLP). Type /reload or /rpsync in WoW!`
+        : `Copied SR string for "${weekLabel}" (${res.reserve_count || 0} SRs, ${res.hard_reserve_count || 0} HRs, ${res.bonus_roll_count || 0} BLP, ${encodedLength} chars).`,
     );
   } else {
     pushLog(
@@ -568,6 +646,7 @@ async function pullSrToClipboardAction(options = {}) {
     bonus_roll_count: res.bonus_roll_count || 0,
     copied: copy,
     encodedLength,
+    addonWrittenPath,
   };
 }
 

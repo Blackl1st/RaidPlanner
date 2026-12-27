@@ -782,7 +782,7 @@ export function buildSyntheticGargulPayload(
       lockedAt: null,
       discordUrl: '',
       note: options.note ?? null,
-      bonusrolls_reserved_only: false,
+      bonusrolls_reserved_only: true,
       bonusrolls_consumed_on_use: false,
     },
     softreserves: Array.from(byPlayer.values()).sort((a, b) =>

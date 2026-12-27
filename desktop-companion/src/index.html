@@ -404,7 +404,7 @@
       </label>
       <div id="weekMeta" class="hint">Click Refresh or Copy to load guild SR weeks.</div>
       <button id="pullSrBtn" class="btn-primary" type="button" style="margin-top: auto;">
-        Copy Active SR String for Gargul
+        Sync SR to Gargul Addon + Copy
       </button>
     </section>
 
@@ -592,7 +592,9 @@
               : 'Uploading all raids (filter off)';
           }
           els.weekMeta.textContent = copy
-            ? `Copied ${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP (${res.encodedLength} chars)`
+            ? res.addonWrittenPath
+              ? `Synced to WoW addon + clipboard! (${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP) — /reload or /rpsync in WoW`
+              : `Copied ${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP (${res.encodedLength} chars)`
             : `${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP ready`;
         } else {
           els.weekMeta.textContent = 'No active SR week configured yet.';
