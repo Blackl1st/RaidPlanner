@@ -744,8 +744,24 @@ export function OfficerLockModal({
                     </div>
 
                     <div>
-                      <div className="mb-1.5 text-[11px] text-[#b5bac1]">
-                        Ranks to import (snapshot always saves all ranks):
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#b5bac1]">
+                        <span>Ranks to import (saved automatically · auto-syncs every 60 min):</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSyncRanksInput([...ALL_RANKS])}
+                            className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium text-[#dbdee1] hover:bg-[#383a40]"
+                          >
+                            All Ranks
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSyncRanksInput([])}
+                            className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium text-[#949ba4] hover:bg-[#383a40] hover:text-[#dbdee1]"
+                          >
+                            Clear
+                          </button>
+                        </div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {ALL_RANKS.map((rank) => {

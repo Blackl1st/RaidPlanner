@@ -17,6 +17,7 @@ import {
 } from '../_shared/bnet.ts';
 
 interface SyncRosterRequestBody {
+  scheduled?: unknown;
   guild_id?: unknown;
   passcode?: unknown;
   import_to_roster?: unknown;
@@ -26,6 +27,15 @@ interface SyncRosterRequestBody {
   guild_slug?: unknown;
   region?: unknown;
   namespace?: unknown;
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 interface GuildRow {
@@ -99,12 +109,92 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const guildId = normalizeGuildId(body.guild_id);
     const serviceClient = createServiceClient();
 
-    // Authorize via either (a) verified Battle.net officer JWT OR (b) valid guild passcode
-    let authorized = false;
-    let updatedByLabel = 'Officer';
+    // Check internal hourly cron trigger first (X-Cron-Secret matched against system_cron_secrets)
+    const cronSecretHeader = (
+      req.headers.get('X-Cron-Secret') ??
+      req.headers.get('x-cron-secret') ??
+      ''
+    ).trim();
+
+    let isCronAuthorized = false;
+    if (cronSecretHeader.length >= 16) {
+      const { data: secretRow } = await serviceClient
+        .from('system_cron_secrets')
+        .select('secret')
+        .eq('name', 'bnet_roster_sync')
+        .maybeSingle<{ secret: string }>();
+
+      if (secretRow?.secret && timingSafeEqual(cronSecretHeader, secretRow.secret)) {
+        isCronAuthorized = true;
+      } else {
+        return jsonResponse({ error: 'Invalid cron secret.' }, 403);
+      }
+    }
+
+    // Handle scheduled hourly sync across all guilds with Battle.net roster configured
+    if (isCronAuthorized && body.scheduled === true) {
+      const { data: guilds, error: listErr } = await serviceClient
+        .from('guilds')
+        .select('id, default_plan_id, bnet_guild_slug, bnet_import_ranks, bnet_min_level')
+        .not('bnet_guild_slug', 'is', null);
+
+      if (listErr) {
+        console.error('bnet-sync-roster cron guild list error:', listErr);
+        return jsonResponse({ error: 'Failed to load Battle.net-configured guilds.' }, 500);
+      }
+
+      const selfUrl = new URL(req.url).toString();
+      const results: Array<{ guild_id: string; ok: boolean; status: number; summary?: unknown; error?: string }> = [];
+
+      for (const g of (guilds ?? []) as Array<{
+        id: string;
+        default_plan_id: string | null;
+        bnet_guild_slug: string | null;
+        bnet_import_ranks: number[] | null;
+        bnet_min_level: number | null;
+      }>) {
+        if (!g.bnet_guild_slug || !g.bnet_guild_slug.trim()) continue;
+        try {
+          const res = await fetch(selfUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Cron-Secret': cronSecretHeader,
+            },
+            body: JSON.stringify({
+              guild_id: g.id,
+              import_to_roster: true,
+              plan_id: g.default_plan_id ?? 'default',
+              import_ranks: Array.isArray(g.bnet_import_ranks) ? g.bnet_import_ranks : [0, 1, 3],
+              min_level: typeof g.bnet_min_level === 'number' ? g.bnet_min_level : 60,
+            }),
+          });
+          const payload = await res.json().catch(() => null);
+          results.push({
+            guild_id: g.id,
+            ok: res.ok,
+            status: res.status,
+            ...(res.ok ? { summary: payload } : { error: payload?.error ?? `HTTP ${res.status}` }),
+          });
+        } catch (err) {
+          results.push({
+            guild_id: g.id,
+            ok: false,
+            status: 500,
+            error: err instanceof Error ? err.message : 'Unexpected error',
+          });
+        }
+      }
+
+      return jsonResponse({ scheduled: true, count: results.length, results });
+    }
+
+    // Authorize via (a) verified cron secret, (b) verified Battle.net officer JWT, OR (c) valid guild passcode
+    let authorized = isCronAuthorized;
+    let updatedByLabel = isCronAuthorized ? 'Auto Roster Sync' : 'Officer';
 
     const authHeader = req.headers.get('Authorization');
-    if (authHeader && authHeader.trim().length > 0) {
+    if (!authorized && authHeader && authHeader.trim().length > 0) {
       const userClient = createUserClient(authHeader);
       const { data: userData, error: userError } = await userClient.auth.getUser();
       if (!userError && userData?.user) {
@@ -359,7 +449,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     // Update guild sync timestamp and bnet_guild_id (keep slug/region/namespace read-only)
-    const guildUpdate: { bnet_last_synced_at: string; bnet_guild_id?: number } = {
+    // Also persist chosen import ranks & min level when importing manually so they stick
+    const guildUpdate: {
+      bnet_last_synced_at: string;
+      bnet_guild_id?: number;
+      bnet_import_ranks?: number[];
+      bnet_min_level?: number;
+    } = {
       bnet_last_synced_at: syncedAt,
     };
     const isConfiguredGuildSlug =
@@ -367,6 +463,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
       normalizeGuildSlug(guildRow.bnet_guild_slug) === guildSlug;
     if (fetchedGuildId !== null && isConfiguredGuildSlug) {
       guildUpdate.bnet_guild_id = fetchedGuildId;
+    }
+    if (!isCronAuthorized && body.import_to_roster === true) {
+      if (Array.isArray(body.import_ranks)) {
+        const cleanedRanks = Array.from(
+          new Set(
+            body.import_ranks
+              .map((r) => Number(r))
+              .filter((r) => Number.isFinite(r) && r >= 0 && r <= 9)
+              .map((r) => Math.floor(r)),
+          ),
+        ).sort((a, b) => a - b);
+        if (cleanedRanks.length > 0) {
+          guildUpdate.bnet_import_ranks = cleanedRanks;
+        }
+      }
+      if (typeof body.min_level === 'number' && Number.isFinite(body.min_level)) {
+        guildUpdate.bnet_min_level = Math.max(1, Math.min(60, Math.floor(body.min_level)));
+      }
     }
 
     const { error: guildUpdateError } = await serviceClient
