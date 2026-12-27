@@ -1,15 +1,19 @@
 import {
   AlertTriangle,
   Award,
+  Bell,
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   Download,
   Eye,
   EyeOff,
+  Link2,
   Lock,
   Plus,
+  RefreshCw,
   Search,
   Settings2,
   ShieldCheck,
@@ -24,9 +28,11 @@ import {
   normalizeSlotCategory,
 } from '../data/foreverLootCatalog';
 import { WOW_CLASSES } from '../data/wowForever';
+import { getGuildRouteSlug } from '../lib/supabaseSync';
 import type {
   BlpBalance,
   BnetGuildStatus,
+  GuildProfile,
   HardReserveMetaEntry,
   NativeSoftReserve,
   SrWeek,
@@ -38,7 +44,10 @@ import {
 } from '../utils/softresHelpers';
 
 interface NativeSoftResPanelProps {
+  guildId: string;
   guildName: string;
+  guildProfile?: GuildProfile;
+  hasDiscordWebhook: boolean;
   weeks: SrWeek[];
   activeWeek: SrWeek | null;
   reservesResponse: SrWeekReservesResponse | null;
@@ -50,6 +59,20 @@ interface NativeSoftResPanelProps {
   error: string | null;
   onSelectWeek: (weekId: string) => void;
   onBnetSignIn: () => Promise<void>;
+  onSetWeekLockAt: (weekId: string, lockAt: string | null) => Promise<void>;
+  onCarryOverPrevious: (weekId: string) => Promise<number>;
+  onSendDiscordReminder: (weekId: string) => Promise<void>;
+  onSaveAutomation: (params: {
+    autoCreateEnabled?: boolean;
+    carryOverEnabled?: boolean;
+    discordRoleId?: string;
+    defaultLockDay?: number;
+    defaultLockTime?: string;
+    defaultEnabledRaids?: string[];
+    defaultMaxReserves?: number;
+    defaultAllowDouble?: boolean;
+    defaultHideReserves?: boolean;
+  }) => Promise<void>;
   onCreateWeek: (params: {
     label: string;
     weekStart: string;
@@ -104,8 +127,19 @@ function formatWeekLabel(dateIso: string): string {
   return `Week of ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 }
 
+function toDatetimeLocalValue(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function NativeSoftResPanel({
+  guildId,
   guildName,
+  guildProfile,
+  hasDiscordWebhook,
   weeks,
   activeWeek,
   reservesResponse,
@@ -117,6 +151,10 @@ export function NativeSoftResPanel({
   error,
   onSelectWeek,
   onBnetSignIn,
+  onSetWeekLockAt,
+  onCarryOverPrevious,
+  onSendDiscordReminder,
+  onSaveAutomation,
   onCreateWeek,
   onUpdateWeek,
   onDeleteWeek,
@@ -133,6 +171,18 @@ export function NativeSoftResPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [copiedGargul, setCopiedGargul] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [lockAtInput, setLockAtInput] = useState('');
+
+  // Guild Tuesday auto-reset & Discord reminder defaults
+  const [autoEnabled, setAutoEnabled] = useState(Boolean(guildProfile?.srAutoCreateEnabled));
+  const [autoCarryOver, setAutoCarryOver] = useState(guildProfile?.srCarryOverEnabled !== false);
+  const [autoRoleId, setAutoRoleId] = useState(guildProfile?.srDiscordRoleId ?? '');
+  const [autoLockDay, setAutoLockDay] = useState<number>(guildProfile?.srDefaultLockDay ?? 2);
+  const [autoLockTime, setAutoLockTime] = useState(guildProfile?.srDefaultLockTime ?? '20:00');
+  const [autoRaids, setAutoRaids] = useState<string[]>(
+    guildProfile?.srDefaultEnabledRaids ?? ['hyjal-summit', 'onyxias-lair'],
+  );
 
   // Officer panels
   const [showNewWeekForm, setShowNewWeekForm] = useState(false);
@@ -232,6 +282,18 @@ export function NativeSoftResPanel({
       return true;
     });
   }, [bossFilter, catalogItems, raidFilter, searchQuery, slotFilter]);
+
+  const directSrUrl = useMemo(() => {
+    if (typeof window === 'undefined' || !activeWeek) return '';
+    const slug = getGuildRouteSlug(guildId);
+    return `${window.location.origin}/g/${encodeURIComponent(slug)}?tab=sr&week=${encodeURIComponent(activeWeek.id)}`;
+  }, [activeWeek, guildId]);
+
+  const isWeekEffectivelyLocked = Boolean(
+    activeWeek &&
+      (activeWeek.locked ||
+        (activeWeek.lockAt && new Date().getTime() >= new Date(activeWeek.lockAt).getTime())),
+  );
 
   const activeWeekIndex = weeks.findIndex((w) => w.id === activeWeek?.id);
 
@@ -395,11 +457,82 @@ export function NativeSoftResPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {activeWeek && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (!directSrUrl) return;
+                await navigator.clipboard.writeText(directSrUrl);
+                setCopiedLink(true);
+                setStatusMessage(`Copied direct link: ${directSrUrl}`);
+                setTimeout(() => setCopiedLink(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+              title="Copy direct link to this week's Soft-Res page"
+            >
+              {copiedLink ? <Check size={13} className="text-[#6ee7a0]" /> : <Link2 size={13} />}
+              {copiedLink ? 'Copied Link!' : 'Copy SR Link'}
+            </button>
+          )}
           {activeWeek && canEdit && (
             <>
+              {hasDiscordWebhook && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setActionError(null);
+                    try {
+                      await onSendDiscordReminder(activeWeek.id);
+                      setStatusMessage('Sent Soft-Res reminder ping to Discord!');
+                    } catch (err) {
+                      setActionError(
+                        err instanceof Error ? err.message : 'Failed to send Discord reminder.',
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#5865f2]/50 bg-[#5865f2]/15 px-2.5 py-1.5 text-xs font-medium text-[#c9cdfb] hover:bg-[#5865f2]/25 disabled:opacity-45"
+                  title="Ping @raider role in Discord with the direct Soft-Res link"
+                >
+                  <Bell size={13} />
+                  Discord Ping
+                </button>
+              )}
+              {reserves.length === 0 && weeks.length > 1 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setActionError(null);
+                    try {
+                      const count = await onCarryOverPrevious(activeWeek.id);
+                      setStatusMessage(`Carried over ${count} soft reserve(s) from last week!`);
+                    } catch (err) {
+                      setActionError(
+                        err instanceof Error ? err.message : 'Failed to carry over SRs.',
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded border border-purple-500/45 bg-purple-500/15 px-2.5 py-1.5 text-xs font-medium text-purple-200 hover:bg-purple-500/25 disabled:opacity-45"
+                >
+                  <RefreshCw size={13} />
+                  Carry Over Last Week
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setShowWeekSettings((v) => !v)}
+                onClick={() => {
+                  setLockAtInput(toDatetimeLocalValue(activeWeek.lockAt));
+                  setAutoEnabled(Boolean(guildProfile?.srAutoCreateEnabled));
+                  setAutoCarryOver(guildProfile?.srCarryOverEnabled !== false);
+                  setAutoRoleId(guildProfile?.srDiscordRoleId ?? '');
+                  setAutoLockDay(guildProfile?.srDefaultLockDay ?? 2);
+                  setAutoLockTime(guildProfile?.srDefaultLockTime ?? '20:00');
+                  setAutoRaids(
+                    guildProfile?.srDefaultEnabledRaids ?? ['hyjal-summit', 'onyxias-lair'],
+                  );
+                  setShowWeekSettings((v) => !v);
+                }}
                 className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
               >
                 <Settings2 size={13} />
@@ -731,9 +864,156 @@ export function NativeSoftResPanel({
             </div>
           </div>
           <p className="text-[11px] text-[#949ba4]">
-            Tip: Click the <strong>Lock / HR</strong> icon on any item in the loot list below to
-            Hard Reserve it (blocks players from reserving it).
+            Tip: Click <strong>HR</strong> on any item in the loot list below to Hard Reserve it
+            (blocks players from reserving it).
           </p>
+
+          {/* Per-Week Auto-Lock Time */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#3f4147] pt-3">
+            <Clock size={13} className="text-[#5865f2]" />
+            <span className="font-semibold text-[#f2f3f5]">Auto-Lock at Raid Time:</span>
+            <input
+              type="datetime-local"
+              value={lockAtInput}
+              onChange={(e) => setLockAtInput(e.target.value)}
+              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-xs text-[#f2f3f5]"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setActionError(null);
+                try {
+                  const iso = lockAtInput ? new Date(lockAtInput).toISOString() : null;
+                  await onSetWeekLockAt(activeWeek.id, iso);
+                  setStatusMessage(iso ? 'Saved auto-lock raid time!' : 'Cleared auto-lock time.');
+                } catch (err) {
+                  setActionError(
+                    err instanceof Error ? err.message : 'Failed to save lock time.',
+                  );
+                }
+              }}
+              className="rounded bg-[#5865f2] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+            >
+              Save Lock Time
+            </button>
+            {activeWeek.lockAt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setLockAtInput('');
+                  await onSetWeekLockAt(activeWeek.id, null);
+                  setStatusMessage('Cleared auto-lock time.');
+                }}
+                className="rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] text-[#b5bac1] hover:text-white"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {/* Weekly Tuesday Auto-Create, Carry-Over & Discord @Role Ping */}
+          <div className="space-y-2 border-t border-[#3f4147] pt-3">
+            <div className="font-semibold text-[#f2f3f5]">
+              Tuesday Auto-Rollover &amp; Discord Ping
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#dbdee1]">
+              <label className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={autoEnabled}
+                  onChange={(e) => setAutoEnabled(e.target.checked)}
+                />
+                Auto-create new week every Tuesday
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={autoCarryOver}
+                  onChange={(e) => setAutoCarryOver(e.target.checked)}
+                />
+                Carry over previous week&apos;s Soft-Reserves
+              </label>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <input
+                type="text"
+                value={autoRoleId}
+                onChange={(e) => setAutoRoleId(e.target.value)}
+                placeholder="Discord Role ID for @Raider ping"
+                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
+              />
+              <select
+                value={autoLockDay}
+                onChange={(e) => setAutoLockDay(Number(e.target.value))}
+                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
+              >
+                <option value={2}>Locks Tuesday</option>
+                <option value={3}>Locks Wednesday</option>
+                <option value={4}>Locks Thursday</option>
+                <option value={5}>Locks Friday</option>
+                <option value={6}>Locks Saturday</option>
+                <option value={0}>Locks Sunday</option>
+                <option value={1}>Locks Monday</option>
+              </select>
+              <input
+                type="time"
+                value={autoLockTime}
+                onChange={(e) => setAutoLockTime(e.target.value)}
+                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[#949ba4]">Default Raids:</span>
+              {FOREVER_RAID_LOOT_CATALOG.map((r) => {
+                const checked = autoRaids.includes(r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() =>
+                      setAutoRaids((curr) =>
+                        curr.includes(r.id) ? curr.filter((x) => x !== r.id) : [...curr, r.id],
+                      )
+                    }
+                    className={`rounded border px-2 py-0.5 text-[10px] ${
+                      checked
+                        ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
+                        : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                    }`}
+                  >
+                    {checked ? '✓ ' : ''}
+                    {r.name}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setActionError(null);
+                try {
+                  await onSaveAutomation({
+                    autoCreateEnabled: autoEnabled,
+                    carryOverEnabled: autoCarryOver,
+                    discordRoleId: autoRoleId.trim(),
+                    defaultLockDay: autoLockDay,
+                    defaultLockTime: autoLockTime,
+                    defaultEnabledRaids: autoRaids.length > 0 ? autoRaids : ['hyjal-summit'],
+                  });
+                  setStatusMessage('Saved weekly Tuesday auto-rollover settings!');
+                } catch (err) {
+                  setActionError(
+                    err instanceof Error ? err.message : 'Failed to save automation settings.',
+                  );
+                }
+              }}
+              className="rounded bg-[#23a559] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1e8e4c] disabled:opacity-50"
+            >
+              Save Automation Settings
+            </button>
+          </div>
         </div>
       )}
 
@@ -770,6 +1050,25 @@ export function NativeSoftResPanel({
             {activeWeek.hardReservedItemIds.length > 0 && (
               <span className="rounded bg-amber-500/20 px-2 py-1 font-medium text-amber-200">
                 {activeWeek.hardReservedItemIds.length} Hard Reserved
+              </span>
+            )}
+            {activeWeek.lockAt && (
+              <span
+                className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium ${
+                  isWeekEffectivelyLocked
+                    ? 'bg-[#f23f42]/20 text-[#fda4af]'
+                    : 'bg-[#1e1f22] text-[#dbdee1]'
+                }`}
+              >
+                <Clock size={11} />
+                {isWeekEffectivelyLocked ? 'Auto-Locked' : 'Locks'}{' '}
+                {new Date(activeWeek.lockAt).toLocaleString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
               </span>
             )}
             {activeWeek.blpFinalizedAt && (
@@ -891,7 +1190,7 @@ export function NativeSoftResPanel({
                         className="inline-flex items-center gap-1.5 rounded border border-purple-500/40 bg-purple-500/15 px-2 py-1 text-[11px] text-purple-100"
                       >
                         <span>{r.itemName}</span>
-                        {!activeWeek.locked && (
+                        {!isWeekEffectivelyLocked && (
                           <button
                             type="button"
                             onClick={() => void onDeleteMyReserve(r.id)}
@@ -976,7 +1275,7 @@ export function NativeSoftResPanel({
                   const totalPicks = totalCountByItem.get(item.id) ?? 0;
                   const canReserveMore =
                     Boolean(activeChar) &&
-                    !activeWeek.locked &&
+                    !isWeekEffectivelyLocked &&
                     !isHr &&
                     myWeekReserves.length < activeWeek.maxReserves &&
                     (activeWeek.allowDoubleReserve || myPicks.length === 0);
@@ -1144,7 +1443,7 @@ export function NativeSoftResPanel({
                         </div>
                       </div>
 
-                      {(canEdit || (isMine && !activeWeek.locked)) && (
+                      {(canEdit || (isMine && !isWeekEffectivelyLocked)) && (
                         <button
                           type="button"
                           onClick={() =>

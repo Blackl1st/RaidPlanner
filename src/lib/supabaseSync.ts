@@ -119,6 +119,16 @@ interface DbGuildRow {
   bnet_min_level?: number | null;
   bnet_rank_labels?: Record<string, string> | null;
   bnet_last_synced_at?: string | null;
+  sr_auto_create_enabled?: boolean | null;
+  sr_carry_over_enabled?: boolean | null;
+  sr_discord_role_id?: string | null;
+  sr_default_lock_day?: number | null;
+  sr_default_lock_time?: string | null;
+  sr_default_timezone?: string | null;
+  sr_default_enabled_raids?: string[] | null;
+  sr_default_max_reserves?: number | null;
+  sr_default_allow_double?: boolean | null;
+  sr_default_hide_reserves?: boolean | null;
 }
 
 interface DbPlanRow {
@@ -394,6 +404,24 @@ export async function fetchCloudGuild(
         ? guildRow.bnet_rank_labels
         : {},
     bnetLastSyncedAt: guildRow.bnet_last_synced_at ?? null,
+    srAutoCreateEnabled: Boolean(guildRow.sr_auto_create_enabled),
+    srCarryOverEnabled: guildRow.sr_carry_over_enabled !== false,
+    srDiscordRoleId: guildRow.sr_discord_role_id ?? null,
+    srDefaultLockDay:
+      typeof guildRow.sr_default_lock_day === 'number'
+        ? guildRow.sr_default_lock_day
+        : 2,
+    srDefaultLockTime: guildRow.sr_default_lock_time || '20:00',
+    srDefaultTimezone: guildRow.sr_default_timezone || 'America/New_York',
+    srDefaultEnabledRaids: Array.isArray(guildRow.sr_default_enabled_raids)
+      ? guildRow.sr_default_enabled_raids
+      : ['hyjal-summit', 'onyxias-lair'],
+    srDefaultMaxReserves:
+      typeof guildRow.sr_default_max_reserves === 'number'
+        ? guildRow.sr_default_max_reserves
+        : 2,
+    srDefaultAllowDouble: guildRow.sr_default_allow_double !== false,
+    srDefaultHideReserves: guildRow.sr_default_hide_reserves !== false,
   };
 
   const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([

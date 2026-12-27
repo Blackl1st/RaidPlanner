@@ -23,6 +23,7 @@ interface DbSrWeekRow {
   hard_reserve_meta: Record<string, HardReserveMetaEntry> | null;
   hide_reserves_from_raiders: boolean;
   locked: boolean;
+  lock_at?: string | null;
   blp_bonus_amount: number;
   blp_finalized_at: string | null;
   created_by: string;
@@ -77,6 +78,7 @@ function mapWeek(r: DbSrWeekRow): SrWeek {
         : {},
     hideReservesFromRaiders: Boolean(r.hide_reserves_from_raiders),
     locked: Boolean(r.locked),
+    lockAt: r.lock_at ?? null,
     blpBonusAmount: typeof r.blp_bonus_amount === 'number' ? r.blp_bonus_amount : 10,
     blpFinalizedAt: r.blp_finalized_at ?? null,
     createdBy: r.created_by,
@@ -484,4 +486,86 @@ export async function fetchRaidAttendance(
     recordedAt: r.recorded_at,
     source: r.source ?? 'addon',
   }));
+}
+
+export async function rpcSetSrWeekLockAt(params: {
+  guildId: string;
+  passcode?: string;
+  weekId: string;
+  lockAt: string | null;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('set_sr_week_lock_at', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_week_id: params.weekId,
+    p_lock_at: params.lockAt,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function rpcCarryOverSrFromPreviousWeek(
+  guildId: string,
+  passcode: string,
+  targetWeekId: string,
+): Promise<number> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('carry_over_sr_from_previous_week', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_target_week_id: targetWeekId,
+  });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}
+
+export async function rpcSendSrDiscordReminder(
+  guildId: string,
+  passcode: string,
+  weekId: string,
+): Promise<number | null> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('send_sr_discord_reminder', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_week_id: weekId,
+  });
+  if (error) throw new Error(error.message);
+  return typeof data === 'number' ? data : null;
+}
+
+export async function rpcUpdateGuildSrAutomation(params: {
+  guildId: string;
+  passcode?: string;
+  autoCreateEnabled?: boolean;
+  carryOverEnabled?: boolean;
+  discordRoleId?: string;
+  defaultLockDay?: number;
+  defaultLockTime?: string;
+  defaultTimezone?: string;
+  defaultEnabledRaids?: string[];
+  defaultMaxReserves?: number;
+  defaultAllowDouble?: boolean;
+  defaultHideReserves?: boolean;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('update_guild_sr_automation', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_auto_create_enabled: params.autoCreateEnabled ?? null,
+    p_carry_over_enabled: params.carryOverEnabled ?? null,
+    p_discord_role_id: params.discordRoleId ?? null,
+    p_default_lock_day: params.defaultLockDay ?? null,
+    p_default_lock_time: params.defaultLockTime ?? null,
+    p_default_timezone: params.defaultTimezone ?? null,
+    p_default_enabled_raids: params.defaultEnabledRaids ?? null,
+    p_default_max_reserves: params.defaultMaxReserves ?? null,
+    p_default_allow_double: params.defaultAllowDouble ?? null,
+    p_default_hide_reserves: params.defaultHideReserves ?? null,
+  });
+  if (error) throw new Error(error.message);
 }

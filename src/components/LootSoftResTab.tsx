@@ -27,6 +27,7 @@ import {
   fetchRaidAttendance,
   fetchSrWeekReserves,
   fetchSrWeeks,
+  rpcCarryOverSrFromPreviousWeek,
   rpcCreateSrWeek,
   rpcDeleteLootAward,
   rpcDeleteMySoftReserve,
@@ -34,14 +35,18 @@ import {
   rpcFinalizeSrWeekBlp,
   rpcOfficerDeleteSoftReserve,
   rpcRecordLootAwards,
+  rpcSendSrDiscordReminder,
   rpcSetCharacterBlp,
+  rpcSetSrWeekLockAt,
   rpcSubmitMySoftReserve,
+  rpcUpdateGuildSrAutomation,
   rpcUpdateSrWeek,
 } from '../lib/softresApi';
 import type {
   BlpBalance,
   BnetGuildStatus,
   ExternalLinkItem,
+  GuildProfile,
   HardReserveMetaEntry,
   HardReserveRule,
   LootAward,
@@ -68,10 +73,12 @@ import { RaidAttendancePanel } from './RaidAttendancePanel';
 interface LootSoftResTabProps {
   guildId?: string;
   guildName?: string;
+  guildProfile?: GuildProfile;
   officerName?: string;
   officerPasscode?: string;
   bnetStatus?: BnetGuildStatus | null;
   onBnetSignIn?: () => Promise<void>;
+  onGuildProfileUpdated?: () => Promise<void>;
   config: SoftResConfig;
   raidGroups: RaidGroup[];
   raiderMap: Map<string, Raider>;
@@ -89,10 +96,12 @@ interface LootSoftResTabProps {
 export function LootSoftResTab({
   guildId = 'smilers',
   guildName = '<Smilers>',
+  guildProfile,
   officerName = 'Officer',
   officerPasscode = '',
   bnetStatus = null,
   onBnetSignIn,
+  onGuildProfileUpdated,
   config,
   raidGroups,
   raiderMap,
@@ -102,13 +111,22 @@ export function LootSoftResTab({
   onUpdateConfig,
   onPingMissingDiscord,
 }: LootSoftResTabProps) {
-  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'attendance' | 'external'>('weekly');
+  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'attendance' | 'external'>(() => {
+    if (typeof window === 'undefined') return 'weekly';
+    const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
+    if (tab === 'history') return 'history';
+    if (tab === 'attendance') return 'attendance';
+    return 'weekly';
+  });
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Native Weekly Soft-Res & WoWAudit Loot History state
   const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
-  const [activeWeekId, setActiveWeekId] = useState<string | null>(null);
+  const [activeWeekId, setActiveWeekId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('week');
+  });
   const [reservesResponse, setReservesResponse] = useState<SrWeekReservesResponse | null>(null);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [lootAwards, setLootAwards] = useState<LootAward[]>([]);
@@ -584,7 +602,10 @@ export function LootSoftResTab({
 
       {subTab === 'weekly' ? (
         <NativeSoftResPanel
+          guildId={guildId}
           guildName={guildName}
+          guildProfile={guildProfile}
+          hasDiscordWebhook={hasDiscordWebhook}
           weeks={srWeeks}
           activeWeek={activeWeek}
           reservesResponse={reservesResponse}
@@ -597,6 +618,46 @@ export function LootSoftResTab({
           onSelectWeek={(weekId) => setActiveWeekId(weekId)}
           onBnetSignIn={async () => {
             if (onBnetSignIn) await onBnetSignIn();
+          }}
+          onSetWeekLockAt={async (weekId, lockAt) => {
+            setSrBusy(true);
+            try {
+              await rpcSetSrWeekLockAt({ guildId, passcode: officerPasscode, weekId, lockAt });
+              await refreshNativeData(weekId);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onCarryOverPrevious={async (weekId) => {
+            setSrBusy(true);
+            try {
+              const count = await rpcCarryOverSrFromPreviousWeek(guildId, officerPasscode, weekId);
+              await refreshNativeData(weekId);
+              return count;
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onSendDiscordReminder={async (weekId) => {
+            setSrBusy(true);
+            try {
+              await rpcSendSrDiscordReminder(guildId, officerPasscode, weekId);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onSaveAutomation={async (params) => {
+            setSrBusy(true);
+            try {
+              await rpcUpdateGuildSrAutomation({
+                guildId,
+                passcode: officerPasscode,
+                ...params,
+              });
+              if (onGuildProfileUpdated) await onGuildProfileUpdated();
+            } finally {
+              setSrBusy(false);
+            }
           }}
           onCreateWeek={async (params) => {
             setSrBusy(true);

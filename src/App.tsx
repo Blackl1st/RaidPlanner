@@ -327,7 +327,15 @@ function GuildPlannerWorkspace({
   const [selectedPoolRaiderId, setSelectedPoolRaiderId] = useState<string | null>(
     null,
   );
-  const [activeTab, setActiveTab] = useState<'draft' | 'roster' | 'loot'>('draft');
+  const [activeTab, setActiveTab] = useState<'draft' | 'roster' | 'loot'>(() => {
+    if (typeof window === 'undefined') return 'draft';
+    const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
+    if (tab === 'sr' || tab === 'softres' || tab === 'loot' || tab === 'history' || tab === 'attendance') {
+      return 'loot';
+    }
+    if (tab === 'roster') return 'roster';
+    return 'draft';
+  });
   const [, setDraggingPayload] = useState<DragPayload | null>(null);
 
   // Preset rename / create UI
@@ -2440,10 +2448,12 @@ function GuildPlannerWorkspace({
           <LootSoftResTab
             guildId={guildProfile.id}
             guildName={guildProfile.name}
+            guildProfile={guildProfile}
             officerName={effectiveOfficerName}
             officerPasscode={officerPasscode}
             bnetStatus={bnetStatus}
             onBnetSignIn={handleBnetSignIn}
+            onGuildProfileUpdated={() => applyCloudGuild(true)}
             config={softresConfig}
             raidGroups={draftHiddenForViewer ? [] : raidGroups}
             raiderMap={raiderMap}

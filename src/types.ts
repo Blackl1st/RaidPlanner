@@ -176,6 +176,16 @@ export interface GuildProfile {
   bnetMinLevel?: number;
   bnetRankLabels?: Record<string, string>;
   bnetLastSyncedAt?: string | null;
+  srAutoCreateEnabled?: boolean;
+  srCarryOverEnabled?: boolean;
+  srDiscordRoleId?: string | null;
+  srDefaultLockDay?: number;
+  srDefaultLockTime?: string;
+  srDefaultTimezone?: string;
+  srDefaultEnabledRaids?: string[];
+  srDefaultMaxReserves?: number;
+  srDefaultAllowDouble?: boolean;
+  srDefaultHideReserves?: boolean;
 }
 
 export interface RaidPreset {
@@ -242,6 +252,7 @@ export interface SrWeek {
   hardReserveMeta: Record<string, HardReserveMetaEntry>;
   hideReservesFromRaiders: boolean;
   locked: boolean;
+  lockAt: string | null;
   blpBonusAmount: number;
   blpFinalizedAt: string | null;
   createdBy: string;
