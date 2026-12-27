@@ -1451,4 +1451,15 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_bnet_guild_status(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_bnet_guild_status(TEXT) TO anon, authenticated;
 
+-- Explicit service_role grants for Battle.net Edge Functions
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT, UPDATE ON public.guilds TO service_role;
+GRANT SELECT, UPDATE ON public.raid_plans TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.raiders TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.bnet_guild_roster TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.user_bnet_links TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_bnet_characters TO service_role;
+GRANT EXECUTE ON FUNCTION public._is_bnet_officer(TEXT, UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION public.verify_officer_passcode(TEXT, TEXT) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
