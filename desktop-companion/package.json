@@ -1,0 +1,45 @@
+{
+  "name": "raidplanner-gargul-sync",
+  "version": "1.0.0",
+  "description": "Bidirectional Windows tray companion app syncing RaidPlanner and Gargul v8.1.9",
+  "type": "commonjs",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test:parser": "node test-parser.js",
+    "sync:catalog": "node scripts/sync-catalog.js",
+    "build:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.blackl1st.raidplanner.gargulsync",
+    "productName": "RaidPlanner Gargul Sync",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RaidPlanner Gargul Sync"
+    }
+  }
+}

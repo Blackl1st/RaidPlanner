@@ -1,0 +1,2711 @@
+{
+  "16665": {
+    "name": "Tome of Tranquilizing Shot",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Quest / Misc"
+  },
+  "17064": {
+    "name": "Shard of the Scale",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Trinket"
+  },
+  "17067": {
+    "name": "Ancient Cornerstone Grimoire",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "17068": {
+    "name": "Deathbringer",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "17075": {
+    "name": "Vis'kag the Bloodletter",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "17078": {
+    "name": "Sapphiron Drape",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Back"
+  },
+  "18202": {
+    "name": "Eskhandar's Left Claw",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Weapon / Off-Hand"
+  },
+  "18203": {
+    "name": "Eskhandar's Right Claw",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Weapon / Off-Hand"
+  },
+  "18204": {
+    "name": "Eskhandar's Pelt",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Back"
+  },
+  "18205": {
+    "name": "Eskhandar's Collar",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Neck"
+  },
+  "18291": {
+    "name": "Schematic: Force Reactive Disk",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Engineering"
+  },
+  "18403": {
+    "name": "Dragonslayer's Signet",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Finger"
+  },
+  "18404": {
+    "name": "Onyxia Tooth Pendant",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Neck"
+  },
+  "18406": {
+    "name": "Onyxia Blood Talisman",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Neck"
+  },
+  "18813": {
+    "name": "Ring of Binding",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Finger"
+  },
+  "228162": {
+    "name": "Deceit",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "228165": {
+    "name": "Dragonslayer's Javelin",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "228166": {
+    "name": "Key to the Kingdom",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "266151": {
+    "name": "Twisted Bough of the World Tree",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Quest / Misc"
+  },
+  "266152": {
+    "name": "Bough of the World Tree",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Weapon / Off-Hand"
+  },
+  "269027": {
+    "name": "Sonya's Darkened Glaive",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Weapon / Off-Hand"
+  },
+  "272403": {
+    "name": "Valiant's Waistguard",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Waist"
+  },
+  "275985": {
+    "name": "Unsullied Owl Statuette",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Miscellaneous item"
+  },
+  "276786": {
+    "name": "Quel'Shalla, the Perfect Darkness",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Weapon / Off-Hand"
+  },
+  "277172": {
+    "name": "Corrupted Chillhowl Shard",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Quest / Misc"
+  },
+  "277174": {
+    "name": "Corrupted Dreadspinner Shard",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Quest / Misc"
+  },
+  "277175": {
+    "name": "Corrupted Tangleclaw Shard",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Quest / Misc"
+  },
+  "277178": {
+    "name": "Corrupted Sorrowful Shard",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Quest / Misc"
+  },
+  "277179": {
+    "name": "Corrupted Amethrax Shard",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Quest / Misc"
+  },
+  "278202": {
+    "name": "Dreampiercer",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278203": {
+    "name": "Moonwoven Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Legs"
+  },
+  "278204": {
+    "name": "Wildkeeper's Cord",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Waist"
+  },
+  "278205": {
+    "name": "Longwatch Handguards",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Hands"
+  },
+  "278206": {
+    "name": "Dreamcaller's Visage",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Head"
+  },
+  "278207": {
+    "name": "Ironoak Breastplate",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Chest"
+  },
+  "278208": {
+    "name": "Seed of Eternity",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Trinket"
+  },
+  "278209": {
+    "name": "Bandalar's Grasp",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278210": {
+    "name": "Moonwake Bands",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Wrist"
+  },
+  "278211": {
+    "name": "Grovewalker Treads",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Feet"
+  },
+  "278212": {
+    "name": "Mantle of the Greatstag",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Shoulder"
+  },
+  "278213": {
+    "name": "Stormroot Bindings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Wrist"
+  },
+  "278214": {
+    "name": "Rootbreaker Boots",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Feet"
+  },
+  "278215": {
+    "name": "Drape of the Black Thorn",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Back"
+  },
+  "278216": {
+    "name": "Bulwark of Lost Seasons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278217": {
+    "name": "Wyr'raendor, the Rotcleaver",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278218": {
+    "name": "Rumination",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278219": {
+    "name": "Featherstorm Longbow",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278220": {
+    "name": "Stormwraith's Talon",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278221": {
+    "name": "Eventide Blade",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278222": {
+    "name": "Beastbreaker",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278223": {
+    "name": "Fang of the Forlorn",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278224": {
+    "name": "Yjn'raathma, Sword of the Still Wind",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278226": {
+    "name": "Wand of Forgotten Wails",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278227": {
+    "name": "Dreadmire Hatchet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278228": {
+    "name": "Halberd of Regret",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278229": {
+    "name": "Soulrip Staff",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278236": {
+    "name": "Robe of Withered Boughs",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Chest"
+  },
+  "278237": {
+    "name": "Mask of Festering Madness",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Head"
+  },
+  "278238": {
+    "name": "Thornrot Treads",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Feet"
+  },
+  "278239": {
+    "name": "Grips of Fading Life",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Hands"
+  },
+  "278240": {
+    "name": "Rootbound Girdle",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Waist"
+  },
+  "278247": {
+    "name": "Hood of Twisted Renewal",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Head"
+  },
+  "278248": {
+    "name": "Leggings of Forgotten Duty",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Legs"
+  },
+  "278250": {
+    "name": "Sporebloom Bracers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Wrist"
+  },
+  "278251": {
+    "name": "Blightbark Hauberk",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Chest"
+  },
+  "278253": {
+    "name": "Fallen Grove Sabatons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Feet"
+  },
+  "278254": {
+    "name": "Footwraps of the Fallen Watch",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Feet"
+  },
+  "278255": {
+    "name": "Echoesworn Brigandine",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Chest"
+  },
+  "278256": {
+    "name": "Belt of Endless Marches",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Waist"
+  },
+  "278257": {
+    "name": "Spiritbound Wristguards",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Wrist"
+  },
+  "278258": {
+    "name": "Greathelm of the Colossus",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Head"
+  },
+  "278259": {
+    "name": "Phantom Commander Cloak",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Back"
+  },
+  "278260": {
+    "name": "Wraithfang Knives",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278263": {
+    "name": "Spritewing Mantle",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Shoulder"
+  },
+  "278264": {
+    "name": "Vaelorian's Clutches",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Hands"
+  },
+  "278266": {
+    "name": "Legionstriders",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Feet"
+  },
+  "278267": {
+    "name": "Legguards of the Last Stand",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Legs"
+  },
+  "278268": {
+    "name": "Girdle of Living Granite",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Waist"
+  },
+  "278269": {
+    "name": "Basaltus' Seal",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Finger"
+  },
+  "278270": {
+    "name": "Decayer's Drape",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Back"
+  },
+  "278271": {
+    "name": "Seed of Unreason",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Neck"
+  },
+  "278272": {
+    "name": "Belt of Restorative Gales",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Waist"
+  },
+  "278273": {
+    "name": "Roostkeeper's Visage",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Head"
+  },
+  "278274": {
+    "name": "Summitrider Footpads",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Feet"
+  },
+  "278275": {
+    "name": "Cuirass of the Broken Oath",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Chest"
+  },
+  "278277": {
+    "name": "Huntmaster's Gauntlets",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Hands"
+  },
+  "278278": {
+    "name": "Libram of the Wild Sky",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Relic"
+  },
+  "278280": {
+    "name": "Tempestwing Circlet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Head"
+  },
+  "278294": {
+    "name": "Dusksong Dungarees",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Legs"
+  },
+  "278295": {
+    "name": "Girdle of Soothing Winds",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Waist"
+  },
+  "278296": {
+    "name": "Aerieguard Breastplate",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Chest"
+  },
+  "278297": {
+    "name": "Thundercrest Pauldrons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Shoulder"
+  },
+  "278298": {
+    "name": "Skywarden Pendant",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Neck"
+  },
+  "278299": {
+    "name": "Robe of Veiled Stars",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Chest"
+  },
+  "278300": {
+    "name": "Astral Bindings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Wrist"
+  },
+  "278301": {
+    "name": "Phasewalkers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Feet"
+  },
+  "278302": {
+    "name": "Crown of the Crescent Hunt",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Head"
+  },
+  "278303": {
+    "name": "Shattering Star Girdle",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Waist"
+  },
+  "278304": {
+    "name": "Prism of Duality",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Trinket"
+  },
+  "278305": {
+    "name": "Wand of Pale Light",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278306": {
+    "name": "Moonstep Slippers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Feet"
+  },
+  "278307": {
+    "name": "Starshaper Vestments",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Chest"
+  },
+  "278308": {
+    "name": "Moonsplitter Cord",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Waist"
+  },
+  "278309": {
+    "name": "Starfall Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Legs"
+  },
+  "278310": {
+    "name": "Gauntlets of Lunar Resolve",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Hands"
+  },
+  "278311": {
+    "name": "Ring of Last Light",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Finger"
+  },
+  "278312": {
+    "name": "Frozen Shoulderpads",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Shoulder"
+  },
+  "278313": {
+    "name": "Cowl of Winter's Grace",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Head"
+  },
+  "278314": {
+    "name": "Chain of the Dark Elder",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Chest"
+  },
+  "278315": {
+    "name": "Helm of the Unbreakable",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Head"
+  },
+  "278316": {
+    "name": "Froststride Sabatons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Feet"
+  },
+  "278317": {
+    "name": "Shroud of Vitality",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Back"
+  },
+  "278318": {
+    "name": "Headdress of Enduring Faith",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Head"
+  },
+  "278319": {
+    "name": "Leggings of the White Summit",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Legs"
+  },
+  "278320": {
+    "name": "Waistband of Ala'ro",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Waist"
+  },
+  "278321": {
+    "name": "Snowdrift Bindings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Wrist"
+  },
+  "278322": {
+    "name": "Bearclaw Bracers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Wrist"
+  },
+  "278323": {
+    "name": "Great Bear's Mark",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Neck"
+  },
+  "278389": {
+    "name": "Wildweave Pants",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Legs"
+  },
+  "278390": {
+    "name": "Godhunter Grips",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Hands"
+  },
+  "278392": {
+    "name": "Grovemender's Cinch",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Waist"
+  },
+  "278393": {
+    "name": "Primeval Beast Girdle",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Waist"
+  },
+  "278394": {
+    "name": "Drake Root Pauldrons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Shoulder"
+  },
+  "278395": {
+    "name": "Band of the Bound Wyrm",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Finger"
+  },
+  "278405": {
+    "name": "Despair's End",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278407": {
+    "name": "Gloves of Flourishing Grace",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Hands"
+  },
+  "278408": {
+    "name": "Chaps of Faded Reverie",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Legs"
+  },
+  "278409": {
+    "name": "Ashleaf Treads",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Feet"
+  },
+  "278410": {
+    "name": "Spaulders of the King's Hunt",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Shoulder"
+  },
+  "278411": {
+    "name": "Legplates of Predatory Instinct",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Legs"
+  },
+  "278412": {
+    "name": "Cloak of the Unerring",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Back"
+  },
+  "278413": {
+    "name": "Mirewoven Mitts",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Hands"
+  },
+  "278414": {
+    "name": "Miststalker Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Legs"
+  },
+  "278416": {
+    "name": "Belt of Faded Steps",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Waist"
+  },
+  "278417": {
+    "name": "Helm of the Murkwatch",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Head"
+  },
+  "278418": {
+    "name": "Suffocating Gauntlets",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Hands"
+  },
+  "278419": {
+    "name": "Old Gloomlurker Eye",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Trinket"
+  },
+  "278420": {
+    "name": "Robe of Unseen Whispers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Chest"
+  },
+  "278421": {
+    "name": "Spaulders of Lost Paths",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Shoulder"
+  },
+  "278422": {
+    "name": "Gloomhide Chestguard",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Chest"
+  },
+  "278424": {
+    "name": "Girdle of the Drowned",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Waist"
+  },
+  "278425": {
+    "name": "Patient Terror Pauldrons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Shoulder"
+  },
+  "278426": {
+    "name": "Gloomrunner's Ring",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Finger"
+  },
+  "278427": {
+    "name": "Worldspine Maul",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278428": {
+    "name": "Cincture of Possession",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Waist"
+  },
+  "278429": {
+    "name": "Dreambound Husk",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Chest"
+  },
+  "278430": {
+    "name": "Rothide Handguards",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Hands"
+  },
+  "278431": {
+    "name": "Pauldrons of the Hollow God",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Shoulder"
+  },
+  "278432": {
+    "name": "Helm of the Empty Vessel",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Head"
+  },
+  "278433": {
+    "name": "Loop of Lingering Echoes",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Finger"
+  },
+  "278434": {
+    "name": "Specterskin Bracers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Wrist"
+  },
+  "278435": {
+    "name": "Bands of the Abyss",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Wrist"
+  },
+  "278436": {
+    "name": "Leggings of Borrowed Flesh",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Legs"
+  },
+  "278438": {
+    "name": "Soulwake Gauntlets",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Hands"
+  },
+  "278439": {
+    "name": "Monolith Sabatons",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Feet"
+  },
+  "278440": {
+    "name": "Totem of The Undergrove",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Relic"
+  },
+  "278441": {
+    "name": "Dreamless Sky Epaulets",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Shoulder"
+  },
+  "278442": {
+    "name": "Sunken Spaulders",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Shoulder"
+  },
+  "278443": {
+    "name": "Leggings of Ancient Council",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Legs"
+  },
+  "278444": {
+    "name": "Boots of Emerald Lightning",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Feet"
+  },
+  "278445": {
+    "name": "Vambraces of Bound Spirit",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Wrist"
+  },
+  "278446": {
+    "name": "Cloak of the Verdant Conclave",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Back"
+  },
+  "278447": {
+    "name": "Sacred Glade Talwar",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278448": {
+    "name": "Lucid Slumber Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Legs"
+  },
+  "278449": {
+    "name": "Tunic of the Restless",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Chest"
+  },
+  "278450": {
+    "name": "Phantomspeaker Mask",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Head"
+  },
+  "278451": {
+    "name": "Crown of Vigilance",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Head"
+  },
+  "278452": {
+    "name": "Warplate of Burden",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Chest"
+  },
+  "278453": {
+    "name": "Whisperchain Amulet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Neck"
+  },
+  "278454": {
+    "name": "Astralthorn Dagger",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278455": {
+    "name": "Footwraps of Serenity",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Feet"
+  },
+  "278456": {
+    "name": "Rootbinder's Boots",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Feet"
+  },
+  "278457": {
+    "name": "Starsong Circlet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Head"
+  },
+  "278458": {
+    "name": "Bracers of Natural Order",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Wrist"
+  },
+  "278459": {
+    "name": "Direclaw Greaves",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Feet"
+  },
+  "278460": {
+    "name": "Idol of the Wild Court",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Relic"
+  },
+  "278461": {
+    "name": "Secare'alas, Edge of Shattering Skies",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278463": {
+    "name": "Shriekstep Slippers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Feet"
+  },
+  "278464": {
+    "name": "Gloves of Bitter Service",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Hands"
+  },
+  "278473": {
+    "name": "Sky-Shorn Bracers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Wrist"
+  },
+  "278474": {
+    "name": "Legplates of Mourning",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Legs"
+  },
+  "278475": {
+    "name": "Gorget of Remorse",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Neck"
+  },
+  "278476": {
+    "name": "Bark of the Scale",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Trinket"
+  },
+  "278477": {
+    "name": "Sorlandris, Branch of a Thousand Shapes",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278478": {
+    "name": "Temerabor, Greatsword of Reckoning",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278480": {
+    "name": "Foreststalker Treads",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Feet"
+  },
+  "278481": {
+    "name": "Final Bloom Spaulders",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Shoulder"
+  },
+  "278486": {
+    "name": "Mortal King Legguards",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Legs"
+  },
+  "278487": {
+    "name": "Wild God's Favor",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Trinket"
+  },
+  "278488": {
+    "name": "Thaloruun, Crown of the Wild King",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Head"
+  },
+  "278495": {
+    "name": "King's Covenant",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Neck"
+  },
+  "278496": {
+    "name": "Starbreaker Gauntlets",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Hands"
+  },
+  "278497": {
+    "name": "Cord of Ancient Burden",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Waist"
+  },
+  "278498": {
+    "name": "Astraea's Promise",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Finger"
+  },
+  "278499": {
+    "name": "Kindred Bands",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Wrist"
+  },
+  "278500": {
+    "name": "Convergence Plate",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Chest"
+  },
+  "278501": {
+    "name": "Blackthorne Boots",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Feet"
+  },
+  "278502": {
+    "name": "Stillwind's Bindings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Wrist"
+  },
+  "278503": {
+    "name": "Boots of Hidden Tracks",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Feet"
+  },
+  "278504": {
+    "name": "Gharalis' Nightmare",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Neck"
+  },
+  "278505": {
+    "name": "Shackles of Lost Sisters",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Wrist"
+  },
+  "278506": {
+    "name": "Ring of Root and Star",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Finger"
+  },
+  "278507": {
+    "name": "Dream Prison Shackles",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Nythus the Dreambound",
+    "slot": "Wrist"
+  },
+  "278508": {
+    "name": "Last Seer's Handwraps",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Hands"
+  },
+  "278509": {
+    "name": "Vest of the Lightless Sky",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Chest"
+  },
+  "278510": {
+    "name": "Thunderwake Handguards",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Hands"
+  },
+  "278511": {
+    "name": "Kaldorei Resistance Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Legs"
+  },
+  "278513": {
+    "name": "Belt of Fallen Kingdoms",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Waist"
+  },
+  "278514": {
+    "name": "Shroud of Bygone Thrones",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Old Gloomlurker",
+    "slot": "Back"
+  },
+  "278519": {
+    "name": "Votive Ring",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Bandalar",
+    "slot": "Finger"
+  },
+  "278520": {
+    "name": "Moonscribe Trousers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Legs"
+  },
+  "278522": {
+    "name": "Footpads of the Sisterhood",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Feet"
+  },
+  "278524": {
+    "name": "Moon Guard Warhelm",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Head"
+  },
+  "278526": {
+    "name": "Pauldrons of Zin-Azshari",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Shoulder"
+  },
+  "278537": {
+    "name": "Great-Horn Gauntlets",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Hands"
+  },
+  "278538": {
+    "name": "Oath of Elune",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Neck"
+  },
+  "278539": {
+    "name": "Astral Veil",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Back"
+  },
+  "278540": {
+    "name": "Starlight Throwing Knives",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278541": {
+    "name": "Vest of Unshackled Beasts",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Chest"
+  },
+  "278542": {
+    "name": "Dreamsap Wristguards",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Wrist"
+  },
+  "278544": {
+    "name": "Wildfang Chainmail",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Elder Minderel",
+    "slot": "Chest"
+  },
+  "278545": {
+    "name": "Dawnbloom Bracers",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Wrist"
+  },
+  "278546": {
+    "name": "Shockseed Amulet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Neck"
+  },
+  "278547": {
+    "name": "Nighthunt Signet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Sylvestris Dusksong",
+    "slot": "Finger"
+  },
+  "278548": {
+    "name": "Sash of the Broodmother",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Waist"
+  },
+  "278549": {
+    "name": "Bracers of Royal Authority",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Wrist"
+  },
+  "278550": {
+    "name": "Regent's Veil",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Back"
+  },
+  "278551": {
+    "name": "Matron's Call",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278552": {
+    "name": "Grips of Influence",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Hands"
+  },
+  "278553": {
+    "name": "Prestor's Stride",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Legs"
+  },
+  "278555": {
+    "name": "Deepscar Knucklebreaker",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278556": {
+    "name": "Sayaadstep Sandals",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Feet"
+  },
+  "278607": {
+    "name": "Auroral Epaulets",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Shoulder"
+  },
+  "278608": {
+    "name": "Demonhide Harness",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Chest"
+  },
+  "278611": {
+    "name": "Legguards of Bitter Cold",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Legs"
+  },
+  "278613": {
+    "name": "Pit Lord Pauldrons",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Shoulder"
+  },
+  "278614": {
+    "name": "Strataspike",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278615": {
+    "name": "Crown of the Hollow Queen",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Head"
+  },
+  "278616": {
+    "name": "Winterhide Cinch",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Waist"
+  },
+  "278655": {
+    "name": "Felclaw Gauntlets",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Hands"
+  },
+  "278656": {
+    "name": "Snowrunners",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Feet"
+  },
+  "278657": {
+    "name": "Deepwell Armguards",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Wrist"
+  },
+  "278658": {
+    "name": "Crystalline Rampart",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278659": {
+    "name": "Webwoven Sash",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Waist"
+  },
+  "278660": {
+    "name": "Twin Fang Mantle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Shoulder"
+  },
+  "278661": {
+    "name": "Hexcalibur",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278662": {
+    "name": "Garb of Endless Gleam",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Chest"
+  },
+  "278663": {
+    "name": "Cabochon-Stitched Leggings",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Legs"
+  },
+  "278664": {
+    "name": "Gallowsbough",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278665": {
+    "name": "Riftbite",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278666": {
+    "name": "Crystalstring Hornbow",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278667": {
+    "name": "Sorrow's Reflection",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278668": {
+    "name": "The Tangleclaw",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278669": {
+    "name": "Blackmaw Chopper",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278670": {
+    "name": "Edge of Obsession",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278671": {
+    "name": "Parallax",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278678": {
+    "name": "Drazhuul, Harvester of Empires",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278685": {
+    "name": "Armplates of Dominion",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Wrist"
+  },
+  "278913": {
+    "name": "Umbrinoth's Heart",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Neck"
+  },
+  "278914": {
+    "name": "Crystalheart Skullcap",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Head"
+  },
+  "278915": {
+    "name": "Pauldrons of Shattered Summits",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Shoulder"
+  },
+  "278916": {
+    "name": "Waistguard of Hidden Splendor",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Waist"
+  },
+  "278917": {
+    "name": "Drape of the Black March",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Back"
+  },
+  "278918": {
+    "name": "Gemcutter's Grips",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Hands"
+  },
+  "278919": {
+    "name": "Pulsewalker Boots",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Feet"
+  },
+  "278920": {
+    "name": "Talusguard Legplates",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Legs"
+  },
+  "278921": {
+    "name": "Ring of Violet Diamonds",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Finger"
+  },
+  "278922": {
+    "name": "Legion Commander Mantle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Shoulder"
+  },
+  "278923": {
+    "name": "Grips of Tortured Worlds",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Hands"
+  },
+  "278924": {
+    "name": "Mooncrusher Handguards",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Hands"
+  },
+  "278925": {
+    "name": "Skullforged Pauldrons",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Shoulder"
+  },
+  "278926": {
+    "name": "Fallen World Girdle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Waist"
+  },
+  "278927": {
+    "name": "Purified Loop",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Finger"
+  },
+  "278928": {
+    "name": "Manaflow Bracers",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Wrist"
+  },
+  "278929": {
+    "name": "Moonmist Mask",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Head"
+  },
+  "278930": {
+    "name": "Stillwater Striders",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Feet"
+  },
+  "278931": {
+    "name": "Breastplate of the Drowned Moon",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Chest"
+  },
+  "278932": {
+    "name": "Undertow Legplates",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Legs"
+  },
+  "278933": {
+    "name": "Riptide Pendant",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Neck"
+  },
+  "278934": {
+    "name": "Dreadspun Legwraps",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Legs"
+  },
+  "278935": {
+    "name": "Scarletfang Vest",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Chest"
+  },
+  "278936": {
+    "name": "Mask of the Dreadmother",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Head"
+  },
+  "278937": {
+    "name": "Flickerstep Treads",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Feet"
+  },
+  "278938": {
+    "name": "Venomclasp Gauntlets",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Hands"
+  },
+  "278939": {
+    "name": "The Hanging Thread",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Trinket"
+  },
+  "278940": {
+    "name": "Circlet of Preserved Moments",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Head"
+  },
+  "278941": {
+    "name": "Songwood Grasps",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Hands"
+  },
+  "278942": {
+    "name": "Gravesilk Mantle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Shoulder"
+  },
+  "278943": {
+    "name": "Bracers of Elsewhere",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Wrist"
+  },
+  "278944": {
+    "name": "Waistguard of the Inexorable",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Waist"
+  },
+  "278945": {
+    "name": "The Uncertain Circle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Finger"
+  },
+  "278946": {
+    "name": "Deepburn Mantle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Shoulder"
+  },
+  "278947": {
+    "name": "Hands of the Ancestors",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Hands"
+  },
+  "278948": {
+    "name": "Destructive Bindings",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Wrist"
+  },
+  "278951": {
+    "name": "Darklash Girdle",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Waist"
+  },
+  "278956": {
+    "name": "Doomseer Breastplate",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Chest"
+  },
+  "278957": {
+    "name": "Buriza-Do Kyanon",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278958": {
+    "name": "Greatbear Legguards",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Legs"
+  },
+  "278959": {
+    "name": "Skyhowl Spaulder",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Shoulder"
+  },
+  "278960": {
+    "name": "Crown of the Blackmaw",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Head"
+  },
+  "278961": {
+    "name": "Earthshaker Sabatons",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Feet"
+  },
+  "278962": {
+    "name": "Omenfur Pelt",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Back"
+  },
+  "278963": {
+    "name": "Totem of Elders",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Relic"
+  },
+  "278964": {
+    "name": "Darlissa's Embrace",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Chest"
+  },
+  "278965": {
+    "name": "Lover's Guile",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Waist"
+  },
+  "278966": {
+    "name": "Footpads of Secret Trysts",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Feet"
+  },
+  "278967": {
+    "name": "Kilt of Eternal Devotion",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Legs"
+  },
+  "278968": {
+    "name": "Mantle of Desire",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Shoulder"
+  },
+  "278969": {
+    "name": "Idol of Primal Attraction",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Relic"
+  },
+  "278970": {
+    "name": "Legwraps of Gathering Flame",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Legs"
+  },
+  "278971": {
+    "name": "Gloves of Distant Self",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Hands"
+  },
+  "278972": {
+    "name": "Hood of Fractured Halls",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Head"
+  },
+  "278973": {
+    "name": "Warhide Vest",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Chest"
+  },
+  "278974": {
+    "name": "Dreadbound Sabatons",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Feet"
+  },
+  "278975": {
+    "name": "Inverted Stopwatch",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Trinket"
+  },
+  "278976": {
+    "name": "Footpads of Final Judgment",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Feet"
+  },
+  "278977": {
+    "name": "Nightwarden Bindings",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Wrist"
+  },
+  "278978": {
+    "name": "Bracers of Unending Watch",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Wrist"
+  },
+  "278979": {
+    "name": "Warden's Resolve",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Chest"
+  },
+  "278980": {
+    "name": "Hunter's Trophy",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Neck"
+  },
+  "278981": {
+    "name": "Signet of Darkhallow",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Finger"
+  },
+  "278985": {
+    "name": "Felbrand",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278986": {
+    "name": "Defiance Waistcord",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Waist"
+  },
+  "278987": {
+    "name": "Doomwarden Spaulders",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Shoulder"
+  },
+  "278988": {
+    "name": "Legionmaster's Handgrips",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Hands"
+  },
+  "278989": {
+    "name": "Worldbreaker Belt",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Waist"
+  },
+  "278990": {
+    "name": "Left Tusk of Umbrinoth",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Trinket"
+  },
+  "278991": {
+    "name": "Ancient Verdict",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Weapon / Off-Hand"
+  },
+  "278992": {
+    "name": "Barrow Bastion",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Weapon / Off-Hand"
+  },
+  "279024": {
+    "name": "Corrupted Chestguard of the Warden",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Token"
+  },
+  "279025": {
+    "name": "Corrupted Chestguard of the Sentinel",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Token"
+  },
+  "279026": {
+    "name": "Corrupted Chestguard of the Harbinger",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Token"
+  },
+  "279028": {
+    "name": "Corrupted Pauldrons of the Warden",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Token"
+  },
+  "279029": {
+    "name": "Corrupted Pauldrons of the Sentinel",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Token"
+  },
+  "279030": {
+    "name": "Corrupted Pauldrons of the Harbinger",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Kathris the Haunted",
+    "slot": "Token"
+  },
+  "279031": {
+    "name": "Corrupted Helm of the Warden",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Token"
+  },
+  "279032": {
+    "name": "Corrupted Helm of the Sentinel",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Token"
+  },
+  "279033": {
+    "name": "Corrupted Helm of the Harbinger",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Token"
+  },
+  "279034": {
+    "name": "Corrupted Gloves of the Warden",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Token"
+  },
+  "279035": {
+    "name": "Corrupted Gloves of the Sentinel",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Token"
+  },
+  "279036": {
+    "name": "Corrupted Gloves of the Harbinger",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Token"
+  },
+  "279037": {
+    "name": "Corrupted Leggings of the Warden",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Token"
+  },
+  "279038": {
+    "name": "Corrupted Leggings of the Sentinel",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Token"
+  },
+  "279039": {
+    "name": "Corrupted Leggings of the Harbinger",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Token"
+  },
+  "279040": {
+    "name": "Corrupted Boots of the Warden",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Token"
+  },
+  "279041": {
+    "name": "Corrupted Boots of the Sentinel",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Token"
+  },
+  "279042": {
+    "name": "Corrupted Boots of the Harbinger",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Tracker Stillwind",
+    "slot": "Token"
+  },
+  "279047": {
+    "name": "Black Court Bindings",
+    "raidId": "onyxias-lair",
+    "raidName": "Onyxia's Lair",
+    "bossName": "Onyxia",
+    "slot": "Wrist"
+  },
+  "279307": {
+    "name": "Pattern: Wild Leather Armor Kit",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Leatherworking pattern"
+  },
+  "279482": {
+    "name": "Mantle of Malignant Ascension",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Shoulder"
+  },
+  "279484": {
+    "name": "Shawl of the Seventh Vision",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Head"
+  },
+  "279485": {
+    "name": "Gloves of Unbound Thought",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Hands"
+  },
+  "279486": {
+    "name": "Dynastic Breastplate",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Ancient of Decay",
+    "slot": "Chest"
+  },
+  "279487": {
+    "name": "Shoulders of the First Priestess",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Anara Chillwind",
+    "slot": "Shoulder"
+  },
+  "279488": {
+    "name": "Nightsaber Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Legs"
+  },
+  "279489": {
+    "name": "Starcaller Cord",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Time-Lost Battalion",
+    "slot": "Waist"
+  },
+  "279490": {
+    "name": "Vanguard Greathelm",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Council of Thorns",
+    "slot": "Head"
+  },
+  "279491": {
+    "name": "Stagspeaker Sash",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Waist"
+  },
+  "279492": {
+    "name": "Boots of Gentle Rain",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Feet"
+  },
+  "279493": {
+    "name": "Chillhowl's Dominion",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Chillhowl",
+    "slot": "Hands"
+  },
+  "279494": {
+    "name": "Vambraces of Echoing Stone",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Amethrax",
+    "slot": "Wrist"
+  },
+  "279495": {
+    "name": "Leggings of Overwhelming Power",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Well of Sorrow",
+    "slot": "Legs"
+  },
+  "279496": {
+    "name": "Broodweaver's Sabatons",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Khalith the Dreadspinner",
+    "slot": "Feet"
+  },
+  "279497": {
+    "name": "Warbelt of the Wildlord",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Elder Tangleclaw",
+    "slot": "Waist"
+  },
+  "279498": {
+    "name": "Locket of Forbidden Love",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Ravus and Darlissa",
+    "slot": "Neck"
+  },
+  "279499": {
+    "name": "Paradox Band",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Del'lynar Songwood",
+    "slot": "Finger"
+  },
+  "279503": {
+    "name": "Talons of the Iron Raven",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Sonya Darkhallow",
+    "slot": "Hands"
+  },
+  "279511": {
+    "name": "Rootsilk Cuffs",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Wrist"
+  },
+  "279512": {
+    "name": "Ring of Feral Hunger",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Trash",
+    "slot": "Finger"
+  },
+  "279513": {
+    "name": "Dream's Divide",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Weapon / Off-Hand"
+  },
+  "279514": {
+    "name": "Springtide Sash",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Waist"
+  },
+  "279515": {
+    "name": "Howling Peak Helm",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Head"
+  },
+  "279516": {
+    "name": "Overgrowth Leggings",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Legs"
+  },
+  "279517": {
+    "name": "Frost Giant Belt",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Waist"
+  },
+  "279518": {
+    "name": "Nordrassil's Ward",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Finger"
+  },
+  "279519": {
+    "name": "Gift of Cenarius",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Trash",
+    "slot": "Armor"
+  },
+  "280205": {
+    "name": "Cloak of Wild Majesty",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Back"
+  },
+  "280206": {
+    "name": "Abysswalker Greathammer",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "Gharalis the Abyssal",
+    "slot": "Weapon / Off-Hand"
+  },
+  "280207": {
+    "name": "Amalgamation Splitter",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Weapon / Off-Hand"
+  },
+  "280208": {
+    "name": "Bracers of the Unmade King",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Wrist"
+  },
+  "280209": {
+    "name": "Gloves of Stolen Divinity",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Hands"
+  },
+  "280210": {
+    "name": "Ritualforged Breastplate",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Chest"
+  },
+  "280211": {
+    "name": "Bracers of Borrowed Power",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Wrist"
+  },
+  "280212": {
+    "name": "Band of Fallen Ambition",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Finger"
+  },
+  "280213": {
+    "name": "Darkened Apotheosis Signet",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Finger"
+  },
+  "280573": {
+    "name": "Right Tusk of Umbrinoth",
+    "raidId": "barrow-deeps",
+    "raidName": "Barrow Deeps",
+    "bossName": "Umbrinoth",
+    "slot": "Trinket"
+  },
+  "291869": {
+    "name": "Wild God's Blessing",
+    "raidId": "hyjal-summit",
+    "raidName": "Hyjal Summit",
+    "bossName": "The Wild King",
+    "slot": "Trinket"
+  }
+}

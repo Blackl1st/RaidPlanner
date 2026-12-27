@@ -53,12 +53,15 @@ import {
   rpcDeleteRaider,
   rpcDeleteRaidHistory,
   rpcDeleteRaidPreset,
+  rpcGenerateGuildSyncToken,
   rpcGetMyBnetGuildStatus,
   rpcHasDiscordWebhook,
+  rpcHasGuildSyncToken,
   rpcLogRaidHistory,
   rpcPostDiscordWebhook,
   rpcRenameRaidPreset,
   rpcReplaceEntirePlan,
+  rpcRevokeGuildSyncToken,
   rpcSaveRaidDraft,
   rpcSaveRaidGroups,
   rpcSaveSoftresConfig,
@@ -333,6 +336,8 @@ function GuildPlannerWorkspace({
   const [postingAllDiscord, setPostingAllDiscord] = useState(false);
   const [postedAllDiscord, setPostedAllDiscord] = useState(false);
   const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
+  const [hasSyncToken, setHasSyncToken] = useState(false);
+  const [syncTokenCreatedAt, setSyncTokenCreatedAt] = useState<string | null>(null);
 
   const [showImportExport, setShowImportExport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
@@ -525,6 +530,12 @@ function GuildPlannerWorkspace({
 
     void rpcHasDiscordWebhook(guildId).then((has) => {
       if (!cancelled) setHasDiscordWebhook(has);
+    });
+    void rpcHasGuildSyncToken(guildId).then((info) => {
+      if (!cancelled) {
+        setHasSyncToken(info.configured);
+        setSyncTokenCreatedAt(info.createdAt);
+      }
     });
 
     return () => {
@@ -790,6 +801,19 @@ function GuildPlannerWorkspace({
     },
     [applyCloudGuild, guildId, officerPasscode, refreshBnetStatus],
   );
+
+  const handleGenerateSyncToken = useCallback(async (): Promise<string> => {
+    const token = await rpcGenerateGuildSyncToken(guildId, officerPasscode);
+    setHasSyncToken(true);
+    setSyncTokenCreatedAt(new Date().toISOString());
+    return token;
+  }, [guildId, officerPasscode]);
+
+  const handleRevokeSyncToken = useCallback(async (): Promise<void> => {
+    await rpcRevokeGuildSyncToken(guildId, officerPasscode);
+    setHasSyncToken(false);
+    setSyncTokenCreatedAt(null);
+  }, [guildId, officerPasscode]);
 
   const runCloudWrite = useCallback(
     async (
@@ -2636,6 +2660,8 @@ function GuildPlannerWorkspace({
         syncError={syncError}
         localRaiderCount={raiders.length}
         hasDiscordWebhook={hasDiscordWebhook}
+        hasSyncToken={hasSyncToken}
+        syncTokenCreatedAt={syncTokenCreatedAt}
         authMode={effectiveAuthMode}
         isBnetOfficerEligible={isBnetOfficerEligible}
         bnetEditPaused={bnetEditPaused}
@@ -2654,6 +2680,8 @@ function GuildPlannerWorkspace({
         onBnetResumeEditing={handleResumeBnetEditing}
         onBnetSyncRoster={handleBnetSyncRoster}
         onSaveBnetSettings={handleSaveBnetSettings}
+        onGenerateSyncToken={handleGenerateSyncToken}
+        onRevokeSyncToken={handleRevokeSyncToken}
         onClose={() => setShowOfficerModal(false)}
         onUnlock={handleUnlockOfficer}
         onLock={handleLockOfficer}

@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';" />
+  <title>RaidPlanner Gargul Sync</title>
+  <style>
+    :root {
+      --bg-base: #1e1f22;
+      --bg-card: #2b2d31;
+      --bg-input: #1e1f22;
+      --border: #3f4147;
+      --text-primary: #f2f3f5;
+      --text-secondary: #b5bac1;
+      --text-muted: #949ba4;
+      --blurple: #5865f2;
+      --blurple-hover: #4752c4;
+      --green: #23a559;
+      --green-hover: #1a8847;
+      --danger: #da373c;
+      --warn: #f0b232;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #5865f2, #4752c4);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: #fff;
+      position: relative;
+    }
+
+    .brand-badge::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      border: 2px solid var(--bg-base);
+    }
+
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .status-pill.ok {
+      border-color: rgba(35, 165, 89, 0.5);
+      color: #79e2a4;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 180px;
+      gap: 8px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text-primary);
+      padding: 7px 9px;
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--blurple);
+    }
+
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .row > input,
+    .row > select {
+      flex: 1;
+    }
+
+    button {
+      border: none;
+      border-radius: 5px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #4e5058;
+      transition: background 0.12s ease, opacity 0.12s ease;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      background: #5d606a;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--blurple);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--blurple-hover);
+    }
+
+    .btn-success {
+      background: var(--green);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: var(--green-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #b82d31;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-top: 2px;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+
+    .toggle input {
+      appearance: none;
+      width: 34px;
+      height: 18px;
+      border-radius: 999px;
+      background: #4e5058;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .toggle input::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s ease;
+    }
+
+    .toggle input:checked {
+      background: var(--green);
+    }
+
+    .toggle input:checked::after {
+      transform: translateX(16px);
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .stat-num {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .log-card {
+      flex: 1;
+      min-height: 150px;
+    }
+
+    .log-list {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 8px;
+      overflow-y: auto;
+      max-height: 195px;
+      min-height: 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 11.5px;
+    }
+
+    .log-item {
+      display: flex;
+      gap: 8px;
+      word-break: break-word;
+    }
+
+    .log-time {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .log-info { color: var(--text-secondary); }
+    .log-success { color: #79e2a4; }
+    .log-warn { color: var(--warn); }
+    .log-error { color: #ff8e91; }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .config-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">RP</div>
+      <div>
+        <h1>RaidPlanner Gargul Sync</h1>
+        <div class="subtitle">WoW: Forever · Gargul v8.1.9 Companion</div>
+      </div>
+    </div>
+    <div id="statusPill" class="status-pill">Not scanned</div>
+  </header>
+
+  <section class="card">
+    <div class="card-title">Guild &amp; SavedVariables Config</div>
+    <div class="grid-2">
+      <label>
+        Supabase URL
+        <input id="supabaseUrl" type="text" placeholder="https://hskoqnufzjysevkwvkpd.supabase.co" />
+      </label>
+      <label>
+        Guild ID
+        <input id="guildId" type="text" placeholder="smilers" />
+      </label>
+    </div>
+
+    <label>
+      Guild Sync Token
+      <input id="syncToken" type="password" placeholder="Paste X-Guild-Sync-Token from RaidPlanner Admin" />
+    </label>
+
+    <label>
+      Gargul.lua Path
+      <div class="row">
+        <input id="gargulPath" type="text" placeholder="C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\...\SavedVariables\Gargul.lua" />
+        <button id="detectBtn" class="btn-sm" type="button">Auto-Detect</button>
+        <button id="browseBtn" class="btn-sm" type="button">Browse</button>
+      </div>
+    </label>
+
+    <div class="toggles">
+      <label class="toggle" style="flex-direction: row;">
+        <input id="autoUpload" type="checkbox" />
+        Auto-upload on /reload / logout
+      </label>
+      <label class="toggle" style="flex-direction: row;">
+        <input id="pullOnLaunch" type="checkbox" />
+        Pull &amp; copy SR on launch
+      </label>
+    </div>
+
+    <div class="config-footer">
+      <span class="hint">Closing this window hides it to the Windows system tray.</span>
+      <button id="saveBtn" class="btn-primary btn-sm" type="button">Save Config</button>
+    </div>
+  </section>
+
+  <div class="actions-grid">
+    <section class="card">
+      <div class="card-title">
+        <span>Website → Gargul</span>
+        <button id="refreshWeeksBtn" class="btn-sm" type="button" style="padding: 2px 7px; font-size: 10.5px;">Refresh</button>
+      </div>
+      <label>
+        Active Week
+        <select id="weekSelect">
+          <option value="">(Latest active week)</option>
+        </select>
+      </label>
+      <div id="weekMeta" class="hint">Click Refresh or Copy to load guild SR weeks.</div>
+      <button id="pullSrBtn" class="btn-primary" type="button" style="margin-top: auto;">
+        Copy Active SR String for Gargul
+      </button>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Gargul → Website</span>
+        <button id="rescanBtn" class="btn-sm" type="button" style="padding: 2px 7px; font-size: 10.5px;">Rescan</button>
+      </div>
+      <div class="stat-row">
+        <span>Local awards found</span>
+        <span id="localCount" class="stat-num">0</span>
+      </div>
+      <button id="uploadBtn" class="btn-success" type="button">
+        Upload Loot History Now
+      </button>
+      <button id="finalizeBtn" class="btn-danger btn-sm" type="button">
+        Finalize Week (+10 BLP)
+      </button>
+    </section>
+  </div>
+
+  <section class="card log-card">
+    <div class="card-title">
+      <span>Activity Log</span>
+      <span id="guildLabel" class="hint"></span>
+    </div>
+    <div id="logList" class="log-list"></div>
+  </section>
+
+  <script>
+    const api = window.raidPlannerApi;
+
+    const els = {
+      supabaseUrl: document.getElementById('supabaseUrl'),
+      guildId: document.getElementById('guildId'),
+      syncToken: document.getElementById('syncToken'),
+      gargulPath: document.getElementById('gargulPath'),
+      autoUpload: document.getElementById('autoUpload'),
+      pullOnLaunch: document.getElementById('pullOnLaunch'),
+      detectBtn: document.getElementById('detectBtn'),
+      browseBtn: document.getElementById('browseBtn'),
+      saveBtn: document.getElementById('saveBtn'),
+      weekSelect: document.getElementById('weekSelect'),
+      weekMeta: document.getElementById('weekMeta'),
+      refreshWeeksBtn: document.getElementById('refreshWeeksBtn'),
+      pullSrBtn: document.getElementById('pullSrBtn'),
+      rescanBtn: document.getElementById('rescanBtn'),
+      localCount: document.getElementById('localCount'),
+      uploadBtn: document.getElementById('uploadBtn'),
+      finalizeBtn: document.getElementById('finalizeBtn'),
+      logList: document.getElementById('logList'),
+      statusPill: document.getElementById('statusPill'),
+      guildLabel: document.getElementById('guildLabel'),
+    };
+
+    let currentWeeks = [];
+
+    function renderLogEntry(entry, prepend = true) {
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'log-time';
+      timeSpan.textContent = `[${entry.time}]`;
+      const msgSpan = document.createElement('span');
+      msgSpan.className = `log-${entry.level || 'info'}`;
+      msgSpan.textContent = entry.message;
+      div.appendChild(timeSpan);
+      div.appendChild(msgSpan);
+
+      if (prepend && els.logList.firstChild) {
+        els.logList.insertBefore(div, els.logList.firstChild);
+      } else {
+        els.logList.appendChild(div);
+      }
+      while (els.logList.children.length > 120) {
+        els.logList.removeChild(els.logList.lastChild);
+      }
+    }
+
+    function readFormConfig() {
+      return {
+        supabaseUrl: els.supabaseUrl.value.trim(),
+        guildId: els.guildId.value.trim(),
+        syncToken: els.syncToken.value.trim(),
+        gargulPath: els.gargulPath.value.trim(),
+        autoUpload: els.autoUpload.checked,
+        pullOnLaunch: els.pullOnLaunch.checked,
+        selectedWeekId: els.weekSelect.value,
+      };
+    }
+
+    function updateWeekDropdown(weeks, selectedWeekId) {
+      currentWeeks = Array.isArray(weeks) ? weeks : [];
+      els.weekSelect.innerHTML = '';
+
+      if (currentWeeks.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '(No SR weeks found)';
+        els.weekSelect.appendChild(opt);
+        return;
+      }
+
+      for (const w of currentWeeks) {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        const status = w.blp_finalized_at ? ' [Finalized]' : w.locked ? ' [Locked]' : '';
+        opt.textContent = `${w.label} (${w.week_start})${status}`;
+        els.weekSelect.appendChild(opt);
+      }
+
+      if (selectedWeekId && currentWeeks.some((w) => w.id === selectedWeekId)) {
+        els.weekSelect.value = selectedWeekId;
+      } else {
+        els.weekSelect.value = currentWeeks[0].id;
+      }
+      updateFinalizeLabel();
+    }
+
+    function updateFinalizeLabel() {
+      const selected = currentWeeks.find((w) => w.id === els.weekSelect.value);
+      if (selected && selected.blp_finalized_at) {
+        els.finalizeBtn.textContent = 'Week Already Finalized';
+        els.finalizeBtn.disabled = true;
+      } else {
+        els.finalizeBtn.textContent = 'Finalize Week (+10 BLP)';
+        els.finalizeBtn.disabled = false;
+      }
+    }
+
+    async function saveConfig() {
+      return api.saveConfig(readFormConfig());
+    }
+
+    async function scanLocal() {
+      const res = await api.scanLocalFile(els.gargulPath.value.trim());
+      if (res.ok) {
+        els.localCount.textContent = String(res.count);
+        els.statusPill.textContent = `Watching · ${res.count} awards`;
+        els.statusPill.className = 'status-pill ok';
+      } else {
+        els.localCount.textContent = '0';
+        els.statusPill.textContent = 'Gargul.lua not found';
+        els.statusPill.className = 'status-pill';
+      }
+    }
+
+    async function pullSr(copy = true) {
+      await saveConfig();
+      const btn = copy ? els.pullSrBtn : els.refreshWeeksBtn;
+      btn.disabled = true;
+      try {
+        const res = await api.pullSrToClipboard({
+          weekId: els.weekSelect.value || undefined,
+          copy,
+        });
+        if (!res.ok) {
+          els.weekMeta.textContent = res.error;
+          return;
+        }
+        els.guildLabel.textContent = res.guild_name ? `Guild: ${res.guild_name}` : '';
+        updateWeekDropdown(res.weeks, (res.week && res.week.id) || els.weekSelect.value);
+        if (res.week) {
+          const bonus = res.week.blp_bonus_amount ?? 10;
+          if (!res.week.blp_finalized_at) {
+            els.finalizeBtn.textContent = `Finalize Week (+${bonus} BLP)`;
+          }
+          els.weekMeta.textContent = copy
+            ? `Copied ${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP (${res.encodedLength} chars)`
+            : `${res.reserve_count} SRs · ${res.hard_reserve_count} HRs · ${res.bonus_roll_count} BLP ready`;
+        } else {
+          els.weekMeta.textContent = 'No active SR week configured yet.';
+        }
+        await saveConfig();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    els.saveBtn.addEventListener('click', async () => {
+      await saveConfig();
+      await scanLocal();
+    });
+
+    els.detectBtn.addEventListener('click', async () => {
+      const paths = await api.detectGargulPaths();
+      if (paths.length > 0) {
+        els.gargulPath.value = paths[0];
+        await saveConfig();
+        await scanLocal();
+      }
+    });
+
+    els.browseBtn.addEventListener('click', async () => {
+      const chosen = await api.browseGargulFile();
+      if (chosen) {
+        els.gargulPath.value = chosen;
+        await saveConfig();
+        await scanLocal();
+      }
+    });
+
+    els.rescanBtn.addEventListener('click', scanLocal);
+    els.refreshWeeksBtn.addEventListener('click', () => pullSr(false));
+    els.pullSrBtn.addEventListener('click', () => pullSr(true));
+
+    els.weekSelect.addEventListener('change', async () => {
+      updateFinalizeLabel();
+      await saveConfig();
+    });
+
+    els.uploadBtn.addEventListener('click', async () => {
+      await saveConfig();
+      els.uploadBtn.disabled = true;
+      try {
+        const res = await api.uploadAwards();
+        if (res.ok && typeof res.localCount === 'number') {
+          els.localCount.textContent = String(res.localCount);
+        }
+      } finally {
+        els.uploadBtn.disabled = false;
+      }
+    });
+
+    els.finalizeBtn.addEventListener('click', async () => {
+      const selected = currentWeeks.find((w) => w.id === els.weekSelect.value);
+      const label = selected ? selected.label : 'the selected week';
+      const confirmed = window.confirm(
+        `Finalize "${label}"?\n\nThis locks the week and updates BLP bonus rolls for all participants (resetting SR winners to 0 and boosting raiders with no loot).`,
+      );
+      if (!confirmed) return;
+
+      await saveConfig();
+      els.finalizeBtn.disabled = true;
+      try {
+        const res = await api.finalizeWeek(els.weekSelect.value);
+        if (res.ok) {
+          await pullSr(false);
+        }
+      } finally {
+        updateFinalizeLabel();
+      }
+    });
+
+    api.onLogUpdated((entry) => renderLogEntry(entry, true));
+    api.onLocalCountUpdated(({ count }) => {
+      els.localCount.textContent = String(count);
+      els.statusPill.textContent = `Watching · ${count} awards`;
+      els.statusPill.className = 'status-pill ok';
+    });
+
+    async function init() {
+      const cfg = await api.getConfig();
+      els.supabaseUrl.value = cfg.supabaseUrl || '';
+      els.guildId.value = cfg.guildId || '';
+      els.syncToken.value = cfg.syncToken || '';
+      els.gargulPath.value = cfg.gargulPath || '';
+      els.autoUpload.checked = cfg.autoUpload !== false;
+      els.pullOnLaunch.checked = Boolean(cfg.pullOnLaunch);
+
+      const logEntries = await api.getLog();
+      els.logList.innerHTML = '';
+      for (const entry of logEntries) {
+        renderLogEntry(entry, false);
+      }
+
+      await scanLocal();
+      if (cfg.syncToken) {
+        pullSr(false);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
