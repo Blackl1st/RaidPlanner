@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   CalendarPlus,
   Check,
+  ChevronDown,
   Cloud,
   CloudOff,
   Download,
@@ -10,11 +11,13 @@ import {
   Eye,
   EyeOff,
   Gavel,
+  HelpCircle,
   History,
   Home,
   LayoutGrid,
   Lock,
   Minus,
+  MoreHorizontal,
   Plus,
   Send,
   ShieldAlert,
@@ -30,6 +33,7 @@ import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
 import { LootSoftResTab } from './components/LootSoftResTab';
 import { OfficerLockModal } from './components/OfficerLockModal';
+import { OnboardingTourModal, type TourTargetTab } from './components/OnboardingTourModal';
 import { OverviewTab } from './components/OverviewTab';
 import { RaidGroupCard } from './components/RaidGroupCard';
 import { RaidHelperModal } from './components/RaidHelperModal';
@@ -403,6 +407,18 @@ function GuildPlannerWorkspace({
   const [hasRaidHelperApiKey, setHasRaidHelperApiKey] = useState(false);
   const [discordLinks, setDiscordLinks] = useState<DiscordUserLink[]>([]);
   const [showRaidHelperModal, setShowRaidHelperModal] = useState(false);
+  const [showMoreDraftMenu, setShowMoreDraftMenu] = useState(false);
+  const moreDraftMenuRef = useRef<HTMLDivElement | null>(null);
+  const [showTourModal, setShowTourModal] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.has('code') || sp.has('error')) return false;
+    try {
+      return localStorage.getItem('raidplanner_tour_done_v1') !== '1';
+    } catch {
+      return false;
+    }
+  });
   const [hasSyncToken, setHasSyncToken] = useState(false);
   const [syncTokenCreatedAt, setSyncTokenCreatedAt] = useState<string | null>(null);
   const [syncTokenLastUsedAt, setSyncTokenLastUsedAt] = useState<string | null>(null);
@@ -1075,16 +1091,42 @@ function GuildPlannerWorkspace({
     });
   };
 
-  const handleToggleEnableSoftres = () => {
-    if (!canEdit) return;
-    const nextEnable = !(guildProfile.enableSoftres !== false);
-    void handleUpdateGuildProfile(guildProfile.name, guildProfile.serverName, {
-      enableSoftres: nextEnable,
-    }).catch((err) => {
-      setSyncError(
-        err instanceof Error ? err.message : 'Failed to update Loot & Soft-Res visibility',
-      );
-    });
+  useEffect(() => {
+    if (!showMoreDraftMenu) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (moreDraftMenuRef.current && !moreDraftMenuRef.current.contains(e.target as Node)) {
+        setShowMoreDraftMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, [showMoreDraftMenu]);
+
+  const handleCloseTour = (markCompleted: boolean) => {
+    setShowTourModal(false);
+    if (markCompleted) {
+      try {
+        localStorage.setItem('raidplanner_tour_done_v1', '1');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const handleTourNavigate = (
+    tab: TourTargetTab,
+    subTab?: 'sr' | 'history' | 'attendance',
+  ) => {
+    if (tab === 'settings') {
+      setShowOfficerModal(true);
+      return;
+    }
+    if (tab === 'loot' && subTab) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', subTab);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    setActiveTab(tab);
   };
 
   const handlePushLocalToCloud = async () => {
@@ -2307,72 +2349,18 @@ function GuildPlannerWorkspace({
             </div>
           </div>
 
-          {/* Raid Size + Group Split Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded border border-[#3f4147] bg-[#1e1f22] p-0.5">
-              {([10, 20, 40] as RaidSize[]).map((size) => {
-                const meta = RAID_SIZE_META[size];
-                const active = raidSize === size;
-                return (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={!canEdit}
-                    onClick={() => handleChangeRaidSize(size)}
-                    className={`rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-default ${
-                      active
-                        ? 'bg-[#5865f2] font-semibold text-white'
-                        : 'text-[#b5bac1] hover:text-[#f2f3f5] disabled:hover:text-[#b5bac1]'
-                    }`}
-                    title={`${meta.label} (${meta.exampleRaid}) — ${meta.parties} parties of 5`}
-                  >
-                    {size}-Man
-                  </button>
-                );
-              })}
-            </div>
+          {/* Minimal Global Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowTourModal(true)}
+              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
+              title="Open Quick-Start Guide"
+            >
+              <HelpCircle size={13} className="text-[#5865f2]" />
+              <span className="hidden sm:inline">Guide</span>
+            </button>
 
-            <div className="inline-flex items-center overflow-hidden rounded border border-[#3f4147] bg-[#1e1f22]">
-              <button
-                type="button"
-                onClick={() => handleChangeGroupCount(groupCount - 1)}
-                disabled={!canEdit || groupCount <= 1}
-                className="border-r border-[#3f4147] px-2 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
-                title="Remove raid group"
-              >
-                <Minus size={12} />
-              </button>
-              <span className="min-w-[2.2rem] px-2.5 py-1 text-center text-xs font-semibold text-[#f2f3f5] tabular-nums">
-                {groupCount}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleChangeGroupCount(groupCount + 1)}
-                disabled={!canEdit || groupCount >= 8}
-                className="border-l border-[#3f4147] px-2 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
-                title="Add raid group"
-              >
-                <Plus size={12} />
-              </button>
-            </div>
-
-            <div className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-xs tabular-nums">
-              <span className="font-medium text-[#b5bac1]">
-                ({groupCount}) × {raidSize}m
-              </span>
-              <span className="mx-1.5 text-[#3f4147]">•</span>
-              <span
-                className={`font-semibold ${
-                  totalDrafted === totalSlots ? 'text-[#23a559]' : 'text-[#f2f3f5]'
-                }`}
-              >
-                {totalDrafted} / {totalSlots}
-              </span>
-            </div>
-          </div>
-
-          {/* Global Actions & Officer Lock */}
-          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowOfficerModal(true)}
@@ -2417,145 +2405,16 @@ function GuildPlannerWorkspace({
                 </span>
               )}
             </button>
-
-            {canEdit && isSupabaseConfigured && (
-              <button
-                type="button"
-                onClick={handlePostAllDiscord}
-                disabled={postingAllDiscord || (hasDiscordWebhook && totalDrafted === 0)}
-                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
-                  postedAllDiscord
-                    ? 'bg-[#23a559] text-white'
-                    : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
-                }`}
-                title={
-                  hasDiscordWebhook
-                    ? 'Post 3-column rich embeds for this raid night straight to your Discord channel'
-                    : 'Set up your Discord Webhook in Officer Settings to post directly'
-                }
-              >
-                {postedAllDiscord ? <Check size={13} /> : <Send size={13} />}
-                {postingAllDiscord
-                  ? 'Posting...'
-                  : postedAllDiscord
-                    ? 'Posted!'
-                    : hasDiscordWebhook
-                      ? 'Post Discord'
-                      : 'Setup Webhook'}
-              </button>
-            )}
-
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleAutoBalance}
-                  disabled={raiders.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] transition-colors hover:bg-[#383a40] disabled:opacity-40"
-                  title="Distribute active roster across raid splits balancing roles and buffs"
-                >
-                  <Shuffle size={13} />
-                  Auto-Balance
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClearAllDrafts}
-                  disabled={totalDrafted === 0 && benchIds.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5] disabled:opacity-40"
-                  title="Clear all raid slots and bench back to the pool"
-                >
-                  <Eraser size={13} />
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleHideDraft}
-                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                    hideDraftPublic
-                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                      : 'border-[#3f4147] bg-[#313338] text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]'
-                  }`}
-                  title={
-                    hideDraftPublic
-                      ? 'Raid Draft is hidden from non-officer viewers (click to make public)'
-                      : 'Hide Raid Draft splits & bench from Read-Only viewers'
-                  }
-                >
-                  {hideDraftPublic ? <EyeOff size={13} /> : <Eye size={13} />}
-                  {hideDraftPublic ? 'Draft Hidden' : 'Hide Draft'}
-                </button>
-              </>
-            )}
-
-            {isSupabaseConfigured && (
-              <button
-                type="button"
-                onClick={() => setShowRaidHelperModal(true)}
-                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
-                title="Sync Raid-Helper Discord signups & match Discord users"
-              >
-                <CalendarPlus size={13} className="text-[#5865f2]" />
-                <span>Signups</span>
-                {activePreset.raidHelperSignups?.signups &&
-                  activePreset.raidHelperSignups.signups.length > 0 && (
-                    <span className="rounded bg-[#23a559]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#6ee7a0] tabular-nums">
-                      {activePreset.raidHelperSignups.signups.filter(
-                        (s) => s.status === 'confirmed' || s.status === 'late',
-                      ).length}
-                    </span>
-                  )}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowHistoryModal(true)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
-              title="View raid history & fair bench rotation"
-            >
-              <History size={13} />
-              <span>History</span>
-              {history.length > 0 && (
-                <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-semibold text-[#dbdee1] tabular-nums">
-                  {history.length}
-                </span>
-              )}
-            </button>
-
-            {!draftHiddenForViewer && (
-              <button
-                type="button"
-                onClick={openExportModal}
-                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
-                title="View, export, or import raid plan JSON"
-              >
-                <Download size={13} />
-                JSON
-              </button>
-            )}
-
-            {canEdit && raiders.length > 0 && (
-              <button
-                type="button"
-                onClick={handleClearEntireRoster}
-                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#fda4af] transition-colors hover:border-[#f23f42]/60 hover:bg-[#f23f42]/15"
-                title="Delete all raiders from roster"
-              >
-                <Trash2 size={13} />
-                Reset
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Navigation Tabs + Raid Night Presets Bar */}
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-4 border-t border-[#3f4147] px-4 sm:px-6">
-          <div className="flex items-center gap-4">
+        {/* Clean Navigation Tabs Bar */}
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-4 border-t border-[#3f4147] px-4 sm:px-6">
+          <div className="flex items-center gap-4 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                 effectiveActiveTab === 'overview'
                   ? 'border-[#5865f2] text-[#f2f3f5]'
                   : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
@@ -2567,7 +2426,7 @@ function GuildPlannerWorkspace({
             <button
               type="button"
               onClick={() => setActiveTab('draft')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                 effectiveActiveTab === 'draft'
                   ? 'border-[#5865f2] text-[#f2f3f5]'
                   : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
@@ -2582,7 +2441,7 @@ function GuildPlannerWorkspace({
             <button
               type="button"
               onClick={() => setActiveTab('roster')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                 effectiveActiveTab === 'roster'
                   ? 'border-[#5865f2] text-[#f2f3f5]'
                   : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
@@ -2598,7 +2457,7 @@ function GuildPlannerWorkspace({
               <button
                 type="button"
                 onClick={() => setActiveTab('loot')}
-                className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                   effectiveActiveTab === 'loot'
                     ? 'border-[#5865f2] text-[#f2f3f5]'
                     : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
@@ -2606,144 +2465,322 @@ function GuildPlannerWorkspace({
               >
                 <Gavel size={13} />
                 Loot &amp; Soft-Res
-                <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
-                    softresConfig.entries.length > 0 &&
-                    softresAnalysis.allDraftedMissingSr.length === 0 &&
-                    softresAnalysis.totalDraftedCount > 0
-                      ? 'bg-[#23a559]/20 text-[#6ee7a0]'
-                      : 'bg-[#1e1f22] text-[#b5bac1]'
-                  }`}
-                >
-                  {draftHiddenForViewer
-                    ? softresConfig.entries.length > 0
-                      ? `${softresConfig.entries.length} SRs`
-                      : 'Rules'
-                    : softresConfig.entries.length > 0
-                      ? `${softresAnalysis.draftedWithSrCount}/${softresAnalysis.totalDraftedCount}`
-                      : 'Rules'}
-                </span>
-              </button>
-            )}
-            {canEdit && (
-              <button
-                type="button"
-                onClick={handleToggleEnableSoftres}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                  enableSoftres
-                    ? 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
-                    : 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb] hover:bg-[#5865f2]/25'
-                }`}
-                title={
-                  enableSoftres
-                    ? 'Hide Loot & Soft-Res tab if your guild does not use soft-reserves'
-                    : 'Show Loot & Soft-Res tab'
-                }
-              >
-                <Gavel size={11} />
-                {enableSoftres ? 'Hide SR Tab' : '+ Show SR Tab'}
               </button>
             )}
           </div>
 
-          {/* Raid Night Preset Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5 py-1.5 sm:border-l sm:border-[#3f4147] sm:pl-4">
-            <span className="text-[11px] font-medium text-[#949ba4]">
-              Raid Night:
-            </span>
-
-            {editingPresetName ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleCommitPresetRename();
-                }}
-                className="flex items-center gap-1"
-              >
-                <input
-                  type="text"
-                  value={draftPresetName}
-                  onChange={(e) => setDraftPresetName(e.target.value)}
-                  onBlur={handleCommitPresetRename}
-                  autoFocus
-                  className="w-44 rounded border border-[#5865f2] bg-[#1e1f22] px-2 py-1 text-xs font-semibold text-[#f2f3f5] outline-none"
-                />
-                <button
-                  type="submit"
-                  className="rounded bg-[#5865f2] p-1 text-white hover:bg-[#4752c4]"
-                >
-                  <Check size={12} />
-                </button>
-              </form>
-            ) : (
-              <select
-                value={activePreset.id}
-                onChange={(e) => {
-                  setActivePresetId(e.target.value);
-                  setSelectedPoolRaiderId(null);
-                }}
-                className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
-                title="Switch between saved raid night drafts"
-              >
-                {presets.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.groupCount}×{p.raidSize}m)
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftPresetName(activePreset.name);
-                    setEditingPresetName(true);
-                  }}
-                  className="rounded border border-[#3f4147] bg-[#313338] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]"
-                  title="Rename current raid night"
-                >
-                  <Edit3 size={12} />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCreatePreset}
-                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40]"
-                  title="Create a new raid night preset sharing your guild roster"
-                >
-                  <CalendarPlus size={12} />
-                  New Night
-                </button>
-                {presets.length > 1 && activePreset.id !== guildProfile.defaultPlanId && (
-                  <button
-                    type="button"
-                    onClick={handleDeletePreset}
-                    className="rounded border border-[#3f4147] bg-[#313338] p-1.5 text-[#b5bac1] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
-                    title="Delete this raid night preset"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="ml-auto flex flex-wrap items-center gap-2 py-1.5">
+          <div className="hidden items-center gap-2 py-1.5 sm:flex">
             {activePreset.updatedBy && isSupabaseConfigured && (
-              <span className="hidden md:inline text-[11px] text-[#949ba4]">
+              <span className="text-[11px] text-[#949ba4]">
                 Synced · Last edit by{' '}
                 <strong className="text-[#dbdee1]">{activePreset.updatedBy}</strong>
               </span>
             )}
-            {activeFlexCount > 0 && (
+            {effectiveActiveTab === 'draft' && activeFlexCount > 0 && (
               <span className="inline-flex items-center rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 tabular-nums">
-                {activeFlexCount} Flex Active ({raidSize}m)
+                {activeFlexCount} Flex ({raidSize}m)
               </span>
             )}
           </div>
         </div>
       </header>
+
+      {/* Contextual Raid Draft Toolbar (shown ONLY on the Raid Draft tab) */}
+      {effectiveActiveTab === 'draft' && (
+        <div className="border-b border-[#3f4147] bg-[#232428]">
+          <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-6">
+            {/* Left: Raid Night + Size + Split count */}
+            <div className="flex flex-wrap items-center gap-2">
+              {editingPresetName ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleCommitPresetRename();
+                  }}
+                  className="flex items-center gap-1"
+                >
+                  <input
+                    type="text"
+                    value={draftPresetName}
+                    onChange={(e) => setDraftPresetName(e.target.value)}
+                    onBlur={handleCommitPresetRename}
+                    autoFocus
+                    className="w-40 rounded border border-[#5865f2] bg-[#1e1f22] px-2 py-1 text-xs font-semibold text-[#f2f3f5] outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded bg-[#5865f2] p-1 text-white hover:bg-[#4752c4]"
+                  >
+                    <Check size={12} />
+                  </button>
+                </form>
+              ) : (
+                <select
+                  value={activePreset.id}
+                  onChange={(e) => {
+                    setActivePresetId(e.target.value);
+                    setSelectedPoolRaiderId(null);
+                  }}
+                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                  title="Switch between saved raid night drafts"
+                >
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.groupCount}×{p.raidSize}m)
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {canEdit && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftPresetName(activePreset.name);
+                      setEditingPresetName(true);
+                    }}
+                    className="rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]"
+                    title="Rename current raid night"
+                  >
+                    <Edit3 size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreatePreset}
+                    className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                    title="Create a new raid night"
+                  >
+                    <Plus size={12} />
+                    New
+                  </button>
+                  {presets.length > 1 && activePreset.id !== guildProfile.defaultPlanId && (
+                    <button
+                      type="button"
+                      onClick={handleDeletePreset}
+                      className="rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#b5bac1] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
+                      title="Delete this raid night"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="hidden h-4 w-px bg-[#3f4147] sm:block" />
+
+              <div className="inline-flex items-center rounded border border-[#3f4147] bg-[#1e1f22] p-0.5">
+                {([10, 20, 40] as RaidSize[]).map((size) => {
+                  const meta = RAID_SIZE_META[size];
+                  const active = raidSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => handleChangeRaidSize(size)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-default ${
+                        active
+                          ? 'bg-[#5865f2] font-semibold text-white'
+                          : 'text-[#b5bac1] hover:text-[#f2f3f5]'
+                      }`}
+                      title={`${meta.label} (${meta.exampleRaid})`}
+                    >
+                      {size}m
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="inline-flex items-center overflow-hidden rounded border border-[#3f4147] bg-[#1e1f22]">
+                <button
+                  type="button"
+                  onClick={() => handleChangeGroupCount(groupCount - 1)}
+                  disabled={!canEdit || groupCount <= 1}
+                  className="border-r border-[#3f4147] px-1.5 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
+                  title="Remove raid split"
+                >
+                  <Minus size={11} />
+                </button>
+                <span className="min-w-[2rem] px-2 py-0.5 text-center text-xs font-semibold text-[#f2f3f5] tabular-nums">
+                  {groupCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleChangeGroupCount(groupCount + 1)}
+                  disabled={!canEdit || groupCount >= 8}
+                  className="border-l border-[#3f4147] px-1.5 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
+                  title="Add raid split"
+                >
+                  <Plus size={11} />
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Essential actions + tidy More menu */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isSupabaseConfigured && (
+                <button
+                  type="button"
+                  onClick={() => setShowRaidHelperModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                  title="Sync Raid-Helper Discord signups"
+                >
+                  <CalendarPlus size={13} className="text-[#5865f2]" />
+                  <span>Signups</span>
+                  {activePreset.raidHelperSignups?.signups &&
+                    activePreset.raidHelperSignups.signups.length > 0 && (
+                      <span className="rounded bg-[#23a559]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#6ee7a0] tabular-nums">
+                        {activePreset.raidHelperSignups.signups.filter(
+                          (s) => s.status === 'confirmed' || s.status === 'late',
+                        ).length}
+                      </span>
+                    )}
+                </button>
+              )}
+
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleAutoBalance}
+                  disabled={raiders.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-40"
+                >
+                  <Shuffle size={13} />
+                  Auto-Balance
+                </button>
+              )}
+
+              {canEdit && isSupabaseConfigured && (
+                <button
+                  type="button"
+                  onClick={handlePostAllDiscord}
+                  disabled={postingAllDiscord || (hasDiscordWebhook && totalDrafted === 0)}
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                    postedAllDiscord
+                      ? 'bg-[#23a559] text-white'
+                      : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
+                  }`}
+                >
+                  {postedAllDiscord ? <Check size={13} /> : <Send size={13} />}
+                  {postingAllDiscord
+                    ? 'Posting...'
+                    : postedAllDiscord
+                      ? 'Posted!'
+                      : hasDiscordWebhook
+                        ? 'Post Discord'
+                        : 'Setup Webhook'}
+                </button>
+              )}
+
+              {/* Overflow menu for secondary & destructive actions */}
+              <div className="relative" ref={moreDraftMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setShowMoreDraftMenu((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] hover:bg-[#383a40] hover:text-white"
+                >
+                  <MoreHorizontal size={14} />
+                  <span>More</span>
+                  <ChevronDown size={11} />
+                </button>
+
+                {showMoreDraftMenu && (
+                  <div className="absolute right-0 top-full z-40 mt-1.5 w-52 overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31] py-1 text-xs shadow-2xl">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreDraftMenu(false);
+                          handleToggleHideDraft();
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40]"
+                      >
+                        {hideDraftPublic ? (
+                          <Eye size={13} className="text-amber-300" />
+                        ) : (
+                          <EyeOff size={13} className="text-[#949ba4]" />
+                        )}
+                        {hideDraftPublic ? 'Show Draft to Raiders' : 'Hide Draft from Raiders'}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreDraftMenu(false);
+                        setShowHistoryModal(true);
+                      }}
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <History size={13} className="text-[#949ba4]" />
+                        Raid History
+                      </span>
+                      {history.length > 0 && (
+                        <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#b5bac1]">
+                          {history.length}
+                        </span>
+                      )}
+                    </button>
+
+                    {!draftHiddenForViewer && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreDraftMenu(false);
+                          openExportModal();
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40]"
+                      >
+                        <Download size={13} className="text-[#949ba4]" />
+                        Import / Export JSON
+                      </button>
+                    )}
+
+                    {canEdit && (
+                      <>
+                        <div className="my-1 border-t border-[#3f4147]" />
+                        <button
+                          type="button"
+                          disabled={totalDrafted === 0 && benchIds.length === 0}
+                          onClick={() => {
+                            setShowMoreDraftMenu(false);
+                            handleClearAllDrafts();
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-40"
+                        >
+                          <Eraser size={13} className="text-[#949ba4]" />
+                          Clear Draft Slots
+                        </button>
+                        {raiders.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowMoreDraftMenu(false);
+                              if (
+                                window.confirm(
+                                  'Delete ALL raiders from this guild roster? This cannot be undone.',
+                                )
+                              ) {
+                                handleClearEntireRoster();
+                              }
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#fda4af] hover:bg-[#f23f42]/15"
+                          >
+                            <Trash2 size={13} />
+                            Reset Entire Roster
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {altWarning && (
         <div
@@ -3109,6 +3146,13 @@ function GuildPlannerWorkspace({
         onSync={handleSyncRaidHelper}
         onLinkDiscordUser={handleLinkDiscordUser}
         onClose={() => setShowRaidHelperModal(false)}
+      />
+
+      <OnboardingTourModal
+        isOpen={showTourModal}
+        guildName={guildProfile.name}
+        onClose={handleCloseTour}
+        onNavigate={handleTourNavigate}
       />
 
       {/* Import / Export Modal */}
