@@ -301,3 +301,23 @@ export interface LootAward {
   awardedAt: string;
   source: string;
 }
+
+export interface AttendanceMember {
+  bnet_character_id: number | null;
+  character_name: string;
+  character_slug: string;
+  class_id: WowClassId | null;
+}
+
+export interface RaidAttendanceSnapshot {
+  id: string;
+  guildId: string;
+  weekId: string | null;
+  raidId: string;
+  instanceName: string;
+  encounterName: string;
+  memberCount: number;
+  attendees: AttendanceMember[];
+  recordedAt: string;
+  source: string;
+}

@@ -4,6 +4,7 @@ import type {
   LootAward,
   LootCategory,
   NativeSoftReserve,
+  RaidAttendanceSnapshot,
   SrWeek,
   SrWeekReservesResponse,
   WowClassId,
@@ -430,4 +431,57 @@ export async function rpcFinalizeSrWeekBlp(
     unchanged_count: number;
     bonus_amount: number;
   };
+}
+
+interface DbAttendanceRow {
+  id: string;
+  guild_id: string;
+  week_id: string | null;
+  raid_id: string;
+  instance_name: string;
+  encounter_name: string;
+  member_count: number;
+  attendees: Array<{
+    bnet_character_id?: number | null;
+    character_name?: string;
+    character_slug?: string;
+    class_id?: string | null;
+  }> | null;
+  recorded_at: string;
+  source: string;
+}
+
+export async function fetchRaidAttendance(
+  guildId: string,
+): Promise<RaidAttendanceSnapshot[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from('raid_attendance')
+    .select('*')
+    .eq('guild_id', guildId)
+    .order('recorded_at', { ascending: false })
+    .limit(500);
+
+  if (error) return [];
+  return ((data ?? []) as DbAttendanceRow[]).map((r) => ({
+    id: r.id,
+    guildId: r.guild_id,
+    weekId: r.week_id ?? null,
+    raidId: r.raid_id ?? '',
+    instanceName: r.instance_name ?? '',
+    encounterName: r.encounter_name ?? 'Encounter',
+    memberCount: Number(r.member_count ?? 0),
+    attendees: Array.isArray(r.attendees)
+      ? r.attendees.map((a) => ({
+          bnet_character_id:
+            typeof a.bnet_character_id === 'number' ? a.bnet_character_id : null,
+          character_name: String(a.character_name ?? 'Unknown'),
+          character_slug: String(a.character_slug ?? ''),
+          class_id: a.class_id ? (a.class_id as WowClassId) : null,
+        }))
+      : [],
+    recordedAt: r.recorded_at,
+    source: r.source ?? 'addon',
+  }));
 }

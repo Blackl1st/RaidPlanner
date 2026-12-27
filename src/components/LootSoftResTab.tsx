@@ -24,6 +24,7 @@ import { WOW_CLASSES } from '../data/wowForever';
 import {
   fetchBlpBalances,
   fetchLootAwards,
+  fetchRaidAttendance,
   fetchSrWeekReserves,
   fetchSrWeeks,
   rpcCreateSrWeek,
@@ -45,6 +46,7 @@ import type {
   HardReserveRule,
   LootAward,
   LootCategory,
+  RaidAttendanceSnapshot,
   Raider,
   RaidGroup,
   SoftResConfig,
@@ -61,6 +63,7 @@ import {
 } from '../utils/softresHelpers';
 import { LootHistoryPanel } from './LootHistoryPanel';
 import { NativeSoftResPanel } from './NativeSoftResPanel';
+import { RaidAttendancePanel } from './RaidAttendancePanel';
 
 interface LootSoftResTabProps {
   guildId?: string;
@@ -99,7 +102,7 @@ export function LootSoftResTab({
   onUpdateConfig,
   onPingMissingDiscord,
 }: LootSoftResTabProps) {
-  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external'>('weekly');
+  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'attendance' | 'external'>('weekly');
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -109,6 +112,7 @@ export function LootSoftResTab({
   const [reservesResponse, setReservesResponse] = useState<SrWeekReservesResponse | null>(null);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [lootAwards, setLootAwards] = useState<LootAward[]>([]);
+  const [attendanceSnapshots, setAttendanceSnapshots] = useState<RaidAttendanceSnapshot[]>([]);
   const [srSchemaMissing, setSrSchemaMissing] = useState(false);
   const [srBusy, setSrBusy] = useState(false);
   const [srError, setSrError] = useState<string | null>(null);
@@ -122,15 +126,17 @@ export function LootSoftResTab({
     async (targetWeekId?: string | null) => {
       if (!isSupabaseConfigured) return;
       try {
-        const [weeksRes, blps, awards] = await Promise.all([
+        const [weeksRes, blps, awards, attendance] = await Promise.all([
           fetchSrWeeks(guildId),
           fetchBlpBalances(guildId),
           fetchLootAwards(guildId),
+          fetchRaidAttendance(guildId),
         ]);
         setSrSchemaMissing(weeksRes.schemaMissing);
         setSrWeeks(weeksRes.weeks);
         setBlpBalances(blps);
         setLootAwards(awards);
+        setAttendanceSnapshots(attendance);
         const resolvedWeekId =
           targetWeekId && weeksRes.weeks.some((w) => w.id === targetWeekId)
             ? targetWeekId
@@ -157,16 +163,18 @@ export function LootSoftResTab({
     let cancelled = false;
     void (async () => {
       try {
-        const [weeksRes, blps, awards] = await Promise.all([
+        const [weeksRes, blps, awards, attendance] = await Promise.all([
           fetchSrWeeks(guildId),
           fetchBlpBalances(guildId),
           fetchLootAwards(guildId),
+          fetchRaidAttendance(guildId),
         ]);
         if (cancelled) return;
         setSrSchemaMissing(weeksRes.schemaMissing);
         setSrWeeks(weeksRes.weeks);
         setBlpBalances(blps);
         setLootAwards(awards);
+        setAttendanceSnapshots(attendance);
         const resolvedWeekId =
           activeWeekId && weeksRes.weeks.some((w) => w.id === activeWeekId)
             ? activeWeekId
@@ -546,6 +554,22 @@ export function LootSoftResTab({
           </button>
           <button
             type="button"
+            onClick={() => setSubTab('attendance')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'attendance'
+                ? 'bg-[#23a559] text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Attendance
+            {attendanceSnapshots.length > 0 && (
+              <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px]">
+                {attendanceSnapshots.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab('external')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'external'
@@ -697,6 +721,12 @@ export function LootSoftResTab({
             await rpcSetCharacterBlp({ guildId, passcode: officerPasscode, ...params });
             await refreshNativeData(activeWeek?.id);
           }}
+        />
+      ) : subTab === 'attendance' ? (
+        <RaidAttendancePanel
+          snapshots={attendanceSnapshots}
+          weeks={srWeeks}
+          raiders={allRaiders}
         />
       ) : (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
