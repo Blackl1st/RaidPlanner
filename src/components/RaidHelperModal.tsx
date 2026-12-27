@@ -377,17 +377,20 @@ export function RaidHelperModal({
                                     setSavingUserId(null);
                                   }
                                 }}
-                                className={`w-44 rounded border px-2 py-1 text-[11px] focus:border-[#5865f2] focus:outline-none disabled:opacity-50 ${
-                                  matchedRaider
-                                    ? 'border-[#3f4147] bg-[#2b2d31] text-[#dbdee1]'
-                                    : 'border-amber-500/50 bg-amber-500/10 text-amber-200'
+                                style={{ colorScheme: 'dark' }}
+                                className={`w-44 rounded border bg-[#2b2d31] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none disabled:opacity-50 ${
+                                  matchedRaider ? 'border-[#3f4147]' : 'border-amber-500/60'
                                 }`}
                               >
-                                <option value="">
+                                <option value="" className="bg-[#2b2d31] text-[#b5bac1]">
                                   {matchedRaider ? '— Unlink —' : 'Match character...'}
                                 </option>
                                 {sortedRaiders.map((r) => (
-                                  <option key={r.id} value={r.id}>
+                                  <option
+                                    key={r.id}
+                                    value={r.id}
+                                    className="bg-[#2b2d31] text-[#f2f3f5]"
+                                  >
                                     {r.name}
                                     {r.alias ? ` (${r.alias})` : ''}
                                   </option>
