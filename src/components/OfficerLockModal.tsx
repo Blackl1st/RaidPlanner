@@ -4,7 +4,9 @@ import {
   Cloud,
   CloudOff,
   Copy,
+  Download,
   Edit3,
+  ExternalLink,
   KeyRound,
   Lock,
   LogOut,
@@ -86,6 +88,12 @@ interface OfficerLockModalProps {
   onSaveDiscordWebhook: (webhookUrl: string) => Promise<boolean>;
   onTestDiscordWebhook: () => Promise<void>;
 }
+
+const DESKTOP_APP_DOWNLOAD_URL =
+  'https://github.com/Blackl1st/RaidPlanner/releases/latest/download/RaidPlanner-Gargul-Sync-Setup.exe';
+const COMPANION_RELEASES_URL =
+  'https://github.com/Blackl1st/RaidPlanner/releases';
+const ADDON_DOWNLOAD_URL = '/downloads/RaidPlannerSync.zip';
 
 const ALL_RANKS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -1087,6 +1095,70 @@ export function OfficerLockModal({
                 </form>
               ) : (
                 <div className="space-y-4 text-xs">
+                  {/* Companion Downloads */}
+                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Download size={14} className="text-[#23a559]" />
+                        <span className="font-semibold text-[#f2f3f5]">
+                          Companion Downloads
+                        </span>
+                      </div>
+                      <a
+                        href={COMPANION_RELEASES_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#949ba4] hover:text-[#dbdee1]"
+                      >
+                        Releases
+                        <ExternalLink size={11} />
+                      </a>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <a
+                        href={DESKTOP_APP_DOWNLOAD_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#5865f2]/45 bg-[#5865f2]/15 px-3 py-2 text-left transition-colors hover:bg-[#5865f2]/25"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[#f2f3f5]">
+                            Desktop App (Windows)
+                          </div>
+                          <div className="truncate text-[10px] text-[#c9cdfb]">
+                            RaidPlanner Gargul Sync (.exe)
+                          </div>
+                        </div>
+                        <Download size={14} className="shrink-0 text-[#c9cdfb]" />
+                      </a>
+
+                      <a
+                        href={ADDON_DOWNLOAD_URL}
+                        download="RaidPlannerSync.zip"
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#23a559]/45 bg-[#23a559]/15 px-3 py-2 text-left transition-colors hover:bg-[#23a559]/25"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[#f2f3f5]">
+                            WoW Addon Companion
+                          </div>
+                          <div className="truncate text-[10px] text-[#6ee7a0]">
+                            RaidPlannerSync.zip
+                          </div>
+                        </div>
+                        <Download size={14} className="shrink-0 text-[#6ee7a0]" />
+                      </a>
+                    </div>
+
+                    <p className="text-[11px] text-[#949ba4]">
+                      Extract <code className="text-[#dbdee1]">RaidPlannerSync.zip</code> into{' '}
+                      <code className="text-[#dbdee1]">
+                        _forever_\Interface\AddOns\
+                      </code>
+                      , then paste your personal sync token below into the desktop app.
+                    </p>
+                  </div>
+
                   {/* Discord Webhook */}
                   <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
                     <div className="flex items-center justify-between gap-2">

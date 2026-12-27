@@ -1,0 +1,56 @@
+name: Release Companion App & Addon
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. companion-v1.0.0)'
+        required: true
+        default: 'companion-v1.0.0'
+  push:
+    tags:
+      - 'companion-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop-companion/package-lock.json
+
+      - name: Install desktop companion dependencies
+        working-directory: desktop-companion
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer (NSIS)
+        working-directory: desktop-companion
+        run: npm run build:win
+
+      - name: Package WoW Companion Addon zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Compress-Archive -Path wow-addon/RaidPlannerSync -DestinationPath release-assets/RaidPlannerSync.zip -Force
+          Copy-Item desktop-companion/dist/RaidPlanner-Gargul-Sync-Setup.exe release-assets/RaidPlanner-Gargul-Sync-Setup.exe -Force
+          Get-ChildItem release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: RaidPlanner Companion (${{ github.event.inputs.tag || github.ref_name }})
+          generate_release_notes: true
+          make_latest: 'true'
+          files: |
+            release-assets/RaidPlanner-Gargul-Sync-Setup.exe
+            release-assets/RaidPlannerSync.zip
