@@ -1088,50 +1088,60 @@ export async function rpcUpdateGuildBnetSettings(params: {
 }
 
 // ----------------------------------------------------------------------------
-// Desktop Companion Sync Token RPCs (SHA-256 hashed server-side)
+// Per-Officer Battle.net-Tied Desktop Sync Token RPCs (SHA-256 hashed)
 // ----------------------------------------------------------------------------
 
-export async function rpcHasGuildSyncToken(
+export async function rpcGetMyBnetSyncTokenStatus(
   guildId: string = DEFAULT_GUILD_ID,
-): Promise<{ configured: boolean; createdAt: string | null }> {
+): Promise<{
+  isOfficer: boolean;
+  configured: boolean;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+}> {
   const client = getSupabaseClient();
-  if (!client) return { configured: false, createdAt: null };
-  const { data, error } = await client.rpc('has_guild_sync_token', {
+  if (!client) {
+    return { isOfficer: false, configured: false, createdAt: null, lastUsedAt: null };
+  }
+  const { data, error } = await client.rpc('get_my_bnet_sync_token_status', {
     p_guild_id: guildId,
   });
   if (error || !data || typeof data !== 'object') {
-    return { configured: false, createdAt: null };
+    return { isOfficer: false, configured: false, createdAt: null, lastUsedAt: null };
   }
-  const obj = data as { configured?: boolean; created_at?: string | null };
+  const obj = data as {
+    is_officer?: boolean;
+    has_token?: boolean;
+    created_at?: string | null;
+    last_used_at?: string | null;
+  };
   return {
-    configured: Boolean(obj.configured),
+    isOfficer: Boolean(obj.is_officer),
+    configured: Boolean(obj.has_token),
     createdAt: obj.created_at ?? null,
+    lastUsedAt: obj.last_used_at ?? null,
   };
 }
 
-export async function rpcGenerateGuildSyncToken(
+export async function rpcGenerateMyBnetSyncToken(
   guildId: string,
-  passcode = '',
 ): Promise<string> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
-  const { data, error } = await client.rpc('generate_guild_sync_token', {
+  const { data, error } = await client.rpc('generate_my_bnet_sync_token', {
     p_guild_id: guildId,
-    p_passcode: passcode,
   });
   if (error) throw toError(error);
   return String(data ?? '');
 }
 
-export async function rpcRevokeGuildSyncToken(
+export async function rpcRevokeMyBnetSyncToken(
   guildId: string,
-  passcode = '',
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
-  const { error } = await client.rpc('revoke_guild_sync_token', {
+  const { error } = await client.rpc('revoke_my_bnet_sync_token', {
     p_guild_id: guildId,
-    p_passcode: passcode,
   });
   if (error) throw toError(error);
 }

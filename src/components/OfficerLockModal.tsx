@@ -42,6 +42,7 @@ interface OfficerLockModalProps {
   hasDiscordWebhook: boolean;
   hasSyncToken: boolean;
   syncTokenCreatedAt: string | null;
+  syncTokenLastUsedAt: string | null;
   authMode: AuthMode;
   isBnetOfficerEligible: boolean;
   bnetEditPaused: boolean;
@@ -107,6 +108,7 @@ export function OfficerLockModal({
   hasDiscordWebhook,
   hasSyncToken,
   syncTokenCreatedAt,
+  syncTokenLastUsedAt,
   authMode,
   isBnetOfficerEligible,
   bnetEditPaused,
@@ -1186,108 +1188,161 @@ export function OfficerLockModal({
                     </div>
                   </div>
 
-                  {/* Desktop Companion App Sync Token */}
+                  {/* Desktop Companion App Sync Token (Per Verified Battle.net Officer) */}
                   <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-[#f2f3f5]">
-                        Desktop App Sync Token (Gargul)
-                      </span>
+                      <div>
+                        <span className="font-semibold text-[#f2f3f5]">
+                          Desktop App Sync Token (Gargul)
+                        </span>
+                        {bnetStatus?.linked && bnetStatus.battletag && (
+                          <div className="mt-0.5 text-[11px] text-[#949ba4]">
+                            Personal token tied to{' '}
+                            <strong className="text-[#dbdee1]">{bnetStatus.battletag}</strong>
+                          </div>
+                        )}
+                      </div>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          hasSyncToken
-                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                            : 'bg-[#313338] text-[#949ba4]'
+                          !bnetStatus?.linked || !bnetStatus.is_officer
+                            ? 'bg-[#313338] text-[#949ba4]'
+                            : hasSyncToken
+                              ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                              : 'bg-[#313338] text-[#949ba4]'
                         }`}
                       >
-                        {hasSyncToken
-                          ? `Active${
-                              syncTokenCreatedAt
-                                ? ` · ${new Date(syncTokenCreatedAt).toLocaleDateString()}`
-                                : ''
-                            }`
-                          : 'Not generated'}
+                        {!bnetStatus?.linked
+                          ? 'Sign in required'
+                          : !bnetStatus.is_officer
+                            ? 'Officers only'
+                            : hasSyncToken
+                              ? `Active${
+                                  syncTokenCreatedAt
+                                    ? ` · ${new Date(syncTokenCreatedAt).toLocaleDateString()}`
+                                    : ''
+                                }`
+                              : 'Not generated'}
                       </span>
                     </div>
+
                     <p className="text-[11px] text-[#949ba4]">
-                      Used by the Windows Gargul Sync companion app (stored SHA-256 hashed).
-                      Generating a new token revokes the old one.
+                      Each verified Battle.net officer generates their own personal token for the
+                      Windows Gargul Sync app (stored SHA-256 hashed). Rotating or revoking your
+                      token never affects other officers, and access is revoked automatically if
+                      your rank drops below Officer.
                     </p>
-                    {generatedSyncToken && (
-                      <div className="flex items-center gap-2 rounded border border-[#23a559]/45 bg-[#23a559]/10 p-2">
-                        <code className="min-w-0 flex-1 truncate text-[11px] text-[#6ee7a0]">
-                          {generatedSyncToken}
-                        </code>
+
+                    {!bnetStatus?.linked ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 text-[11px] text-[#b5bac1]">
+                        <span>
+                          Sign in with a verified Battle.net officer account to generate your own
+                          sync token.
+                        </span>
                         <button
                           type="button"
-                          onClick={async () => {
-                            await navigator.clipboard.writeText(generatedSyncToken);
-                            setCopiedSyncToken(true);
-                            setTimeout(() => setCopiedSyncToken(false), 2000);
-                          }}
-                          className="inline-flex shrink-0 items-center gap-1 rounded bg-[#23a559] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#1e8e4c]"
+                          disabled={bnetBusy}
+                          onClick={() => void onBnetSignIn()}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded bg-[#0074e0] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0062bd] disabled:opacity-50"
                         >
-                          {copiedSyncToken ? <Check size={11} /> : <Copy size={11} />}
-                          {copiedSyncToken ? 'Copied!' : 'Copy'}
+                          <ShieldCheck size={12} />
+                          {bnetBusy ? 'Connecting...' : 'Sign in with Battle.net'}
                         </button>
                       </div>
+                    ) : !bnetStatus.is_officer ? (
+                      <div className="rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 text-[11px] text-[#fda4af]">
+                        Only verified Battle.net officers can generate or manage a Desktop Sync
+                        Token.
+                      </div>
+                    ) : (
+                      <>
+                        {hasSyncToken && syncTokenLastUsedAt && (
+                          <div className="text-[11px] text-[#949ba4]">
+                            Last used:{' '}
+                            <span className="text-[#dbdee1]">
+                              {new Date(syncTokenLastUsedAt).toLocaleString()}
+                            </span>
+                          </div>
+                        )}
+                        {generatedSyncToken && (
+                          <div className="flex items-center gap-2 rounded border border-[#23a559]/45 bg-[#23a559]/10 p-2">
+                            <code className="min-w-0 flex-1 truncate text-[11px] text-[#6ee7a0]">
+                              {generatedSyncToken}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await navigator.clipboard.writeText(generatedSyncToken);
+                                setCopiedSyncToken(true);
+                                setTimeout(() => setCopiedSyncToken(false), 2000);
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded bg-[#23a559] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#1e8e4c]"
+                            >
+                              {copiedSyncToken ? <Check size={11} /> : <Copy size={11} />}
+                              {copiedSyncToken ? 'Copied!' : 'Copy'}
+                            </button>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={syncTokenBusy}
+                            onClick={async () => {
+                              setAuthError(null);
+                              setStatusMessage(null);
+                              setSyncTokenBusy(true);
+                              try {
+                                const tok = await onGenerateSyncToken();
+                                setGeneratedSyncToken(tok);
+                                setStatusMessage(
+                                  'Your personal Desktop Sync Token was generated — copy it now (shown only once).',
+                                );
+                              } catch (err) {
+                                setAuthError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to generate sync token.',
+                                );
+                              } finally {
+                                setSyncTokenBusy(false);
+                              }
+                            }}
+                            className="rounded border border-[#5865f2]/50 bg-[#5865f2]/20 px-3 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/30 disabled:opacity-50"
+                          >
+                            {hasSyncToken ? 'Rotate My Token' : 'Generate My Sync Token'}
+                          </button>
+                          {hasSyncToken && (
+                            <button
+                              type="button"
+                              disabled={syncTokenBusy}
+                              onClick={async () => {
+                                if (!window.confirm('Revoke your personal Desktop Sync Token?')) {
+                                  return;
+                                }
+                                setAuthError(null);
+                                setStatusMessage(null);
+                                setSyncTokenBusy(true);
+                                try {
+                                  await onRevokeSyncToken();
+                                  setGeneratedSyncToken(null);
+                                  setStatusMessage('Your personal Desktop Sync Token was revoked.');
+                                } catch (err) {
+                                  setAuthError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Failed to revoke sync token.',
+                                  );
+                                } finally {
+                                  setSyncTokenBusy(false);
+                                }
+                              }}
+                              className="rounded border border-[#f23f42]/45 bg-[#f23f42]/10 px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#f23f42]/20 disabled:opacity-50"
+                            >
+                              Revoke My Token
+                            </button>
+                          )}
+                        </div>
+                      </>
                     )}
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={syncTokenBusy}
-                        onClick={async () => {
-                          setAuthError(null);
-                          setStatusMessage(null);
-                          setSyncTokenBusy(true);
-                          try {
-                            const tok = await onGenerateSyncToken();
-                            setGeneratedSyncToken(tok);
-                            setStatusMessage(
-                              'New Desktop Sync Token generated — copy it now (shown only once).',
-                            );
-                          } catch (err) {
-                            setAuthError(
-                              err instanceof Error
-                                ? err.message
-                                : 'Failed to generate sync token.',
-                            );
-                          } finally {
-                            setSyncTokenBusy(false);
-                          }
-                        }}
-                        className="rounded border border-[#5865f2]/50 bg-[#5865f2]/20 px-3 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/30 disabled:opacity-50"
-                      >
-                        {hasSyncToken ? 'Rotate Sync Token' : 'Generate Sync Token'}
-                      </button>
-                      {hasSyncToken && (
-                        <button
-                          type="button"
-                          disabled={syncTokenBusy}
-                          onClick={async () => {
-                            if (!window.confirm('Revoke the current Desktop Sync Token?')) return;
-                            setAuthError(null);
-                            setStatusMessage(null);
-                            setSyncTokenBusy(true);
-                            try {
-                              await onRevokeSyncToken();
-                              setGeneratedSyncToken(null);
-                              setStatusMessage('Desktop Sync Token revoked.');
-                            } catch (err) {
-                              setAuthError(
-                                err instanceof Error
-                                  ? err.message
-                                  : 'Failed to revoke sync token.',
-                              );
-                            } finally {
-                              setSyncTokenBusy(false);
-                            }
-                          }}
-                          className="rounded border border-[#f23f42]/45 bg-[#f23f42]/10 px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#f23f42]/20 disabled:opacity-50"
-                        >
-                          Revoke Token
-                        </button>
-                      )}
-                    </div>
                   </div>
                 </div>
               )}

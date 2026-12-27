@@ -53,16 +53,16 @@ import {
   rpcDeleteRaider,
   rpcDeleteRaidHistory,
   rpcDeleteRaidPreset,
-  rpcGenerateGuildSyncToken,
+  rpcGenerateMyBnetSyncToken,
   rpcGetGuildBnetAccountGroups,
   rpcGetMyBnetGuildStatus,
+  rpcGetMyBnetSyncTokenStatus,
   rpcHasDiscordWebhook,
-  rpcHasGuildSyncToken,
   rpcLogRaidHistory,
   rpcPostDiscordWebhook,
   rpcRenameRaidPreset,
   rpcReplaceEntirePlan,
-  rpcRevokeGuildSyncToken,
+  rpcRevokeMyBnetSyncToken,
   rpcSaveRaidDraft,
   rpcSaveRaidGroups,
   rpcSaveSoftresConfig,
@@ -349,6 +349,7 @@ function GuildPlannerWorkspace({
   const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
   const [hasSyncToken, setHasSyncToken] = useState(false);
   const [syncTokenCreatedAt, setSyncTokenCreatedAt] = useState<string | null>(null);
+  const [syncTokenLastUsedAt, setSyncTokenLastUsedAt] = useState<string | null>(null);
   const [bnetAccountGroups, setBnetAccountGroups] = useState<BnetAccountGroup[]>([]);
 
   const [showImportExport, setShowImportExport] = useState(false);
@@ -548,12 +549,6 @@ function GuildPlannerWorkspace({
     void rpcHasDiscordWebhook(guildId).then((has) => {
       if (!cancelled) setHasDiscordWebhook(has);
     });
-    void rpcHasGuildSyncToken(guildId).then((info) => {
-      if (!cancelled) {
-        setHasSyncToken(info.configured);
-        setSyncTokenCreatedAt(info.createdAt);
-      }
-    });
     void rpcGetGuildBnetAccountGroups(guildId).then((groups) => {
       if (!cancelled) setBnetAccountGroups(groups);
     });
@@ -736,6 +731,9 @@ function GuildPlannerWorkspace({
       await signOutBattleNet();
       setBnetStatus(null);
       setBnetEditPaused(false);
+      setHasSyncToken(false);
+      setSyncTokenCreatedAt(null);
+      setSyncTokenLastUsedAt(null);
     } catch (err) {
       setBnetError(err instanceof Error ? err.message : 'Failed to sign out.');
     } finally {
@@ -822,18 +820,36 @@ function GuildPlannerWorkspace({
     [applyCloudGuild, guildId, officerPasscode, refreshBnetStatus],
   );
 
+  // Refresh personal Battle.net-tied desktop sync token status when BNet login changes
+  const bnetLinkedKey = `${guildId}:${Boolean(bnetStatus?.linked)}:${Boolean(bnetStatus?.is_officer)}`;
+  useEffect(() => {
+    if (!isSupabaseConfigured || !bnetStatus?.linked) return;
+    let cancelled = false;
+    void rpcGetMyBnetSyncTokenStatus(guildId).then((info) => {
+      if (cancelled) return;
+      setHasSyncToken(info.configured);
+      setSyncTokenCreatedAt(info.createdAt);
+      setSyncTokenLastUsedAt(info.lastUsedAt);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [guildId, bnetLinkedKey, bnetStatus?.linked]);
+
   const handleGenerateSyncToken = useCallback(async (): Promise<string> => {
-    const token = await rpcGenerateGuildSyncToken(guildId, officerPasscode);
+    const token = await rpcGenerateMyBnetSyncToken(guildId);
     setHasSyncToken(true);
     setSyncTokenCreatedAt(new Date().toISOString());
+    setSyncTokenLastUsedAt(null);
     return token;
-  }, [guildId, officerPasscode]);
+  }, [guildId]);
 
   const handleRevokeSyncToken = useCallback(async (): Promise<void> => {
-    await rpcRevokeGuildSyncToken(guildId, officerPasscode);
+    await rpcRevokeMyBnetSyncToken(guildId);
     setHasSyncToken(false);
     setSyncTokenCreatedAt(null);
-  }, [guildId, officerPasscode]);
+    setSyncTokenLastUsedAt(null);
+  }, [guildId]);
 
   const runCloudWrite = useCallback(
     async (
@@ -2864,6 +2880,7 @@ function GuildPlannerWorkspace({
         hasDiscordWebhook={hasDiscordWebhook}
         hasSyncToken={hasSyncToken}
         syncTokenCreatedAt={syncTokenCreatedAt}
+        syncTokenLastUsedAt={syncTokenLastUsedAt}
         authMode={effectiveAuthMode}
         isBnetOfficerEligible={isBnetOfficerEligible}
         bnetEditPaused={bnetEditPaused}
