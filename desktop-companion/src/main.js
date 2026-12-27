@@ -18,6 +18,7 @@ const https = require('https');
 const zlib = require('zlib');
 
 const { parseGargulFile } = require('./gargulParser');
+const { parseAttendanceFile } = require('./attendanceParser');
 const { encodeGargulPayload } = require('./gargulExporter');
 
 const DEFAULT_CONFIG = {
@@ -297,7 +298,8 @@ function startFileWatcher() {
   try {
     // Watch the SavedVariables directory so WoW's atomic save/replace triggers cleanly
     fileWatcher = fs.watch(dir, (eventType, filename) => {
-      if (filename && filename.toLowerCase() !== fileNameLower) return;
+      const lower = filename ? filename.toLowerCase() : '';
+      if (lower && lower !== fileNameLower && lower !== 'raidplannersync.lua') return;
       if (watchDebounceTimer) clearTimeout(watchDebounceTimer);
       watchDebounceTimer = setTimeout(() => {
         watchDebounceTimer = null;
@@ -516,11 +518,32 @@ async function uploadAwardsAction() {
 
     const res = await postGargulSync(uploadPayload);
 
+    // Also upload real boss-kill attendance snapshots from SavedVariables\RaidPlannerSync.lua if present
+    let attendanceInserted = 0;
+    try {
+      const attendancePath = path.join(path.dirname(filePath), 'RaidPlannerSync.lua');
+      const snapshots = parseAttendanceFile(attendancePath);
+      if (snapshots.length > 0) {
+        const attPayload = { action: 'upload_attendance', attendance: snapshots };
+        if (targetWeekId) attPayload.week_id = targetWeekId;
+        const attRes = await postGargulSync(attPayload);
+        attendanceInserted = Number(attRes.inserted || 0);
+        if (attendanceInserted > 0) {
+          pushLog(
+            'success',
+            `Uploaded ${attendanceInserted} new raid attendance snapshot${attendanceInserted === 1 ? '' : 's'} (${attRes.skipped || 0} already synced).`,
+          );
+        }
+      }
+    } catch (attErr) {
+      pushLog('warn', `Attendance upload skipped: ${attErr.message}`);
+    }
+
     pushLog(
       'success',
       `Uploaded awards: ${res.inserted} new, ${res.skipped} duplicate${filteredOut > 0 ? `, ${filteredOut} filtered (other raids)` : ''}.`,
     );
-    return { ...res, localCount: allAwards.length, filteredOut };
+    return { ...res, localCount: allAwards.length, filteredOut, attendanceInserted };
   } catch (err) {
     pushLog('error', `Upload failed: ${err.message}`);
     throw err;

@@ -566,6 +566,7 @@ function parseGargulFile(filePath) {
 }
 
 module.exports = {
+  LuaParser,
   parseGargulAwardHistory,
   parseGargulFile,
   extractItemNameFromLink,

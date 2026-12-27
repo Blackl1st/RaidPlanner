@@ -11,6 +11,25 @@ interface SyncRequestBody {
   guild_id?: unknown;
   week_id?: unknown;
   awards?: unknown;
+  attendance?: unknown;
+}
+
+interface IncomingAttendanceSnapshot {
+  dedupe_key?: string;
+  timestamp?: number;
+  recorded_at?: string;
+  instance_name?: string;
+  encounter_name?: string;
+  member_count?: number;
+  members?: Array<{ name?: string; class?: string }>;
+}
+
+function mapInstanceNameToRaidId(name: string): string {
+  const lower = (name || '').toLowerCase();
+  if (lower.includes('hyjal')) return 'hyjal-summit';
+  if (lower.includes('barrow')) return 'barrow-deeps';
+  if (lower.includes('onyxia')) return 'onyxias-lair';
+  return '';
 }
 
 interface IncomingAward {
@@ -426,6 +445,115 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
+    if (action === 'upload_attendance') {
+      const snapshots = Array.isArray(body.attendance)
+        ? (body.attendance as IncomingAttendanceSnapshot[])
+        : [];
+      if (snapshots.length === 0) {
+        return jsonResponse({ inserted: 0, skipped: 0, total_received: 0 });
+      }
+
+      const { data: rosterRows } = await serviceClient
+        .from('bnet_guild_roster')
+        .select('bnet_character_id, display_name, character_slug, playable_class_id')
+        .eq('guild_id', guildId);
+
+      const rosterByName = new Map<string, RosterLookupRow>();
+      const rosterBySlug = new Map<string, RosterLookupRow>();
+      for (const r of (rosterRows ?? []) as RosterLookupRow[]) {
+        rosterByName.set(r.display_name.trim().toLowerCase(), r);
+        rosterBySlug.set(r.character_slug.trim().toLowerCase(), r);
+      }
+
+      const findWeekForTimestamp = (iso: string): string | null => {
+        if (requestedWeekId) return requestedWeekId;
+        const tsMs = new Date(iso).getTime();
+        if (!Number.isFinite(tsMs)) return targetWeek?.id ?? null;
+        for (const w of weeks) {
+          const startMs = new Date(`${w.week_start}T00:00:00Z`).getTime();
+          const endMs = startMs + 7 * 24 * 60 * 60 * 1000;
+          if (tsMs >= startMs && tsMs < endMs) return w.id;
+        }
+        return targetWeek?.id ?? null;
+      };
+
+      let inserted = 0;
+      let skipped = 0;
+
+      for (const snap of snapshots) {
+        const members = Array.isArray(snap.members) ? snap.members : [];
+        if (members.length === 0) {
+          skipped += 1;
+          continue;
+        }
+
+        const recordedIso =
+          snap.recorded_at && !Number.isNaN(new Date(snap.recorded_at).getTime())
+            ? snap.recorded_at
+            : typeof snap.timestamp === 'number' && Number.isFinite(snap.timestamp)
+              ? new Date(snap.timestamp * 1000).toISOString()
+              : new Date().toISOString();
+
+        const instanceName = (snap.instance_name ?? '').trim();
+        const encounterName = (snap.encounter_name ?? '').trim() || 'Encounter';
+        const dedupeKey =
+          (snap.dedupe_key && snap.dedupe_key.trim()) ||
+          `${Math.floor(new Date(recordedIso).getTime() / 1000)}:${encounterName}:${members.length}`;
+
+        const enriched = members
+          .map((m) => {
+            const rawName = (m.name ?? '').trim();
+            if (!rawName) return null;
+            const slug = toSlug(rawName);
+            const rosterMatch =
+              rosterByName.get(rawName.toLowerCase()) ?? rosterBySlug.get(slug) ?? null;
+            return {
+              bnet_character_id: rosterMatch?.bnet_character_id ?? null,
+              character_name: rosterMatch?.display_name ?? rawName,
+              character_slug: rosterMatch?.character_slug ?? slug,
+              class_id:
+                (m.class && m.class.toLowerCase()) ||
+                (rosterMatch ? WOW_FOREVER_CLASS_MAP[rosterMatch.playable_class_id] : null) ||
+                null,
+            };
+          })
+          .filter(Boolean);
+
+        const { data: insData, error: insErr } = await serviceClient
+          .from('raid_attendance')
+          .upsert(
+            {
+              guild_id: guildId,
+              week_id: findWeekForTimestamp(recordedIso),
+              raid_id: mapInstanceNameToRaidId(instanceName),
+              instance_name: instanceName,
+              encounter_name: encounterName,
+              member_count: enriched.length,
+              attendees: enriched,
+              recorded_at: recordedIso,
+              source: 'addon',
+              dedupe_key: dedupeKey,
+            },
+            { onConflict: 'guild_id,dedupe_key', ignoreDuplicates: true },
+          )
+          .select('id');
+
+        if (insErr) {
+          console.error('gargul-sync insert attendance error:', insErr);
+          skipped += 1;
+          continue;
+        }
+        if (insData && insData.length > 0) inserted += 1;
+        else skipped += 1;
+      }
+
+      return jsonResponse({
+        inserted,
+        skipped,
+        total_received: snapshots.length,
+      });
+    }
+
     if (action === 'finalize_week') {
       if (!targetWeek) {
         return jsonResponse({ error: 'No matching SR week found to finalize.' }, 404);
@@ -437,122 +565,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
 
-      // Compute BLP directly with service_role (mirrors finalize_sr_week_blp SQL rule)
-      const { data: srChars } = await serviceClient
-        .from('soft_reserves')
-        .select('bnet_character_id, character_name, character_slug')
-        .eq('guild_id', guildId)
-        .eq('week_id', targetWeek.id);
-
-      const { data: weekAwards } = await serviceClient
-        .from('loot_awards')
-        .select('bnet_character_id, character_name, character_slug, category')
-        .eq('guild_id', guildId)
-        .eq('week_id', targetWeek.id);
-
-      const participants = new Map<
-        number,
-        { bnet_character_id: number; character_name: string; character_slug: string }
-      >();
-      for (const r of (srChars ?? []) as Array<{
-        bnet_character_id: number;
-        character_name: string;
-        character_slug: string;
-      }>) {
-        participants.set(Number(r.bnet_character_id), {
-          bnet_character_id: Number(r.bnet_character_id),
-          character_name: r.character_name,
-          character_slug: r.character_slug,
-        });
+      const { data: finData, error: finErr } = await serviceClient.rpc(
+        '_finalize_sr_week_blp_internal',
+        {
+          p_guild_id: guildId,
+          p_week_id: targetWeek.id,
+        },
+      );
+      if (finErr) {
+        console.error('gargul-sync finalize_week error:', finErr);
+        return jsonResponse({ error: finErr.message || 'Failed to finalize week.' }, 500);
       }
-      for (const a of (weekAwards ?? []) as Array<{
-        bnet_character_id: number | null;
-        character_name: string;
-        character_slug: string;
-      }>) {
-        if (a.bnet_character_id !== null) {
-          participants.set(Number(a.bnet_character_id), {
-            bnet_character_id: Number(a.bnet_character_id),
-            character_name: a.character_name,
-            character_slug: a.character_slug,
-          });
-        }
-      }
-
-      const { data: currentBlps } = await serviceClient
-        .from('blp_balances')
-        .select('bnet_character_id, bonus_roll')
-        .eq('guild_id', guildId);
-      const blpMap = new Map<number, number>();
-      for (const b of (currentBlps ?? []) as Array<{
-        bnet_character_id: number;
-        bonus_roll: number;
-      }>) {
-        blpMap.set(Number(b.bnet_character_id), Number(b.bonus_roll));
-      }
-
-      let resetCount = 0;
-      let boostedCount = 0;
-      let unchangedCount = 0;
-      const nowIso = new Date().toISOString();
-
-      for (const p of participants.values()) {
-        const won = (weekAwards ?? []).filter(
-          (a: { bnet_character_id: number | null; character_slug: string }) =>
-            Number(a.bnet_character_id) === p.bnet_character_id ||
-            a.character_slug.toLowerCase() === p.character_slug.toLowerCase(),
-        );
-        const srWins = won.filter((a: { category: string }) => a.category === 'soft_reserve').length;
-        const totalWins = won.length;
-
-        if (srWins > 0) {
-          await serviceClient.from('blp_balances').upsert(
-            {
-              guild_id: guildId,
-              bnet_character_id: p.bnet_character_id,
-              character_name: p.character_name,
-              character_slug: p.character_slug,
-              bonus_roll: 0,
-              last_updated_week_id: targetWeek.id,
-              last_reason: `Won SR item in ${targetWeek.label} — reset to 0`,
-              updated_at: nowIso,
-            },
-            { onConflict: 'guild_id,bnet_character_id' },
-          );
-          resetCount += 1;
-        } else if (totalWins === 0) {
-          const nextBonus = (blpMap.get(p.bnet_character_id) ?? 0) + targetWeek.blp_bonus_amount;
-          await serviceClient.from('blp_balances').upsert(
-            {
-              guild_id: guildId,
-              bnet_character_id: p.bnet_character_id,
-              character_name: p.character_name,
-              character_slug: p.character_slug,
-              bonus_roll: nextBonus,
-              last_updated_week_id: targetWeek.id,
-              last_reason: `No loot in ${targetWeek.label} (+${targetWeek.blp_bonus_amount})`,
-              updated_at: nowIso,
-            },
-            { onConflict: 'guild_id,bnet_character_id' },
-          );
-          boostedCount += 1;
-        } else {
-          unchangedCount += 1;
-        }
-      }
-
-      await serviceClient
-        .from('sr_weeks')
-        .update({ blp_finalized_at: nowIso, locked: true, updated_at: nowIso })
-        .eq('id', targetWeek.id)
-        .eq('guild_id', guildId);
-
       return jsonResponse({
         week_label: targetWeek.label,
-        reset_count: resetCount,
-        boosted_count: boostedCount,
-        unchanged_count: unchangedCount,
-        bonus_amount: targetWeek.blp_bonus_amount,
+        ...(finData as Record<string, unknown>),
       });
     }
 
