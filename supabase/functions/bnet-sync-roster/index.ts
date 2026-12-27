@@ -429,12 +429,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .from('raiders')
           .select('id, name, bnet_character_id')
           .eq('guild_id', guildId)
-          .eq('plan_id', targetPlanId)
           .range(offset, offset + SELECT_PAGE_SIZE - 1);
 
         if (raiderError) {
           console.error('bnet-sync-roster raiders lookup error:', raiderError);
-          return jsonResponse({ error: 'Failed to load existing roster raiders.' }, 500);
+          return jsonResponse(
+            {
+              error: `Failed to load existing roster raiders (${raiderError.code ?? 'err'}: ${raiderError.message}).`,
+            },
+            500,
+          );
         }
 
         const rows = (raiderPage ?? []) as ExistingRaiderRow[];
@@ -442,10 +446,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
         if (rows.length < SELECT_PAGE_SIZE) break;
       }
 
+      const raiderById = new Map<string, ExistingRaiderRow>();
       const raiderByCharId = new Map<number, ExistingRaiderRow>();
       const raiderByExactName = new Map<string, ExistingRaiderRow | null>();
 
       for (const raider of existingRaiders) {
+        raiderById.set(raider.id, raider);
         if (raider.bnet_character_id !== null && Number.isFinite(Number(raider.bnet_character_id))) {
           raiderByCharId.set(Number(raider.bnet_character_id), raider);
         }
@@ -495,8 +501,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
           continue;
         }
 
-        // Strict matching: (1) bnet_character_id, else (2) exact case-insensitive display_name or character_slug
-        let matched: ExistingRaiderRow | undefined = raiderByCharId.get(member.bnet_character_id);
+        const generatedId = `bnet_${guildId}_${member.bnet_character_id}`;
+
+        // Strict matching: (1) bnet_character_id, (2) deterministic bnet id, else (3) exact case-insensitive display_name or character_slug
+        let matched: ExistingRaiderRow | undefined =
+          raiderByCharId.get(member.bnet_character_id) ?? raiderById.get(generatedId);
         if (matched && claimedRaiderIds.has(matched.id)) {
           matched = undefined;
         }
@@ -530,7 +539,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
         } else {
           newRaiders.push({
-            id: `bnet_${guildId}_${member.bnet_character_id}`,
+            id: generatedId,
             guild_id: guildId,
             plan_id: targetPlanId,
             name: member.display_name,
@@ -560,23 +569,34 @@ Deno.serve(async (req: Request): Promise<Response> => {
             bnet_synced_at: update.bnet_synced_at,
           })
           .eq('id', update.id)
-          .eq('guild_id', guildId)
-          .eq('plan_id', targetPlanId);
+          .eq('guild_id', guildId);
 
         if (updateRaiderError) {
           console.error('bnet-sync-roster raider update error:', updateRaiderError);
-          return jsonResponse({ error: 'Failed to update matched roster raiders.' }, 500);
+          return jsonResponse(
+            {
+              error: `Failed to update matched roster raiders (${updateRaiderError.code ?? 'err'}: ${updateRaiderError.message}).`,
+            },
+            500,
+          );
         }
         linkedExistingCount += 1;
       }
 
-      // Insert newly qualifying raiders
+      // Insert newly qualifying raiders (idempotent on primary key)
       for (const chunk of chunkArray(newRaiders, UPSERT_CHUNK_SIZE)) {
-        const { error: insertRaiderError } = await serviceClient.from('raiders').insert(chunk);
+        const { error: insertRaiderError } = await serviceClient
+          .from('raiders')
+          .upsert(chunk, { onConflict: 'id', ignoreDuplicates: true });
 
         if (insertRaiderError) {
           console.error('bnet-sync-roster raider insert error:', insertRaiderError);
-          return jsonResponse({ error: 'Failed to insert newly imported raiders.' }, 500);
+          return jsonResponse(
+            {
+              error: `Failed to insert newly imported raiders (${insertRaiderError.code ?? 'err'}: ${insertRaiderError.message}).`,
+            },
+            500,
+          );
         }
         importedCount += chunk.length;
       }

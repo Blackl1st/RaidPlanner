@@ -101,6 +101,7 @@ import {
   createId,
   createRaidPreset,
   findAltConflicts,
+  getCharacterRootId,
   syncBenchIds,
   syncRaidGroups,
 } from './utils/raidHelpers';
@@ -384,6 +385,8 @@ function GuildPlannerWorkspace({
     'local' | 'connecting' | 'synced' | 'saving' | 'error'
   >(isSupabaseConfigured ? 'connecting' : 'local');
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [altWarning, setAltWarning] = useState<string | null>(null);
+  const altWarningTimerRef = useRef<number | null>(null);
   const [presence, setPresence] = useState<OnlinePresence>({
     total: 1,
     officers: 0,
@@ -1631,6 +1634,72 @@ function GuildPlannerWorkspace({
     );
   };
 
+  const showAltWarning = useCallback((message: string) => {
+    setAltWarning(message);
+    if (altWarningTimerRef.current) {
+      window.clearTimeout(altWarningTimerRef.current);
+    }
+    altWarningTimerRef.current = window.setTimeout(() => {
+      setAltWarning(null);
+      altWarningTimerRef.current = null;
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (altWarningTimerRef.current) {
+        window.clearTimeout(altWarningTimerRef.current);
+      }
+    };
+  }, []);
+
+  const bnetGroupByCharId = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const grp of bnetAccountGroups) {
+      for (const cid of grp.character_ids) {
+        map.set(cid, grp.group_key);
+      }
+    }
+    return map;
+  }, [bnetAccountGroups]);
+
+  const findSameAccountConflictInRaid = useCallback(
+    (
+      raiderId: string,
+      group: RaidGroup,
+      excludeSlotIndex?: number,
+    ): Raider | null => {
+      const candidate = raiderMap.get(raiderId);
+      if (!candidate) return null;
+      const candRoot = getCharacterRootId(raiderId, raiderMap);
+      const candBnetKey =
+        candidate.bnetCharacterId !== undefined
+          ? bnetGroupByCharId.get(candidate.bnetCharacterId)
+          : undefined;
+
+      for (let i = 0; i < group.slots.length; i++) {
+        if (excludeSlotIndex !== undefined && i === excludeSlotIndex) continue;
+        const occupantId = group.slots[i];
+        if (!occupantId || occupantId === raiderId) continue;
+        const occupant = raiderMap.get(occupantId);
+        if (!occupant) continue;
+
+        if (getCharacterRootId(occupantId, raiderMap) === candRoot) {
+          return occupant;
+        }
+        if (
+          candBnetKey &&
+          occupant.bnetCharacterId !== undefined &&
+          bnetGroupByCharId.get(occupant.bnetCharacterId) === candBnetKey
+        ) {
+          return occupant;
+        }
+      }
+      return null;
+    },
+    [bnetGroupByCharId, raiderMap],
+  );
+
   const placeRaiderInSlot = (
     targetRaidId: string,
     targetSlotIndex: number,
@@ -1642,6 +1711,19 @@ function GuildPlannerWorkspace({
     if (targetGroupIdx === -1) return;
     const targetGroup = next[targetGroupIdx];
     const displacedRaiderId = targetGroup.slots[targetSlotIndex] ?? null;
+
+    const movingRaider = raiderMap.get(payload.raiderId);
+    const sameRaidConflict = findSameAccountConflictInRaid(
+      payload.raiderId,
+      targetGroup,
+      targetSlotIndex,
+    );
+    if (sameRaidConflict) {
+      showAltWarning(
+        `Can't roster ${movingRaider?.name ?? 'this character'} into ${targetGroup.name} — ${sameRaidConflict.name} (same player) is already in ${targetGroup.name}.`,
+      );
+      return;
+    }
 
     const changedIndices = new Set<number>([targetGroupIdx]);
 
@@ -1657,6 +1739,20 @@ function GuildPlannerWorkspace({
           payload.sourceSlotIndex === targetSlotIndex
         ) {
           return;
+        }
+        if (displacedRaiderId && next[sourceGroupIdx].id !== targetGroup.id) {
+          const displaced = raiderMap.get(displacedRaiderId);
+          const swapConflict = findSameAccountConflictInRaid(
+            displacedRaiderId,
+            next[sourceGroupIdx],
+            payload.sourceSlotIndex,
+          );
+          if (swapConflict) {
+            showAltWarning(
+              `Can't swap ${displaced?.name ?? 'that character'} into ${next[sourceGroupIdx].name} — ${swapConflict.name} (same player) is already in ${next[sourceGroupIdx].name}.`,
+            );
+            return;
+          }
         }
         next[sourceGroupIdx].slots[payload.sourceSlotIndex] = displacedRaiderId;
         changedIndices.add(sourceGroupIdx);
@@ -1720,14 +1816,37 @@ function GuildPlannerWorkspace({
   const handleQuickAssign = (raiderId: string) => {
     if (!canEdit) return;
     const next = raidGroups.map((g) => ({ ...g, slots: [...g.slots] }));
-    const targetIdx = next.findIndex(
-      (g) => g.id === effectiveActiveRaidId && g.slots.some((s) => s === null),
+    const hasOpenSlot = (g: RaidGroup) => g.slots.some((s) => s === null);
+    const activeIdx = next.findIndex(
+      (g) => g.id === effectiveActiveRaidId && hasOpenSlot(g),
     );
-    const fallbackIdx =
-      targetIdx !== -1
-        ? targetIdx
-        : next.findIndex((g) => g.slots.some((s) => s === null));
-    if (fallbackIdx === -1) return;
+    const activeConflict =
+      activeIdx !== -1
+        ? findSameAccountConflictInRaid(raiderId, next[activeIdx])
+        : null;
+
+    let fallbackIdx = -1;
+    if (activeIdx !== -1 && !activeConflict) {
+      fallbackIdx = activeIdx;
+    } else {
+      fallbackIdx = next.findIndex(
+        (g) => hasOpenSlot(g) && !findSameAccountConflictInRaid(raiderId, g),
+      );
+    }
+
+    if (fallbackIdx === -1) {
+      const firstOpen = next.find((g) => hasOpenSlot(g));
+      if (firstOpen) {
+        const conflict = findSameAccountConflictInRaid(raiderId, firstOpen);
+        if (conflict) {
+          const moving = raiderMap.get(raiderId);
+          showAltWarning(
+            `Can't roster ${moving?.name ?? 'this character'} into ${firstOpen.name} — ${conflict.name} (same player) is already in ${firstOpen.name}.`,
+          );
+        }
+      }
+      return;
+    }
 
     const emptySlot = next[fallbackIdx].slots.findIndex((s) => s === null);
     if (emptySlot === -1) return;
@@ -2466,6 +2585,24 @@ function GuildPlannerWorkspace({
           </div>
         </div>
       </header>
+
+      {altWarning && (
+        <div
+          role="alert"
+          className="fixed left-1/2 top-4 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-lg border border-amber-400/60 bg-[#2b2d31] px-4 py-2.5 text-xs font-medium text-amber-200 shadow-2xl shadow-black/60"
+        >
+          <ShieldAlert size={16} className="shrink-0 text-amber-400" />
+          <span>{altWarning}</span>
+          <button
+            type="button"
+            onClick={() => setAltWarning(null)}
+            className="ml-1 shrink-0 rounded p-0.5 text-amber-200/80 hover:bg-amber-400/15 hover:text-amber-100"
+            aria-label="Dismiss warning"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {syncError && (
         <div className="mx-auto mt-3 max-w-[1720px] px-4 sm:px-6">
