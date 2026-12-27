@@ -34,6 +34,7 @@ import {
   rpcDeleteSrWeek,
   rpcFinalizeSrWeekBlp,
   rpcOfficerDeleteSoftReserve,
+  rpcOfficerImportSrWeekBaseline,
   rpcRecordLootAwards,
   rpcSendSrDiscordReminder,
   rpcSetCharacterBlp,
@@ -730,6 +731,20 @@ export function LootSoftResTab({
             try {
               await rpcOfficerDeleteSoftReserve(guildId, officerPasscode, reserveId);
               await refreshNativeData(activeWeek?.id);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onImportBaseline={async (params) => {
+            setSrBusy(true);
+            try {
+              const res = await rpcOfficerImportSrWeekBaseline({
+                guildId,
+                passcode: officerPasscode,
+                ...params,
+              });
+              await refreshNativeData(params.weekId);
+              return res;
             } finally {
               setSrBusy(false);
             }

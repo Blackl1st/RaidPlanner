@@ -569,3 +569,37 @@ export async function rpcUpdateGuildSrAutomation(params: {
   });
   if (error) throw new Error(error.message);
 }
+
+export async function rpcOfficerImportSrWeekBaseline(params: {
+  guildId: string;
+  passcode?: string;
+  weekId: string;
+  reserves: Array<{
+    character_name: string;
+    item_id: number;
+    item_name: string;
+    raid_id?: string;
+    boss_name?: string;
+    slot?: string;
+    note?: string;
+  }>;
+  hardReservedItemIds?: number[];
+  hardReserveMeta?: Record<string, HardReserveMetaEntry>;
+  bonusRolls?: Array<{ character_name: string; bonus_roll: number }>;
+  replaceExisting?: boolean;
+}): Promise<{ inserted: number; skipped: number; blp_updated: number }> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('officer_import_sr_week_baseline', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_week_id: params.weekId,
+    p_reserves: params.reserves,
+    p_hard_reserved_item_ids: params.hardReservedItemIds ?? null,
+    p_hard_reserve_meta: params.hardReserveMeta ?? null,
+    p_bonus_rolls: params.bonusRolls ?? [],
+    p_replace_existing: params.replaceExisting !== false,
+  });
+  if (error) throw new Error(error.message);
+  return data as { inserted: number; skipped: number; blp_updated: number };
+}

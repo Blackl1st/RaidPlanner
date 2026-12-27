@@ -19,10 +19,12 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
+  Upload,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  FOREVER_ITEM_BY_ID,
   FOREVER_RAID_LOOT_CATALOG,
   getFlatLootForRaids,
   normalizeSlotCategory,
@@ -41,6 +43,7 @@ import type {
 import {
   buildSyntheticGargulPayload,
   encodeGargulString,
+  parseSoftResInput,
 } from '../utils/softresHelpers';
 
 interface NativeSoftResPanelProps {
@@ -106,6 +109,22 @@ interface NativeSoftResPanelProps {
   }) => Promise<void>;
   onDeleteMyReserve: (reserveId: string) => Promise<void>;
   onOfficerDeleteReserve: (reserveId: string) => Promise<void>;
+  onImportBaseline: (params: {
+    weekId: string;
+    reserves: Array<{
+      character_name: string;
+      item_id: number;
+      item_name: string;
+      raid_id?: string;
+      boss_name?: string;
+      slot?: string;
+      note?: string;
+    }>;
+    hardReservedItemIds?: number[];
+    hardReserveMeta?: Record<string, HardReserveMetaEntry>;
+    bonusRolls?: Array<{ character_name: string; bonus_roll: number }>;
+    replaceExisting?: boolean;
+  }) => Promise<{ inserted: number; skipped: number; blp_updated: number }>;
   onFinalizeWeekBlp: (weekId: string) => Promise<{
     reset_count: number;
     boosted_count: number;
@@ -161,6 +180,7 @@ export function NativeSoftResPanel({
   onSubmitMyReserve,
   onDeleteMyReserve,
   onOfficerDeleteReserve,
+  onImportBaseline,
   onFinalizeWeekBlp,
 }: NativeSoftResPanelProps) {
   const [selectedCharId, setSelectedCharId] = useState<number | null>(null);
@@ -193,6 +213,10 @@ export function NativeSoftResPanel({
   // Officer panels
   const [showNewWeekForm, setShowNewWeekForm] = useState(false);
   const [showWeekSettings, setShowWeekSettings] = useState(false);
+  const [showBaselineImport, setShowBaselineImport] = useState(false);
+  const [baselineInput, setBaselineInput] = useState('');
+  const [baselineImportBlp, setBaselineImportBlp] = useState(true);
+  const [baselineReplace, setBaselineReplace] = useState(true);
   const [newLabel, setNewLabel] = useState(() => formatWeekLabel(getNextTuesdayIso()));
   const [newWeekStart, setNewWeekStart] = useState(() => getNextTuesdayIso());
   const [newMaxSr, setNewMaxSr] = useState<number>(2);
@@ -591,6 +615,15 @@ export function NativeSoftResPanel({
               </button>
               <button
                 type="button"
+                onClick={() => setShowBaselineImport((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                title="Import Softres.it / Gargul string straight into this raid week"
+              >
+                <Upload size={13} />
+                Import SR String
+              </button>
+              <button
+                type="button"
                 disabled={reserves.length === 0}
                 onClick={() => void handleExportGargul()}
                 className="inline-flex items-center gap-1.5 rounded bg-[#5865f2] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-45"
@@ -625,6 +658,130 @@ export function NativeSoftResPanel({
             <X size={13} />
           </button>
         </div>
+      )}
+
+      {/* Officer Import Softres.it / Gargul String into Active Week */}
+      {showBaselineImport && activeWeek && canEdit && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setActionError(null);
+            setStatusMessage(null);
+            try {
+              const parsed = await parseSoftResInput(baselineInput);
+              const reservesPayload = parsed.entries
+                .filter((en) => Boolean(en.itemId))
+                .map((en) => {
+                  const meta = en.itemId ? FOREVER_ITEM_BY_ID.get(en.itemId) : undefined;
+                  return {
+                    character_name: en.playerName,
+                    item_id: en.itemId!,
+                    item_name: meta?.name ?? en.itemName,
+                    raid_id: meta?.raidId ?? activeWeek.enabledRaids[0] ?? 'hyjal-summit',
+                    boss_name: meta?.bossName ?? en.boss ?? 'Unknown Boss',
+                    slot: meta ? normalizeSlotCategory(meta.slot) : en.slot ?? 'Other',
+                    note: en.note,
+                  };
+                });
+
+              const rawHrs = Array.isArray(parsed.rawGargulPayload?.hardreserves)
+                ? (parsed.rawGargulPayload.hardreserves as Array<{
+                    id?: number;
+                    for?: string;
+                    note?: string;
+                  }>)
+                : [];
+              const hrIds: number[] = [];
+              const hrMeta: Record<string, HardReserveMetaEntry> = {};
+              for (const hr of rawHrs) {
+                const idNum = Number(hr?.id);
+                if (!Number.isFinite(idNum) || idNum <= 0) continue;
+                hrIds.push(Math.round(idNum));
+                const meta = FOREVER_ITEM_BY_ID.get(Math.round(idNum));
+                hrMeta[String(Math.round(idNum))] = {
+                  itemName: meta?.name ?? `Item #${Math.round(idNum)}`,
+                  ...(hr.for ? { recipient: hr.for } : {}),
+                  ...(hr.note ? { note: hr.note } : {}),
+                };
+              }
+
+              const blpList = baselineImportBlp
+                ? Object.entries(parsed.bonusRolls).map(([character_name, bonus_roll]) => ({
+                    character_name,
+                    bonus_roll,
+                  }))
+                : [];
+
+              const res = await onImportBaseline({
+                weekId: activeWeek.id,
+                reserves: reservesPayload,
+                hardReservedItemIds: hrIds.length > 0 ? hrIds : undefined,
+                hardReserveMeta: hrIds.length > 0 ? hrMeta : undefined,
+                bonusRolls: blpList,
+                replaceExisting: baselineReplace,
+              });
+              setBaselineInput('');
+              setShowBaselineImport(false);
+              setStatusMessage(
+                `Imported ${res.inserted} SR(s) into ${activeWeek.label}${hrIds.length > 0 ? ` · ${hrIds.length} HR(s)` : ''}${res.blp_updated > 0 ? ` · ${res.blp_updated} Bonus Roll(s)` : ''}${res.skipped > 0 ? ` · ${res.skipped} unmatched/skipped` : ''}.`,
+              );
+            } catch (err) {
+              setActionError(
+                err instanceof Error ? err.message : 'Failed to import Softres/Gargul string.',
+              );
+            }
+          }}
+          className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs"
+        >
+          <div className="font-semibold text-[#f2f3f5]">
+            Import Softres.it / Gargul String into {activeWeek.label}
+          </div>
+          <p className="text-[11px] text-[#949ba4]">
+            Paste your Softres.it Gargul export string (e.g. from Dec 22nd) to seed this week&apos;s
+            soft reserves, hard reserves, and +10 Bonus Rolls as your carry-over baseline.
+          </p>
+          <textarea
+            value={baselineInput}
+            onChange={(e) => setBaselineInput(e.target.value)}
+            rows={4}
+            placeholder="Paste eNqt... Gargul export string, JSON, or CSV here"
+            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 font-mono text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+          />
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#dbdee1]">
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={baselineImportBlp}
+                onChange={(e) => setBaselineImportBlp(e.target.checked)}
+              />
+              Also import +10 Bonus Rolls into guild balances
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={baselineReplace}
+                onChange={(e) => setBaselineReplace(e.target.checked)}
+              />
+              Replace existing SRs in this week
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={busy || !baselineInput.trim()}
+              className="rounded bg-[#5865f2] px-3 py-1.5 font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+            >
+              {busy ? 'Importing...' : 'Import Baseline'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowBaselineImport(false)}
+              className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1] hover:bg-[#383a40]"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
       )}
 
       {/* New Raid Week Form */}
