@@ -10,6 +10,7 @@ import type {
 import {
   type AttendanceSizeFilter,
   dedupeAttendanceSnapshots,
+  groupAttendanceByNight,
   matchesAttendanceSizeFilter,
 } from '../utils/raidAttendance';
 
@@ -19,18 +20,21 @@ interface RaidAttendancePanelProps {
   raiders: Raider[];
 }
 
-function formatShortDate(iso: string): string {
-  const d = new Date(iso);
+function formatNightShortDate(nightKey: string): string {
+  if (!nightKey || nightKey === 'unknown') return '—';
+  const d = new Date(`${nightKey}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-US', {
+  return d.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
   });
@@ -49,7 +53,7 @@ export function RaidAttendancePanel({
   const [sizeFilter, setSizeFilter] = useState<AttendanceSizeFilter>('20m');
   const [instanceFilter, setInstanceFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   const uniqueSnapshots = useMemo(
     () => dedupeAttendanceSnapshots(snapshots),
@@ -61,31 +65,46 @@ export function RaidAttendancePanel({
     [sizeFilter, uniqueSnapshots],
   );
 
+  const sizeFilteredNights = useMemo(
+    () => groupAttendanceByNight(sizeFilteredSnapshots),
+    [sizeFilteredSnapshots],
+  );
+
   const instanceOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const s of sizeFilteredSnapshots) {
-      if (s.instanceName) set.add(s.instanceName);
+    for (const night of sizeFilteredNights) {
+      for (const inst of night.instanceNames) {
+        if (inst) set.add(inst);
+      }
     }
     return Array.from(set).sort();
-  }, [sizeFilteredSnapshots]);
+  }, [sizeFilteredNights]);
 
-  const filteredSnapshots = useMemo(() => {
+  const filteredNights = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return sizeFilteredSnapshots.filter((s) => {
-      if (weekFilter !== 'all' && s.weekId !== weekFilter) return false;
-      if (instanceFilter !== 'all' && s.instanceName !== instanceFilter) return false;
+    return sizeFilteredNights.filter((n) => {
+      if (weekFilter !== 'all' && n.weekId !== weekFilter) return false;
+      if (instanceFilter !== 'all' && !n.instanceNames.includes(instanceFilter)) {
+        return false;
+      }
       if (q) {
-        const hitEncounter =
-          s.encounterName.toLowerCase().includes(q) ||
-          s.instanceName.toLowerCase().includes(q);
-        const hitPlayer = s.attendees.some((a) =>
+        const hitNight = n.label.toLowerCase().includes(q);
+        const hitInstance = n.instanceNames.some((inst) =>
+          inst.toLowerCase().includes(q),
+        );
+        const hitEncounter = n.encounters.some(
+          (e) =>
+            e.name.toLowerCase().includes(q) ||
+            e.instanceName.toLowerCase().includes(q),
+        );
+        const hitPlayer = n.attendees.some((a) =>
           a.character_name.toLowerCase().includes(q),
         );
-        if (!hitEncounter && !hitPlayer) return false;
+        if (!hitNight && !hitInstance && !hitEncounter && !hitPlayer) return false;
       }
       return true;
     });
-  }, [instanceFilter, searchQuery, sizeFilteredSnapshots, weekFilter]);
+  }, [instanceFilter, searchQuery, sizeFilteredNights, weekFilter]);
 
   const playerSummary = useMemo(() => {
     const map = new Map<
@@ -94,9 +113,10 @@ export function RaidAttendancePanel({
         slug: string;
         name: string;
         classId: WowClassId | null;
-        kills: number;
+        nights: number;
+        totalKills: number;
         instances: Set<string>;
-        lastSeen: string | null;
+        lastSeenNightKey: string | null;
       }
     >();
 
@@ -108,29 +128,37 @@ export function RaidAttendancePanel({
         slug,
         name: r.name,
         classId: r.classId,
-        kills: 0,
+        nights: 0,
+        totalKills: 0,
         instances: new Set<string>(),
-        lastSeen: null,
+        lastSeenNightKey: null,
       });
     }
 
-    for (const snap of filteredSnapshots) {
-      for (const att of snap.attendees) {
+    for (const night of filteredNights) {
+      for (const att of night.attendees) {
         const slug = att.character_slug || normalizeSlug(att.character_name);
         if (!slug) continue;
         const curr = map.get(slug) ?? {
           slug,
           name: att.character_name,
           classId: att.class_id,
-          kills: 0,
+          nights: 0,
+          totalKills: 0,
           instances: new Set<string>(),
-          lastSeen: null,
+          lastSeenNightKey: null,
         };
-        curr.kills += 1;
-        if (snap.instanceName) curr.instances.add(snap.instanceName);
+        curr.nights += 1;
+        curr.totalKills += att.killCount;
+        for (const inst of night.instanceNames) {
+          curr.instances.add(inst);
+        }
         if (att.class_id && !curr.classId) curr.classId = att.class_id;
-        if (!curr.lastSeen || new Date(snap.recordedAt) > new Date(curr.lastSeen)) {
-          curr.lastSeen = snap.recordedAt;
+        if (
+          night.nightKey !== 'unknown' &&
+          (!curr.lastSeenNightKey || night.nightKey > curr.lastSeenNightKey)
+        ) {
+          curr.lastSeenNightKey = night.nightKey;
         }
         map.set(slug, curr);
       }
@@ -139,10 +167,16 @@ export function RaidAttendancePanel({
     const q = searchQuery.trim().toLowerCase();
     return Array.from(map.values())
       .filter((p) => !q || p.name.toLowerCase().includes(q))
-      .sort((a, b) => b.kills - a.kills || a.name.localeCompare(b.name));
-  }, [filteredSnapshots, raiders, searchQuery]);
+      .sort(
+        (a, b) =>
+          b.nights - a.nights ||
+          b.totalKills - a.totalKills ||
+          a.name.localeCompare(b.name),
+      );
+  }, [filteredNights, raiders, searchQuery]);
 
-  const totalSnapshots = filteredSnapshots.length;
+  const totalNights = filteredNights.length;
+  const totalKills = filteredNights.reduce((sum, n) => sum + n.bossCount, 0);
 
   return (
     <div className="space-y-4">
@@ -200,7 +234,7 @@ export function RaidAttendancePanel({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search raider or boss..."
+              placeholder="Search raider, night, or boss..."
               className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
           </div>
@@ -209,9 +243,12 @@ export function RaidAttendancePanel({
         <div className="flex items-center gap-3 text-xs text-[#949ba4]">
           <span className="inline-flex items-center gap-1">
             <CalendarCheck2 size={13} className="text-[#23a559]" />
-            <strong className="text-[#f2f3f5]">{totalSnapshots}</strong>{' '}
+            <strong className="text-[#f2f3f5]">{totalNights}</strong>{' '}
             {sizeFilter === '20m' ? '20m ' : sizeFilter === '20m_plus' ? '20m+ ' : ''}
-            boss kill{totalSnapshots === 1 ? '' : 's'}
+            raid night{totalNights === 1 ? '' : 's'}
+            <span className="text-[#7c828d]">
+              ({totalKills} kill{totalKills === 1 ? '' : 's'})
+            </span>
           </span>
         </div>
       </div>
@@ -228,11 +265,11 @@ export function RaidAttendancePanel({
             logout.
           </p>
         </div>
-      ) : sizeFilteredSnapshots.length === 0 ? (
+      ) : sizeFilteredNights.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center text-xs text-[#949ba4]">
           <Users size={24} className="mx-auto mb-2 text-[#5865f2]" />
           <p className="font-semibold text-[#dbdee1]">
-            No attendance snapshots match this raid size filter
+            No raid nights match this raid size filter
           </p>
           <p className="mt-1">
             Switch the size filter to <strong>All Sizes (incl. 10m)</strong> to view all{' '}
@@ -245,7 +282,7 @@ export function RaidAttendancePanel({
           <div className="overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31] xl:col-span-7">
             <div className="grid grid-cols-[minmax(140px,1.4fr)_80px_minmax(120px,1.6fr)_85px] items-center gap-2 border-b border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">
               <span>Character</span>
-              <span>Kills</span>
+              <span>Nights</span>
               <span>Attendance %</span>
               <span className="text-right">Last Seen</span>
             </div>
@@ -253,7 +290,7 @@ export function RaidAttendancePanel({
             <div className="max-h-[560px] divide-y divide-[#3f4147]/50 overflow-y-auto">
               {playerSummary.map((p) => {
                 const pct =
-                  totalSnapshots > 0 ? Math.round((p.kills / totalSnapshots) * 100) : 0;
+                  totalNights > 0 ? Math.round((p.nights / totalNights) * 100) : 0;
                 const cls = p.classId ? WOW_CLASSES[p.classId] : undefined;
                 return (
                   <div
@@ -267,7 +304,7 @@ export function RaidAttendancePanel({
                       {p.name}
                     </span>
                     <span className="font-mono text-[#dbdee1]">
-                      {p.kills} / {totalSnapshots}
+                      {p.nights} / {totalNights}
                     </span>
                     <div className="flex items-center gap-2">
                       <div className="h-2.5 flex-1 overflow-hidden rounded bg-[#1e1f22]">
@@ -287,7 +324,9 @@ export function RaidAttendancePanel({
                       </span>
                     </div>
                     <span className="text-right text-[11px] text-[#949ba4]">
-                      {p.lastSeen ? formatShortDate(p.lastSeen) : 'Never'}
+                      {p.lastSeenNightKey
+                        ? formatNightShortDate(p.lastSeenNightKey)
+                        : 'Never'}
                     </span>
                   </div>
                 );
@@ -295,22 +334,22 @@ export function RaidAttendancePanel({
             </div>
           </div>
 
-          {/* Encounter Snapshot Log */}
+          {/* Raid Night Log */}
           <div className="space-y-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3 xl:col-span-5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
-              Recorded Boss Kills &amp; Snapshots
+              Recorded Raid Nights
             </h3>
             <div className="max-h-[530px] space-y-1.5 overflow-y-auto pr-1">
-              {filteredSnapshots.map((snap) => {
-                const isOpen = expandedId === snap.id;
+              {filteredNights.map((night) => {
+                const isOpen = expandedKey === night.nightKey;
                 return (
                   <div
-                    key={snap.id}
+                    key={night.nightKey}
                     className="rounded border border-[#3f4147]/80 bg-[#1e1f22]/70"
                   >
                     <button
                       type="button"
-                      onClick={() => setExpandedId(isOpen ? null : snap.id)}
+                      onClick={() => setExpandedKey(isOpen ? null : night.nightKey)}
                       className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-xs hover:bg-[#313338]"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
@@ -321,32 +360,72 @@ export function RaidAttendancePanel({
                         )}
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-[#f2f3f5]">
-                            {snap.encounterName}
+                            {night.label}
                           </div>
                           <div className="text-[10px] text-[#949ba4]">
-                            {snap.instanceName} · {formatDateTime(snap.recordedAt)}
+                            {night.instanceNames.join(', ') || 'Raid'} · {night.bossCount} kill
+                            {night.bossCount === 1 ? '' : 's'}
                           </div>
                         </div>
                       </div>
                       <span className="shrink-0 rounded bg-[#2b2d31] px-2 py-0.5 text-[10px] font-semibold text-[#dbdee1]">
-                        {snap.memberCount} raiders
+                        {night.memberCount} raiders
                       </span>
                     </button>
 
                     {isOpen && (
-                      <div className="flex flex-wrap gap-1 border-t border-[#3f4147]/60 px-2.5 py-2">
-                        {snap.attendees.map((a, idx) => {
-                          const cls = a.class_id ? WOW_CLASSES[a.class_id] : undefined;
-                          return (
-                            <span
-                              key={`${snap.id}-${a.character_slug}-${idx}`}
-                              className="rounded bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium"
-                              style={{ color: cls?.color ?? '#dbdee1' }}
-                            >
-                              {a.character_name}
-                            </span>
-                          );
-                        })}
+                      <div className="space-y-2 border-t border-[#3f4147]/60 px-2.5 py-2">
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#949ba4]">
+                            Boss Kills ({night.bossCount})
+                          </div>
+                          <div className="space-y-0.5">
+                            {night.encounters.map((enc, idx) => (
+                              <div
+                                key={`${night.nightKey}-${enc.name}-${enc.recordedAt}-${idx}`}
+                                className="flex items-center justify-between gap-2 rounded bg-[#2b2d31]/60 px-2 py-1 text-[10px]"
+                              >
+                                <span className="truncate text-[#dbdee1]">
+                                  {enc.name}
+                                  {night.instanceNames.length > 1 && enc.instanceName && (
+                                    <span className="ml-1 text-[#7c828d]">
+                                      ({enc.instanceName})
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="shrink-0 text-[#949ba4]">
+                                  {formatTime(enc.recordedAt)} · {enc.memberCount}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#949ba4]">
+                            Attendees ({night.memberCount})
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {night.attendees.map((a, idx) => {
+                              const cls = a.class_id ? WOW_CLASSES[a.class_id] : undefined;
+                              return (
+                                <span
+                                  key={`${night.nightKey}-${a.character_slug}-${idx}`}
+                                  title={`${a.killCount}/${night.bossCount} kill${night.bossCount === 1 ? '' : 's'}`}
+                                  className="rounded bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium"
+                                  style={{ color: cls?.color ?? '#dbdee1' }}
+                                >
+                                  {a.character_name}
+                                  {night.bossCount > 1 && (
+                                    <span className="ml-1 text-[#7c828d]">
+                                      {a.killCount}/{night.bossCount}
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>

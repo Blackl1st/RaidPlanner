@@ -42,6 +42,7 @@ import type {
 } from '../types';
 import {
   dedupeAttendanceSnapshots,
+  groupAttendanceByNight,
   is20ManAttendance,
 } from '../utils/raidAttendance';
 import { GuildEmblem } from './GuildEmblem';
@@ -302,14 +303,17 @@ export function OverviewTab({
     [awards, nonRaiderLookup],
   );
 
-  const twentyManAttendance = useMemo(
-    () => dedupeAttendanceSnapshots(attendance).filter(is20ManAttendance),
+  const twentyManNights = useMemo(
+    () =>
+      groupAttendanceByNight(
+        dedupeAttendanceSnapshots(attendance).filter(is20ManAttendance),
+      ),
     [attendance],
   );
 
   const recentAwards = filteredAwards.slice(0, 8);
   const latestLootAt = filteredAwards[0]?.awardedAt ?? null;
-  const latestAttendance = twentyManAttendance[0] ?? null;
+  const latestAttendance = twentyManNights[0] ?? null;
 
   const blpLeaderboard = useMemo(() => {
     const merged = new Map<string, { name: string; bonusRoll: number; classId: WowClassId | null }>();
@@ -334,20 +338,25 @@ export function OverviewTab({
 
   const attendanceLeaders = useMemo(() => {
     const cutoffMs = nowMs - 28 * 24 * 60 * 60 * 1000;
-    const recentSnaps = twentyManAttendance.filter((s) => {
-      const ts = new Date(s.recordedAt).getTime();
+    const recentNights = twentyManNights.filter((n) => {
+      const ts = new Date(n.dateIso).getTime();
       return Number.isFinite(ts) && ts >= cutoffMs;
     });
-    const pool = recentSnaps.length > 0 ? recentSnaps : twentyManAttendance;
-    if (pool.length === 0) return { totalSnapshots: 0, leaders: [] as Array<{ name: string; count: number; pct: number; classId: WowClassId | null }> };
+    const pool = recentNights.length > 0 ? recentNights : twentyManNights;
+    if (pool.length === 0) {
+      return {
+        totalNights: 0,
+        leaders: [] as Array<{ name: string; count: number; pct: number; classId: WowClassId | null }>,
+      };
+    }
 
     const counts = new Map<string, { name: string; count: number; classId: WowClassId | null }>();
-    for (const snap of pool) {
-      const seenInSnap = new Set<string>();
-      for (const att of snap.attendees) {
+    for (const night of pool) {
+      const seenInNight = new Set<string>();
+      for (const att of night.attendees) {
         const slug = toSlug(att.character_slug || att.character_name);
-        if (!slug || seenInSnap.has(slug) || nonRaiderLookup.slugs.has(slug)) continue;
-        seenInSnap.add(slug);
+        if (!slug || seenInNight.has(slug) || nonRaiderLookup.slugs.has(slug)) continue;
+        seenInNight.add(slug);
         const existing = counts.get(slug);
         if (existing) {
           existing.count += 1;
@@ -367,8 +376,8 @@ export function OverviewTab({
       }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       .slice(0, 5);
-    return { totalSnapshots: pool.length, leaders };
-  }, [classBySlug, nonRaiderLookup.slugs, nowMs, twentyManAttendance]);
+    return { totalNights: pool.length, leaders };
+  }, [classBySlug, nonRaiderLookup.slugs, nowMs, twentyManNights]);
 
   const hardReservesList = useMemo(() => {
     if (!activeWeek) return [];
@@ -844,11 +853,11 @@ export function OverviewTab({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs">
               <div className="min-w-0">
                 <div className="font-semibold text-[#f2f3f5]">
-                  Latest Attendance: {latestAttendance.encounterName}
+                  Latest Raid Night: {latestAttendance.label}
                 </div>
                 <div className="text-[11px] text-[#949ba4]">
-                  {latestAttendance.instanceName || 'Raid'} · {latestAttendance.memberCount} raiders ·{' '}
-                  {formatShortDate(latestAttendance.recordedAt)}
+                  {latestAttendance.instanceNames.join(', ') || 'Raid'} · {latestAttendance.memberCount} raiders ·{' '}
+                  {latestAttendance.bossCount} kill{latestAttendance.bossCount === 1 ? '' : 's'}
                 </div>
               </div>
               <button
@@ -939,7 +948,7 @@ export function OverviewTab({
             Attendance Leaders (20m)
           </h3>
           {attendanceLeaders.leaders.length === 0 ? (
-            <p className="text-xs text-[#949ba4]">No attendance snapshots yet.</p>
+            <p className="text-xs text-[#949ba4]">No raid nights recorded yet.</p>
           ) : (
             <div className="space-y-1.5">
               {attendanceLeaders.leaders.map((entry) => (
@@ -956,7 +965,7 @@ export function OverviewTab({
                     {entry.name}
                   </span>
                   <span className="shrink-0 tabular-nums text-[11px] text-[#6ee7a0]">
-                    {entry.count}/{attendanceLeaders.totalSnapshots} ({entry.pct}%)
+                    {entry.count}/{attendanceLeaders.totalNights} ({entry.pct}%)
                   </span>
                 </div>
               ))}

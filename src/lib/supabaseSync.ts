@@ -1432,6 +1432,7 @@ export async function invokeWclSync(params: {
   passcode?: string;
   reportUrl?: string;
   syncAttendance?: boolean;
+  limit?: number;
 }): Promise<{ synced_reports: number; total_found?: number }> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
@@ -1441,6 +1442,7 @@ export async function invokeWclSync(params: {
       passcode: params.passcode || undefined,
       report_url: params.reportUrl || undefined,
       sync_attendance: params.syncAttendance !== false,
+      limit: params.limit,
     },
   });
   if (error) {

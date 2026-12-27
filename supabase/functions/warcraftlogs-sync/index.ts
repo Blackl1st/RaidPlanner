@@ -13,6 +13,7 @@ interface RequestBody {
   passcode?: unknown;
   report_url?: unknown;
   sync_attendance?: unknown;
+  limit?: unknown;
 }
 
 interface GuildWclRow {
@@ -183,10 +184,10 @@ function extractReportCode(raw: string): string {
 }
 
 function classifyConsumableBuff(name: string): 'flask' | 'elixir' | 'food' | 'world' | null {
-  const lower = name.toLowerCase().trim();
+  const lower = name.toLowerCase().trim().replace(/\u2019/g, "'");
   if (!lower) return null;
 
-  // Exclude non-consumable class buffs & XP buffs
+  // Exclude non-consumable class buffs, cooldowns & XP buffs
   if (
     lower.includes('xp boost') ||
     lower.includes('well fed xp') ||
@@ -194,49 +195,78 @@ function classifyConsumableBuff(name: string): 'flask' | 'elixir' | 'food' | 'wo
     lower.includes('prayer of fortitude') ||
     lower.includes('power word: fortitude') ||
     lower.includes('fortitude (rank') ||
-    lower === 'fortitude'
+    lower === 'fortitude' ||
+    lower === 'arcane power'
   ) {
     return null;
   }
 
   if (
     lower.includes('flask of ') ||
+    lower.includes('of the titans') ||
     lower.includes('distilled wisdom') ||
     lower.includes('supreme power') ||
     lower.includes('chromatic resistance') ||
-    lower.includes('petrification') ||
-    lower.includes('of the titans')
+    lower.includes('petrification')
   ) {
     return 'flask';
   }
   if (
     lower.includes('well fed') ||
-    lower.includes('rumsey rum') ||
+    lower.includes('sunfruit') ||
     lower.includes('squid') ||
     lower.includes('dumplings') ||
     lower.includes('nightfin') ||
-    lower.includes('sunfruit') ||
     lower.includes('sagefish') ||
-    lower.includes('winter squid') ||
-    lower.includes('smoked desert')
+    lower.includes('smoked desert') ||
+    lower.includes('baked salmon') ||
+    lower.includes('lobster stew')
   ) {
     return 'food';
   }
   if (
-    lower.includes('elixir of ') ||
-    lower.includes('greater arcane elixir') ||
-    lower.includes('arcane elixir') ||
+    lower.includes('elixir') ||
     lower.includes('mongoose') ||
-    lower.includes('shadow power') ||
-    lower.includes('firepower') ||
-    lower.includes('frost power') ||
-    lower.includes('elixir of the giants') ||
-    lower.includes('elixir of fortitude') ||
     lower.includes('mageblood') ||
+    lower.includes('phalanx') ||
+    lower.includes('firepower') ||
+    lower.includes('shadow power') ||
+    lower.includes('frost power') ||
+    lower.includes('nature power') ||
+    lower.includes('spell power') ||
+    lower.includes('spellblasting') ||
+    lower.includes('brute force') ||
+    lower.includes('greater agility') ||
+    lower.includes('greater strength') ||
+    lower.includes('greater intellect') ||
+    lower.includes('greater armor') ||
+    lower.includes('superior defense') ||
+    lower.includes('greater defense') ||
+    lower.includes('increased strength') ||
+    lower.includes('increased agility') ||
+    lower.includes('increased stamina') ||
+    lower.includes('increased intellect') ||
     lower.includes('gift of arthas') ||
-    lower.includes('greater stoneshield') ||
-    lower.includes('winterfall firewater') ||
-    lower.includes('juju')
+    lower.includes('stoneshield') ||
+    lower.includes("troll's blood") ||
+    lower.includes('demonslaying') ||
+    lower.includes('giant growth') ||
+    lower.includes('firewater') ||
+    lower.includes('juju') ||
+    lower.includes('zanza') ||
+    lower.includes('scorpok') ||
+    lower.includes('r.o.i.d.s') ||
+    lower.includes('infallible mind') ||
+    lower.includes('lung juice') ||
+    lower.includes('cerebral cortex') ||
+    lower.includes('gizzard gum') ||
+    lower.includes('rumsey rum') ||
+    lower.includes('gordok green grog') ||
+    lower.includes("kreeg's stout") ||
+    lower.includes('crystal force') ||
+    lower.includes('crystal ward') ||
+    lower.includes('crystal spire') ||
+    lower.includes('crystal yield')
   ) {
     return 'elixir';
   }
@@ -500,11 +530,12 @@ async function syncSingleReport(params: {
     }
 
     const combatantQuery = `
-      query PullBuffs($code: String!, $fightIds: [Int!]!, $endTime: Float!) {
+      query PullBuffs($code: String!, $fightIds: [Int!]!, $startTime: Float!, $endTime: Float!) {
         reportData {
           report(code: $code) {
-            events(dataType: CombatantInfo, fightIDs: $fightIds, startTime: 0, endTime: $endTime, limit: 1000) {
+            events(dataType: CombatantInfo, fightIDs: $fightIds, startTime: $startTime, endTime: $endTime, limit: 2000) {
               data
+              nextPageTimestamp
             }
           }
         }
@@ -516,35 +547,52 @@ async function syncSingleReport(params: {
         Number.isFinite(report.endTime) && report.endTime > report.startTime
           ? report.endTime - report.startTime
           : Math.max(0, ...fights.map((f) => f.endTimeMs));
-      const ciResp = await wclGraphQL<{
-        reportData?: {
-          report?: {
-            events?: {
-              data?: Array<{
-                fight?: number;
-                sourceID?: number;
-                auras?: CombatantAura[];
-              }>;
+      const endTimeMs = Math.max(1000, reportDurationMs + 60000);
+      const fightIds = fights.map((f) => f.id);
+      const ciByFight = new Map<number, Map<number, CombatantAura[]>>();
+
+      let nextStartTime: number | null = 0;
+      let pages = 0;
+      while (nextStartTime !== null && pages < 5) {
+        pages += 1;
+        const ciResp = await wclGraphQL<{
+          reportData?: {
+            report?: {
+              events?: {
+                data?: Array<{
+                  fight?: number;
+                  sourceID?: number;
+                  auras?: CombatantAura[];
+                }>;
+                nextPageTimestamp?: number | null;
+              };
             };
           };
-        };
-      }>(endpointHost, token, combatantQuery, {
-        code,
-        fightIds: fights.map((f) => f.id),
-        endTime: Math.max(1000, reportDurationMs + 60000),
-      });
+        }>(endpointHost, token, combatantQuery, {
+          code,
+          fightIds,
+          startTime: nextStartTime,
+          endTime: endTimeMs,
+        });
 
-      const ciByFight = new Map<number, Map<number, CombatantAura[]>>();
-      for (const ev of ciResp.reportData?.report?.events?.data ?? []) {
-        const fid = Number(ev.fight);
-        const sid = Number(ev.sourceID);
-        if (!Number.isFinite(fid) || !Number.isFinite(sid)) continue;
-        let fMap = ciByFight.get(fid);
-        if (!fMap) {
-          fMap = new Map();
-          ciByFight.set(fid, fMap);
+        const evBlock = ciResp.reportData?.report?.events;
+        for (const ev of evBlock?.data ?? []) {
+          const fid = Number(ev.fight);
+          const sid = Number(ev.sourceID);
+          if (!Number.isFinite(fid) || !Number.isFinite(sid)) continue;
+          let fMap = ciByFight.get(fid);
+          if (!fMap) {
+            fMap = new Map();
+            ciByFight.set(fid, fMap);
+          }
+          fMap.set(sid, Array.isArray(ev.auras) ? ev.auras : []);
         }
-        fMap.set(sid, Array.isArray(ev.auras) ? ev.auras : []);
+
+        const nextTs = evBlock?.nextPageTimestamp;
+        nextStartTime =
+          typeof nextTs === 'number' && Number.isFinite(nextTs) && nextTs > nextStartTime
+            ? nextTs
+            : null;
       }
 
       for (const f of fights) {
@@ -562,15 +610,12 @@ async function syncSingleReport(params: {
 
             for (const aura of rawAuras) {
               if (!aura || typeof aura !== 'object') continue;
-              const rawId =
-                typeof aura.ability === 'number'
-                  ? aura.ability
-                  : typeof aura.abilityGameID === 'number'
-                    ? aura.abilityGameID
-                    : null;
               const bName =
                 (typeof aura.name === 'string' ? aura.name.trim() : '') ||
-                (rawId !== null ? abilityNameById.get(rawId) ?? '' : '') ||
+                (typeof aura.ability === 'number' ? abilityNameById.get(aura.ability) ?? '' : '') ||
+                (typeof aura.abilityGameID === 'number'
+                  ? abilityNameById.get(aura.abilityGameID) ?? ''
+                  : '') ||
                 '';
               const kind = classifyConsumableBuff(bName);
               if (kind === 'flask') flasks.add(bName);
@@ -841,10 +886,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    const rawLimit =
+      body.limit === undefined || body.limit === null || body.limit === ''
+        ? 20
+        : Number(body.limit);
+    const reportLimit = Number.isFinite(rawLimit)
+      ? Math.min(25, Math.max(1, Math.floor(rawLimit)))
+      : 20;
+
     const listQuery = `
-      query GuildReports($name: String!, $serverSlug: String!, $serverRegion: String!) {
+      query GuildReports($name: String!, $serverSlug: String!, $serverRegion: String!, $limit: Int!) {
         reportData {
-          reports(guildName: $name, guildServerSlug: $serverSlug, guildServerRegion: $serverRegion, limit: 5) {
+          reports(guildName: $name, guildServerSlug: $serverSlug, guildServerRegion: $serverRegion, limit: $limit) {
             data { code title startTime }
           }
         }
@@ -857,6 +910,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       name: guildName,
       serverSlug,
       serverRegion,
+      limit: reportLimit,
     });
 
     const reports = listResp.reportData?.reports?.data ?? [];

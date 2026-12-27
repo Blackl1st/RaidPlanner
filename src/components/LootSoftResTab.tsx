@@ -62,6 +62,7 @@ import type {
 } from '../types';
 import {
   dedupeAttendanceSnapshots,
+  groupAttendanceByNight,
   is20ManAttendance,
 } from '../utils/raidAttendance';
 import { createId } from '../utils/raidHelpers';
@@ -173,7 +174,10 @@ export function LootSoftResTab({
   );
 
   const twentyManAttendanceCount = useMemo(
-    () => dedupeAttendanceSnapshots(attendanceSnapshots).filter(is20ManAttendance).length,
+    () =>
+      groupAttendanceByNight(
+        dedupeAttendanceSnapshots(attendanceSnapshots).filter(is20ManAttendance),
+      ).length,
     [attendanceSnapshots],
   );
 
