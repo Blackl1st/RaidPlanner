@@ -133,6 +133,109 @@ const WCL_CLASS_TO_ID: Record<string, string> = {
   druid: 'druid',
 };
 
+const WCL_CLASS_ID_TO_NAME: Record<number, string> = {
+  1: 'Warrior',
+  2: 'Paladin',
+  3: 'Hunter',
+  4: 'Rogue',
+  5: 'Priest',
+  6: 'Death Knight',
+  7: 'Shaman',
+  8: 'Mage',
+  9: 'Warlock',
+  10: 'Monk',
+  11: 'Druid',
+};
+
+interface CharacterParseCandidate {
+  name: string;
+  className?: string;
+}
+
+interface ParsedCharacterZoneRankings {
+  bestPerfAvg: number | null;
+  medianPerfAvg: number | null;
+  zoneId: number | null;
+  zoneName: string;
+  bossKills: number;
+  spec: string;
+}
+
+function classNameFromPlayableId(classId: number | null | undefined): string {
+  if (typeof classId !== 'number') return '';
+  if (WCL_CLASS_ID_TO_NAME[classId]) return WCL_CLASS_ID_TO_NAME[classId];
+  const wowId = WOW_FOREVER_CLASS_MAP[classId];
+  return wowId ? wowId.charAt(0).toUpperCase() + wowId.slice(1) : '';
+}
+
+function roundOneDecimal(value: unknown): number | null {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num * 10) / 10;
+}
+
+function parseCharacterZoneRankings(
+  rawZoneRankings: unknown,
+  zoneNameById: Map<number, string>,
+): ParsedCharacterZoneRankings | null {
+  if (!rawZoneRankings || typeof rawZoneRankings !== 'object') return null;
+  const zr = rawZoneRankings as Record<string, unknown>;
+
+  const bestPerfAvg = roundOneDecimal(zr.bestPerformanceAverage);
+  const medianPerfAvg = roundOneDecimal(zr.medianPerformanceAverage);
+  if (bestPerfAvg === null && medianPerfAvg === null) return null;
+
+  const rawZone = Number(zr.zone);
+  const zoneId = Number.isInteger(rawZone) && rawZone > 0 ? rawZone : null;
+  const zoneName = zoneId !== null ? (zoneNameById.get(zoneId) ?? '') : '';
+
+  let bossKills = 0;
+  const specCounts = new Map<string, number>();
+
+  const rankings = Array.isArray(zr.rankings) ? zr.rankings : [];
+  for (const item of rankings) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const kills = Number(entry.totalKills);
+    if (Number.isFinite(kills) && kills > 0) {
+      bossKills += Math.floor(kills);
+    } else {
+      const rankPct = Number(entry.rankPercent);
+      if (Number.isFinite(rankPct) && rankPct > 0) {
+        bossKills += 1;
+      }
+    }
+    const spec =
+      (typeof entry.spec === 'string' && entry.spec.trim()) ||
+      (typeof entry.bestSpec === 'string' && entry.bestSpec.trim()) ||
+      '';
+    if (spec) {
+      specCounts.set(spec, (specCounts.get(spec) ?? 0) + 1);
+    }
+  }
+
+  let spec = '';
+  let bestSpecCount = 0;
+  for (const [s, count] of specCounts.entries()) {
+    if (count > bestSpecCount) {
+      bestSpecCount = count;
+      spec = s;
+    }
+  }
+  if (!spec && typeof zr.bestSpec === 'string') {
+    spec = zr.bestSpec.trim();
+  }
+
+  return {
+    bestPerfAvg,
+    medianPerfAvg,
+    zoneId,
+    zoneName,
+    bossKills,
+    spec,
+  };
+}
+
 function toSlug(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }
@@ -768,6 +871,214 @@ async function syncSingleReport(params: {
   return { code: report.code, title: report.title, kills: bossKills, wipes: bossWipes, attendanceInserted };
 }
 
+async function collectCharacterParseCandidates(
+  serviceClient: ReturnType<typeof createServiceClient>,
+  guildId: string,
+): Promise<CharacterParseCandidate[]> {
+  const nonRaiderSlugs = new Set<string>();
+  const { data: raiderRows, error: raiderErr } = await serviceClient
+    .from('raiders')
+    .select('name, is_non_raider')
+    .eq('guild_id', guildId)
+    .eq('is_non_raider', true);
+
+  if (raiderErr) {
+    console.error('warcraftlogs-sync raiders non-raider lookup error:', raiderErr);
+  } else {
+    for (const r of (raiderRows ?? []) as Array<{ name?: string; is_non_raider?: boolean }>) {
+      if (r.is_non_raider && typeof r.name === 'string') {
+        const slug = toSlug(r.name);
+        if (slug) nonRaiderSlugs.add(slug);
+      }
+    }
+  }
+
+  const candidateMap = new Map<string, CharacterParseCandidate>();
+  const addCandidate = (name: string, className = '') => {
+    const cleanName = name.trim();
+    const slug = toSlug(cleanName);
+    if (!cleanName || !slug || nonRaiderSlugs.has(slug)) return;
+    const existing = candidateMap.get(slug);
+    if (!existing) {
+      candidateMap.set(slug, { name: cleanName, className: className.trim() });
+    } else if (!existing.className && className.trim()) {
+      existing.className = className.trim();
+    }
+  };
+
+  const { data: rosterRows, error: rosterErr } = await serviceClient
+    .from('bnet_guild_roster')
+    .select('display_name, character_slug, playable_class_id')
+    .eq('guild_id', guildId)
+    .eq('in_guild', true);
+
+  if (rosterErr) {
+    console.error('warcraftlogs-sync bnet_guild_roster lookup error:', rosterErr);
+  } else {
+    for (const r of (rosterRows ?? []) as Array<{
+      display_name?: string;
+      character_slug?: string;
+      playable_class_id?: number;
+    }>) {
+      if (typeof r.character_slug === 'string' && nonRaiderSlugs.has(toSlug(r.character_slug))) {
+        continue;
+      }
+      if (typeof r.display_name === 'string') {
+        addCandidate(r.display_name, classNameFromPlayableId(r.playable_class_id));
+      }
+    }
+  }
+
+  const { data: reportRows, error: reportErr } = await serviceClient
+    .from('wcl_reports')
+    .select('actors')
+    .eq('guild_id', guildId);
+
+  if (reportErr) {
+    console.error('warcraftlogs-sync wcl_reports actors lookup error:', reportErr);
+  } else {
+    for (const row of (reportRows ?? []) as Array<{ actors?: unknown }>) {
+      const actors = Array.isArray(row.actors) ? row.actors : [];
+      for (const actor of actors) {
+        if (!actor || typeof actor !== 'object') continue;
+        const a = actor as { name?: unknown; className?: unknown };
+        if (typeof a.name === 'string') {
+          addCandidate(a.name, typeof a.className === 'string' ? a.className : '');
+        }
+      }
+    }
+  }
+
+  return Array.from(candidateMap.values());
+}
+
+async function syncCharacterBestPerfAvg(params: {
+  serviceClient: ReturnType<typeof createServiceClient>;
+  guildId: string;
+  endpointHost: string;
+  token: string;
+  serverSlug: string;
+  serverRegion: string;
+  candidates: CharacterParseCandidate[];
+}): Promise<number> {
+  const { serviceClient, guildId, endpointHost, token, serverSlug, serverRegion, candidates } = params;
+  const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'forever.warcraftlogs.com';
+  const cleanServerSlug = serverSlug.trim().toLowerCase();
+  const cleanRegion = serverRegion.trim().toLowerCase() || 'us';
+  if (!cleanServerSlug || candidates.length === 0) return 0;
+
+  const zoneNameById = new Map<number, string>();
+  try {
+    const zonesResp = await wclGraphQL<{
+      worldData?: {
+        zones?: Array<{ id?: number; name?: string }>;
+      };
+    }>(host, token, 'query WclZones { worldData { zones { id name } } }', {});
+    for (const z of zonesResp.worldData?.zones ?? []) {
+      if (
+        typeof z?.id === 'number' &&
+        Number.isInteger(z.id) &&
+        typeof z?.name === 'string' &&
+        z.name.trim()
+      ) {
+        zoneNameById.set(z.id, z.name.trim());
+      }
+    }
+  } catch (err) {
+    console.error('warcraftlogs-sync worldData zones lookup error:', err);
+  }
+
+  const syncedAt = new Date().toISOString();
+  const upsertBySlug = new Map<string, Record<string, unknown>>();
+  const BATCH_SIZE = 10;
+
+  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    const batch = candidates.slice(i, i + BATCH_SIZE);
+    const varDefs = batch.map((_, idx) => `$n${idx}: String!`).join(', ');
+    const fields = batch
+      .map(
+        (_, idx) =>
+          `c${idx}: character(name: $n${idx}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID zoneRankings }`,
+      )
+      .join('\n      ');
+    const query = `
+      query BatchCharParses($serverSlug: String!, $serverRegion: String!, ${varDefs}) {
+        characterData {
+          ${fields}
+        }
+      }
+    `;
+    const variables: Record<string, unknown> = {
+      serverSlug: cleanServerSlug,
+      serverRegion: cleanRegion,
+    };
+    batch.forEach((cand, idx) => {
+      variables[`n${idx}`] = cand.name;
+    });
+
+    try {
+      const resp = await wclGraphQL<{
+        characterData?: Record<
+          string,
+          { name?: string | null; classID?: number | null; zoneRankings?: unknown } | null
+        >;
+      }>(host, token, query, variables);
+
+      const charData = resp.characterData ?? {};
+      batch.forEach((cand, idx) => {
+        const ch = charData[`c${idx}`];
+        if (!ch || typeof ch !== 'object') return;
+        const parsed = parseCharacterZoneRankings(ch.zoneRankings, zoneNameById);
+        if (!parsed) return;
+
+        const charName = (typeof ch.name === 'string' && ch.name.trim()) || cand.name.trim();
+        const characterSlug = toSlug(charName);
+        if (!characterSlug) return;
+
+        const className =
+          (typeof ch.classID === 'number' ? WCL_CLASS_ID_TO_NAME[ch.classID] ?? '' : '') ||
+          cand.className?.trim() ||
+          '';
+        const wclUrl = `https://${host}/character/${cleanRegion}/${cleanServerSlug}/${encodeURIComponent(charName)}`;
+
+        upsertBySlug.set(characterSlug, {
+          guild_id: guildId,
+          character_name: charName,
+          character_slug: characterSlug,
+          class_name: className,
+          spec: parsed.spec,
+          zone_id: parsed.zoneId,
+          zone_name: parsed.zoneName,
+          best_perf_avg: parsed.bestPerfAvg,
+          median_perf_avg: parsed.medianPerfAvg,
+          boss_kills: parsed.bossKills,
+          endpoint_host: host,
+          server_slug: cleanServerSlug,
+          server_region: cleanRegion,
+          wcl_url: wclUrl,
+          synced_at: syncedAt,
+        });
+      });
+    } catch (err) {
+      console.error(`warcraftlogs-sync character batch ${Math.floor(i / BATCH_SIZE) + 1} error:`, err);
+    }
+  }
+
+  const rows = Array.from(upsertBySlug.values());
+  if (rows.length === 0) return 0;
+
+  const { error: upsertErr } = await serviceClient
+    .from('wcl_character_parses')
+    .upsert(rows, { onConflict: 'guild_id,character_slug' });
+
+  if (upsertErr) {
+    console.error('warcraftlogs-sync wcl_character_parses upsert error:', upsertErr);
+    return 0;
+  }
+
+  return rows.length;
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
@@ -849,6 +1160,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     const endpointHost = guildRow.wcl_endpoint_host?.trim() || 'forever.warcraftlogs.com';
+    const serverSlug = (guildRow.wcl_server_slug || '').trim().toLowerCase();
+    const serverRegion = (guildRow.wcl_server_region || 'us').trim().toLowerCase();
     const token = await getWclAccessToken(clientId, clientSecret);
     const syncAttendance = body.sync_attendance !== false;
 
@@ -864,17 +1177,32 @@ Deno.serve(async (req: Request): Promise<Response> => {
         code: specificCode,
         syncAttendance,
       });
+      let characterParsesSynced = 0;
+      if (serverSlug) {
+        const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
+        characterParsesSynced = await syncCharacterBestPerfAvg({
+          serviceClient,
+          guildId,
+          endpointHost,
+          token,
+          serverSlug,
+          serverRegion,
+          candidates,
+        });
+      }
       await serviceClient
         .from('guilds')
         .update({ wcl_last_synced_at: new Date().toISOString() })
         .eq('id', guildId);
-      return jsonResponse({ synced_reports: 1, results: [result] });
+      return jsonResponse({
+        synced_reports: 1,
+        character_parses_synced: characterParsesSynced,
+        results: [result],
+      });
     }
 
     // Otherwise pull recent guild reports from WCL
     const guildName = (guildRow.wcl_guild_name || guildRow.name.replace(/[<>]/g, '')).trim();
-    const serverSlug = (guildRow.wcl_server_slug || '').trim().toLowerCase();
-    const serverRegion = (guildRow.wcl_server_region || 'us').trim().toLowerCase();
 
     if (!guildName || !serverSlug) {
       return jsonResponse(
@@ -932,12 +1260,31 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
     }
 
+    let characterParsesSynced = 0;
+    if (serverSlug) {
+      const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
+      characterParsesSynced = await syncCharacterBestPerfAvg({
+        serviceClient,
+        guildId,
+        endpointHost,
+        token,
+        serverSlug,
+        serverRegion,
+        candidates,
+      });
+    }
+
     await serviceClient
       .from('guilds')
       .update({ wcl_last_synced_at: new Date().toISOString() })
       .eq('id', guildId);
 
-    return jsonResponse({ synced_reports: results.length, total_found: reports.length, results });
+    return jsonResponse({
+      synced_reports: results.length,
+      total_found: reports.length,
+      character_parses_synced: characterParsesSynced,
+      results,
+    });
   } catch (err) {
     console.error('warcraftlogs-sync unexpected error:', err);
     return jsonResponse(

@@ -71,6 +71,7 @@ export function LogsPanel({
   const [selectedFightId, setSelectedFightId] = useState<number | null>(null);
   const [missingConsumesOnly, setMissingConsumesOnly] = useState(false);
   const [view, setView] = useState<'fights' | 'parses' | 'consumables'>('fights');
+  const [parsesMode, setParsesMode] = useState<'overall' | 'report'>('overall');
   const [reportUrlInput, setReportUrlInput] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -432,59 +433,163 @@ export function LogsPanel({
               )}
 
               {/* Parses & DPS Rankings View */}
-              {view === 'parses' && canSeeParses && (
-                <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
-                  {activeReport.rankings.length === 0 ? (
-                    <p className="p-6 text-center text-xs text-[#949ba4]">
-                      No parse rankings available for this report yet.
-                    </p>
-                  ) : (
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
-                        <tr>
-                          <th className="px-3 py-2">Character</th>
-                          <th className="px-3 py-2">Spec</th>
-                          <th className="px-3 py-2 text-right">Best Parse</th>
-                          <th className="px-3 py-2 text-right">Median</th>
-                          <th className="px-3 py-2 text-right">Avg DPS</th>
-                          <th className="px-3 py-2 text-right">Avg HPS</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#3f4147]/60">
-                        {activeReport.rankings.map((p) => (
-                          <tr key={`${p.name}-${p.spec}`} className="hover:bg-[#2b2d31]/50">
-                            <td
-                              className="px-3 py-2 font-semibold"
-                              style={{ color: getClassColor(p.className) }}
-                            >
-                              {p.name}
-                            </td>
-                            <td className="px-3 py-2 text-[#b5bac1]">{p.spec || p.role}</td>
-                            <td
-                              className="px-3 py-2 text-right font-bold tabular-nums"
-                              style={{ color: getParseColor(p.bestParse) }}
-                            >
-                              {p.bestParse !== null ? p.bestParse : '—'}
-                            </td>
-                            <td
-                              className="px-3 py-2 text-right font-semibold tabular-nums"
-                              style={{ color: getParseColor(p.medianParse) }}
-                            >
-                              {p.medianParse !== null ? p.medianParse : '—'}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums text-[#dbdee1]">
-                              {p.avgDps > 0 ? p.avgDps.toLocaleString() : '—'}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums text-[#6ee7a0]">
-                              {p.avgHps > 0 ? p.avgHps.toLocaleString() : '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              )}
+              {view === 'parses' && canSeeParses && (() => {
+                const overallParses = (data.characterParses ?? [])
+                  .slice()
+                  .sort(
+                    (a, b) =>
+                      (b.bestPerfAvg ?? -1) - (a.bestPerfAvg ?? -1) ||
+                      a.characterName.localeCompare(b.characterName),
+                  );
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-1 text-xs w-fit">
+                      <button
+                        type="button"
+                        onClick={() => setParsesMode('overall')}
+                        className={`rounded-md px-3 py-1 font-semibold transition-colors ${
+                          parsesMode === 'overall'
+                            ? 'bg-[#5865f2] text-white'
+                            : 'text-[#b5bac1] hover:text-white'
+                        }`}
+                      >
+                        Best Perf. Avg (WCL)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setParsesMode('report')}
+                        className={`rounded-md px-3 py-1 font-semibold transition-colors ${
+                          parsesMode === 'report'
+                            ? 'bg-[#5865f2] text-white'
+                            : 'text-[#b5bac1] hover:text-white'
+                        }`}
+                      >
+                        This Report
+                      </button>
+                    </div>
+
+                    {parsesMode === 'overall' ? (
+                      <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                        {overallParses.length === 0 ? (
+                          <p className="p-6 text-center text-xs text-[#949ba4]">
+                            Click <strong className="text-[#f2f3f5]">Sync Latest</strong> to pull
+                            each raider&apos;s Best Perf. Avg from WarcraftLogs.
+                          </p>
+                        ) : (
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
+                              <tr>
+                                <th className="px-3 py-2">Character</th>
+                                <th className="px-3 py-2">Zone</th>
+                                <th className="px-3 py-2">Spec</th>
+                                <th className="px-3 py-2 text-right">Best Perf. Avg</th>
+                                <th className="px-3 py-2 text-right">Median Avg</th>
+                                <th className="px-3 py-2 text-right">Kills</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#3f4147]/60">
+                              {overallParses.map((p) => (
+                                <tr
+                                  key={`${p.characterSlug || p.characterName}-${p.zoneId ?? 'z'}-${p.spec}`}
+                                  className="hover:bg-[#2b2d31]/50"
+                                >
+                                  <td className="px-3 py-2 font-semibold">
+                                    {p.wclUrl ? (
+                                      <a
+                                        href={p.wclUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 hover:underline"
+                                        style={{ color: getClassColor(p.className) }}
+                                      >
+                                        <span>{p.characterName}</span>
+                                        <ExternalLink size={10} className="opacity-65" />
+                                      </a>
+                                    ) : (
+                                      <span style={{ color: getClassColor(p.className) }}>
+                                        {p.characterName}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-[#b5bac1]">{p.zoneName || '—'}</td>
+                                  <td className="px-3 py-2 text-[#b5bac1]">{p.spec || '—'}</td>
+                                  <td
+                                    className="px-3 py-2 text-right font-bold tabular-nums"
+                                    style={{ color: getParseColor(p.bestPerfAvg) }}
+                                  >
+                                    {p.bestPerfAvg !== null ? p.bestPerfAvg.toFixed(1) : '—'}
+                                  </td>
+                                  <td
+                                    className="px-3 py-2 text-right font-semibold tabular-nums"
+                                    style={{ color: getParseColor(p.medianPerfAvg) }}
+                                  >
+                                    {p.medianPerfAvg !== null ? p.medianPerfAvg.toFixed(1) : '—'}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums text-[#dbdee1]">
+                                    {p.bossKills}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                        {activeReport.rankings.length === 0 ? (
+                          <p className="p-6 text-center text-xs text-[#949ba4]">
+                            No parse rankings available for this report yet.
+                          </p>
+                        ) : (
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
+                              <tr>
+                                <th className="px-3 py-2">Character</th>
+                                <th className="px-3 py-2">Spec</th>
+                                <th className="px-3 py-2 text-right">Best Parse</th>
+                                <th className="px-3 py-2 text-right">Median</th>
+                                <th className="px-3 py-2 text-right">Avg DPS</th>
+                                <th className="px-3 py-2 text-right">Avg HPS</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#3f4147]/60">
+                              {activeReport.rankings.map((p) => (
+                                <tr key={`${p.name}-${p.spec}`} className="hover:bg-[#2b2d31]/50">
+                                  <td
+                                    className="px-3 py-2 font-semibold"
+                                    style={{ color: getClassColor(p.className) }}
+                                  >
+                                    {p.name}
+                                  </td>
+                                  <td className="px-3 py-2 text-[#b5bac1]">{p.spec || p.role}</td>
+                                  <td
+                                    className="px-3 py-2 text-right font-bold tabular-nums"
+                                    style={{ color: getParseColor(p.bestParse) }}
+                                  >
+                                    {p.bestParse !== null ? p.bestParse : '—'}
+                                  </td>
+                                  <td
+                                    className="px-3 py-2 text-right font-semibold tabular-nums"
+                                    style={{ color: getParseColor(p.medianParse) }}
+                                  >
+                                    {p.medianParse !== null ? p.medianParse : '—'}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums text-[#dbdee1]">
+                                    {p.avgDps > 0 ? p.avgDps.toLocaleString() : '—'}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums text-[#6ee7a0]">
+                                    {p.avgHps > 0 ? p.avgHps.toLocaleString() : '—'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Consumables View (Per-Boss, Per-Player Matrix) */}
               {view === 'consumables' && canSeeConsumables && (() => {

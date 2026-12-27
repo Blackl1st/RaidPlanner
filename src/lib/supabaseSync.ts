@@ -1409,21 +1409,40 @@ export async function rpcGetWclReports(
 ): Promise<WclReportsResponse> {
   const client = getSupabaseClient();
   if (!client) {
-    return { isOfficer: false, canSeeParses: false, canSeeConsumables: false, reports: [] };
+    return {
+      isOfficer: false,
+      showParsesPublic: false,
+      showConsumablesPublic: false,
+      canSeeParses: false,
+      canSeeConsumables: false,
+      reports: [],
+      characterParses: [],
+    };
   }
   const { data, error } = await client.rpc('get_wcl_reports', {
     p_guild_id: guildId,
     p_passcode: passcode,
   });
   if (error || !data || typeof data !== 'object') {
-    return { isOfficer: false, canSeeParses: false, canSeeConsumables: false, reports: [] };
+    return {
+      isOfficer: false,
+      showParsesPublic: false,
+      showConsumablesPublic: false,
+      canSeeParses: false,
+      canSeeConsumables: false,
+      reports: [],
+      characterParses: [],
+    };
   }
   const rec = data as Partial<WclReportsResponse>;
   return {
     isOfficer: Boolean(rec.isOfficer),
+    showParsesPublic: Boolean(rec.showParsesPublic),
+    showConsumablesPublic: Boolean(rec.showConsumablesPublic),
     canSeeParses: Boolean(rec.canSeeParses),
     canSeeConsumables: Boolean(rec.canSeeConsumables),
     reports: Array.isArray(rec.reports) ? rec.reports : [],
+    characterParses: Array.isArray(rec.characterParses) ? rec.characterParses : [],
   };
 }
 

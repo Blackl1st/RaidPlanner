@@ -280,11 +280,28 @@ export interface WclReport {
   syncedAt: string;
 }
 
+export interface WclCharacterParse {
+  characterName: string;
+  characterSlug: string;
+  className: string;
+  spec: string;
+  zoneId: number | null;
+  zoneName: string;
+  bestPerfAvg: number | null;
+  medianPerfAvg: number | null;
+  bossKills: number;
+  wclUrl: string;
+  syncedAt: string;
+}
+
 export interface WclReportsResponse {
   isOfficer: boolean;
+  showParsesPublic?: boolean;
+  showConsumablesPublic?: boolean;
   canSeeParses: boolean;
   canSeeConsumables: boolean;
   reports: WclReport[];
+  characterParses?: WclCharacterParse[];
 }
 
 export type RaidHelperSignupStatus =

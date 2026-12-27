@@ -7,11 +7,13 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  FlaskConical,
   Gavel,
   LayoutGrid,
   Lock,
   ShieldCheck,
   Sparkles,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -37,6 +39,7 @@ import type {
   RaidRole,
   RaidSize,
   SrWeek,
+  WclCharacterParse,
   WclReport,
   WowClassId,
 } from '../types';
@@ -134,6 +137,43 @@ function formatRelativeTime(iso: string | null | undefined, nowMs: number): stri
       : `In ${days}d`;
 }
 
+function getWclParseColor(pct: number | null): string {
+  if (pct === null) return '#949ba4';
+  if (pct >= 100) return '#e268a8';
+  if (pct >= 95) return '#ff8000';
+  if (pct >= 75) return '#a335ee';
+  if (pct >= 50) return '#0070dd';
+  if (pct >= 25) return '#1eff00';
+  return '#9d9d9d';
+}
+
+function getWclClassColor(className: string): string {
+  const key = className.trim().toLowerCase() as WowClassId;
+  return WOW_CLASSES[key]?.color ?? '#f2f3f5';
+}
+
+function getComplianceTone(pct: number): { bar: string; text: string; badge: string } {
+  if (pct >= 90) {
+    return {
+      bar: '#23a559',
+      text: 'text-[#6ee7a0]',
+      badge: 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]',
+    };
+  }
+  if (pct >= 70) {
+    return {
+      bar: '#eab308',
+      text: 'text-[#fde047]',
+      badge: 'border-[#eab308]/40 bg-[#eab308]/15 text-[#fde047]',
+    };
+  }
+  return {
+    bar: '#f23f42',
+    text: 'text-[#fda4af]',
+    badge: 'border-[#f23f42]/40 bg-[#f23f42]/15 text-[#fda4af]',
+  };
+}
+
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -160,7 +200,12 @@ export function OverviewTab({
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [awards, setAwards] = useState<LootAward[]>([]);
   const [attendance, setAttendance] = useState<RaidAttendanceSnapshot[]>([]);
-  const [latestLog, setLatestLog] = useState<WclReport | null>(null);
+  const [wclReports, setWclReports] = useState<WclReport[]>([]);
+  const [wclCharacterParses, setWclCharacterParses] = useState<WclCharacterParse[]>([]);
+  const [wclCanSeeParses, setWclCanSeeParses] = useState<boolean>(false);
+  const [wclCanSeeConsumables, setWclCanSeeConsumables] = useState<boolean>(false);
+  const [wclShowParsesPublic, setWclShowParsesPublic] = useState<boolean>(false);
+  const [wclShowConsumablesPublic, setWclShowConsumablesPublic] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [copiedSrLink, setCopiedSrLink] = useState(false);
   const [nowMs] = useState<number>(() => Date.now());
@@ -175,9 +220,12 @@ export function OverviewTab({
       fetchRaidAttendance(guildProfile.id).catch(() => [] as RaidAttendanceSnapshot[]),
       rpcGetWclReports(guildProfile.id).catch(() => ({
         isOfficer: false,
+        showParsesPublic: false,
+        showConsumablesPublic: false,
         canSeeParses: false,
         canSeeConsumables: false,
         reports: [] as WclReport[],
+        characterParses: [] as WclCharacterParse[],
       })),
     ]).then(async ([weeksRes, nextBlp, nextAwards, nextAttendance, wclRes]) => {
       if (cancelled) return;
@@ -185,7 +233,12 @@ export function OverviewTab({
       setBlpBalances(nextBlp);
       setAwards(nextAwards);
       setAttendance(nextAttendance);
-      setLatestLog(wclRes.reports[0] ?? null);
+      setWclReports(wclRes.reports ?? []);
+      setWclCharacterParses(wclRes.characterParses ?? []);
+      setWclCanSeeParses(Boolean(wclRes.canSeeParses));
+      setWclCanSeeConsumables(Boolean(wclRes.canSeeConsumables));
+      setWclShowParsesPublic(Boolean(wclRes.showParsesPublic));
+      setWclShowConsumablesPublic(Boolean(wclRes.showConsumablesPublic));
       const newestWeek = weeksRes.weeks[0] ?? null;
       if (newestWeek) {
         try {
@@ -314,6 +367,124 @@ export function OverviewTab({
   const recentAwards = filteredAwards.slice(0, 8);
   const latestLootAt = filteredAwards[0]?.awardedAt ?? null;
   const latestAttendance = twentyManNights[0] ?? null;
+  const latestLog = wclReports[0] ?? null;
+
+  const parseLeaderboard = useMemo(() => {
+    return wclCharacterParses
+      .filter((entry) => {
+        if (entry.bestPerfAvg === null || !Number.isFinite(entry.bestPerfAvg)) {
+          return false;
+        }
+        const slug = toSlug(entry.characterSlug || entry.characterName);
+        return !nonRaiderLookup.slugs.has(slug);
+      })
+      .sort(
+        (a, b) =>
+          (b.bestPerfAvg ?? -1) - (a.bestPerfAvg ?? -1) ||
+          a.characterName.localeCompare(b.characterName),
+      )
+      .slice(0, 8);
+  }, [nonRaiderLookup.slugs, wclCharacterParses]);
+
+  const consumablesLeaderboard = useMemo(() => {
+    const reportsWithConsumes = wclReports
+      .filter((r) => (r.consumables ?? []).length > 0)
+      .slice()
+      .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+
+    if (reportsWithConsumes.length === 0) {
+      return { totalPulls: 0, usedFallbackAll: false, rows: [] };
+    }
+
+    const cutoffMs = nowMs - 28 * 24 * 60 * 60 * 1000;
+    const recentReports = reportsWithConsumes.filter((r) => {
+      const ts = new Date(r.startTime).getTime();
+      return Number.isFinite(ts) && ts >= cutoffMs;
+    });
+    const usedFallbackAll = recentReports.length === 0;
+    const pool = usedFallbackAll ? reportsWithConsumes : recentReports;
+
+    // Deduplicate overlapping reports by keeping newest report's entry for each (fightName, playerCount)
+    const fightOwnerReport = new Map<string, string>();
+    const playerStats = new Map<
+      string,
+      {
+        name: string;
+        className: string;
+        pulls: number;
+        foodHits: number;
+        flaskOrElixirHits: number;
+        bothHits: number;
+      }
+    >();
+    let totalPulls = 0;
+
+    for (const report of pool) {
+      for (const fight of report.consumables ?? []) {
+        if (!fight || !Array.isArray(fight.players)) continue;
+        const playerCount = fight.players.length;
+        if (playerCount < 16 || playerCount > 25) continue;
+
+        const key = `${fight.fightName.trim().toLowerCase()}::${playerCount}`;
+        const owner = fightOwnerReport.get(key);
+        if (!owner) {
+          fightOwnerReport.set(key, report.code);
+        } else if (owner !== report.code) {
+          continue;
+        }
+
+        totalPulls += 1;
+        for (const p of fight.players) {
+          const slug = toSlug(p.name);
+          if (!slug || nonRaiderLookup.slugs.has(slug)) continue;
+          const hasFood = Boolean(p.hasFood);
+          const hasFlaskOrElixir = Boolean(p.hasFlask || p.hasElixir);
+          const hasBoth = hasFood && hasFlaskOrElixir;
+
+          const existing = playerStats.get(slug);
+          if (existing) {
+            existing.pulls += 1;
+            if (hasFood) existing.foodHits += 1;
+            if (hasFlaskOrElixir) existing.flaskOrElixirHits += 1;
+            if (hasBoth) existing.bothHits += 1;
+          } else {
+            playerStats.set(slug, {
+              name: p.name,
+              className: p.className,
+              pulls: 1,
+              foodHits: hasFood ? 1 : 0,
+              flaskOrElixirHits: hasFlaskOrElixir ? 1 : 0,
+              bothHits: hasBoth ? 1 : 0,
+            });
+          }
+        }
+      }
+    }
+
+    const rows = Array.from(playerStats.values())
+      .map((s) => ({
+        name: s.name,
+        className: s.className,
+        pulls: s.pulls,
+        bothHits: s.bothHits,
+        foodPct: Math.round((s.foodHits / s.pulls) * 100),
+        flaskOrElixirPct: Math.round((s.flaskOrElixirHits / s.pulls) * 100),
+        scorePct: Math.round((s.bothHits / s.pulls) * 100),
+      }))
+      .sort(
+        (a, b) =>
+          b.scorePct - a.scorePct || b.pulls - a.pulls || a.name.localeCompare(b.name),
+      )
+      .slice(0, 8);
+
+    return { totalPulls, usedFallbackAll, rows };
+  }, [nonRaiderLookup.slugs, nowMs, wclReports]);
+
+  const showParseLeaderboard =
+    wclCanSeeParses &&
+    (wclCharacterParses.length > 0 || wclReports.some((r) => r.rankings.length > 0));
+  const showConsumablesLeaderboard =
+    wclCanSeeConsumables && wclReports.some((r) => (r.consumables ?? []).length > 0);
 
   const blpLeaderboard = useMemo(() => {
     const merged = new Map<string, { name: string; bonusRoll: number; classId: WowClassId | null }>();
@@ -906,6 +1077,190 @@ export function OverviewTab({
           )}
         </div>
       </section>
+
+      {/* WCL Leaderboards Row */}
+      {(showParseLeaderboard || showConsumablesLeaderboard) && (
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {showParseLeaderboard && (
+            <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
+                    <Trophy size={13} className="text-[#ff8000]" />
+                    Parse Leaderboard (Best Perf. Avg)
+                  </h3>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      wclShowParsesPublic
+                        ? 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]'
+                        : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                    }`}
+                  >
+                    {wclShowParsesPublic ? 'Public' : 'Officers'}
+                  </span>
+                </div>
+                {onGoToLogs && (
+                  <button
+                    type="button"
+                    onClick={() => onGoToLogs?.()}
+                    className="shrink-0 text-[11px] font-medium text-[#8ea1e1] hover:underline"
+                  >
+                    View All →
+                  </button>
+                )}
+              </div>
+
+              {wclCharacterParses.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22] px-3 py-5 text-center text-xs text-[#949ba4]">
+                  Click <strong className="text-[#f2f3f5]">Sync Latest</strong> on the Logs tab to
+                  pull WCL Best Perf. Avg.
+                </div>
+              ) : parseLeaderboard.length === 0 ? (
+                <p className="py-4 text-center text-xs text-[#949ba4]">
+                  No active raider parse averages available yet.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {parseLeaderboard.map((entry, idx) => {
+                    const clsColor =
+                      getWclClassColor(entry.className) !== '#f2f3f5'
+                        ? getWclClassColor(entry.className)
+                        : classBySlug.get(toSlug(entry.characterSlug || entry.characterName))
+                          ? WOW_CLASSES[
+                              classBySlug.get(toSlug(entry.characterSlug || entry.characterName))!
+                            ].color
+                          : '#f2f3f5';
+                    return (
+                      <div
+                        key={`${entry.characterSlug || entry.characterName}-${entry.zoneId ?? 'z'}`}
+                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="w-4 shrink-0 text-[10px] font-semibold tabular-nums text-[#7c828d]">
+                            {idx + 1}.
+                          </span>
+                          {entry.wclUrl ? (
+                            <a
+                              href={entry.wclUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex min-w-0 items-center gap-1 truncate font-semibold hover:underline"
+                              style={{ color: clsColor }}
+                            >
+                              <span className="truncate">{entry.characterName}</span>
+                              <ExternalLink size={10} className="shrink-0 opacity-60" />
+                            </a>
+                          ) : (
+                            <span className="truncate font-semibold" style={{ color: clsColor }}>
+                              {entry.characterName}
+                            </span>
+                          )}
+                          {entry.spec && (
+                            <span className="hidden truncate text-[10px] text-[#949ba4] sm:inline">
+                              {entry.spec}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className="shrink-0 text-xs font-bold tabular-nums"
+                          style={{ color: getWclParseColor(entry.bestPerfAvg) }}
+                        >
+                          {entry.bestPerfAvg !== null ? entry.bestPerfAvg.toFixed(1) : '—'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showConsumablesLeaderboard && (
+            <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
+                    <FlaskConical size={13} className="text-[#a855f7]" />
+                    Consumables Leaderboard (20m)
+                  </h3>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      wclShowConsumablesPublic
+                        ? 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]'
+                        : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                    }`}
+                  >
+                    {wclShowConsumablesPublic ? 'Public' : 'Officers'}
+                  </span>
+                </div>
+                {onGoToLogs && (
+                  <button
+                    type="button"
+                    onClick={() => onGoToLogs?.()}
+                    className="shrink-0 text-[11px] font-medium text-[#8ea1e1] hover:underline"
+                  >
+                    View All →
+                  </button>
+                )}
+              </div>
+
+              {consumablesLeaderboard.rows.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22] px-3 py-5 text-center text-xs text-[#949ba4]">
+                  No 20-man boss consumable checks recorded yet.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {consumablesLeaderboard.rows.map((entry, idx) => {
+                    const tone = getComplianceTone(entry.scorePct);
+                    const clsColor =
+                      getWclClassColor(entry.className) !== '#f2f3f5'
+                        ? getWclClassColor(entry.className)
+                        : classBySlug.get(toSlug(entry.name))
+                          ? WOW_CLASSES[classBySlug.get(toSlug(entry.name))!].color
+                          : '#f2f3f5';
+                    const tooltip = `${entry.bothHits}/${entry.pulls} pulls: Food ${entry.foodPct}% · Flask/Elixir ${entry.flaskOrElixirPct}%`;
+                    return (
+                      <div
+                        key={entry.name}
+                        title={tooltip}
+                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="w-4 shrink-0 text-[10px] font-semibold tabular-nums text-[#7c828d]">
+                            {idx + 1}.
+                          </span>
+                          <span className="truncate font-semibold" style={{ color: clsColor }}>
+                            {entry.name}
+                          </span>
+                          <span className="shrink-0 text-[10px] tabular-nums text-[#7c828d]">
+                            {entry.pulls}p
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-[#2b2d31] sm:block">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${entry.scorePct}%`,
+                                backgroundColor: tone.bar,
+                              }}
+                            />
+                          </div>
+                          <span
+                            className={`min-w-[44px] rounded-full border px-2 py-0.5 text-center text-[10px] font-bold tabular-nums ${tone.badge}`}
+                          >
+                            {entry.scorePct}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Bottom Spotlight Row */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
