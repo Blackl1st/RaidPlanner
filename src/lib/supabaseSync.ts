@@ -1020,3 +1020,26 @@ export async function invokeBnetSyncRoster(params: {
   }
   return data as BnetRosterSyncResult;
 }
+
+export async function rpcUpdateGuildBnetSettings(params: {
+  guildId: string;
+  passcode?: string;
+  authMode?: AuthMode;
+  officerRanks?: number[];
+  importRanks?: number[];
+  minLevel?: number;
+  rankLabels?: Record<string, string>;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('update_guild_bnet_settings', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_auth_mode: params.authMode ?? null,
+    p_bnet_officer_ranks: params.officerRanks ?? null,
+    p_bnet_import_ranks: params.importRanks ?? null,
+    p_bnet_min_level: params.minLevel ?? null,
+    p_bnet_rank_labels: params.rankLabels ?? null,
+  });
+  if (error) throw toError(error);
+}

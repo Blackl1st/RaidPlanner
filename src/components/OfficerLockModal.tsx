@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { getGuildShareUrl, type OnlinePresence } from '../lib/supabaseSync';
-import type { BnetGuildStatus, BnetRosterSyncResult } from '../types';
+import type { AuthMode, BnetGuildStatus, BnetRosterSyncResult } from '../types';
 
 interface OfficerLockModalProps {
   isOpen: boolean;
@@ -38,10 +38,14 @@ interface OfficerLockModalProps {
   syncError: string | null;
   localRaiderCount: number;
   hasDiscordWebhook: boolean;
+  authMode: AuthMode;
+  isBnetOfficerEligible: boolean;
+  bnetEditPaused: boolean;
   bnetStatus: BnetGuildStatus | null;
   bnetBusy: boolean;
   bnetError: string | null;
   bnetGuildSlug?: string | null;
+  bnetOfficerRanks?: number[];
   bnetImportRanks?: number[];
   bnetMinLevel?: number;
   bnetRankLabels?: Record<string, string>;
@@ -49,11 +53,19 @@ interface OfficerLockModalProps {
   onBnetSignIn: () => Promise<void>;
   onBnetSignOut: () => Promise<void>;
   onBnetReverify: () => Promise<void>;
+  onBnetResumeEditing: () => void;
   onBnetSyncRoster: (options: {
     importToRoster: boolean;
     importRanks: number[];
     minLevel: number;
   }) => Promise<BnetRosterSyncResult>;
+  onSaveBnetSettings: (options: {
+    authMode?: AuthMode;
+    officerRanks?: number[];
+    importRanks?: number[];
+    minLevel?: number;
+    rankLabels?: Record<string, string>;
+  }) => Promise<void>;
   onClose: () => void;
   onUnlock: (officerName: string, passcode: string, remember: boolean) => Promise<boolean>;
   onLock: () => void;
@@ -85,10 +97,14 @@ export function OfficerLockModal({
   syncError,
   localRaiderCount,
   hasDiscordWebhook,
+  authMode,
+  isBnetOfficerEligible,
+  bnetEditPaused,
   bnetStatus,
   bnetBusy,
   bnetError,
   bnetGuildSlug,
+  bnetOfficerRanks,
   bnetImportRanks,
   bnetMinLevel,
   bnetRankLabels,
@@ -96,7 +112,9 @@ export function OfficerLockModal({
   onBnetSignIn,
   onBnetSignOut,
   onBnetReverify,
+  onBnetResumeEditing,
   onBnetSyncRoster,
+  onSaveBnetSettings,
   onClose,
   onUnlock,
   onLock,
@@ -134,13 +152,21 @@ export function OfficerLockModal({
   const [guildEnableSoftresInput, setGuildEnableSoftresInput] = useState(enableSoftres);
   const [savingGuildProfile, setSavingGuildProfile] = useState(false);
 
-  // Battle.net roster sync state
+  // Battle.net roster sync & Phase 3 auth/rank settings state
   const [showBnetSyncForm, setShowBnetSyncForm] = useState(false);
+  const [authModeInput, setAuthModeInput] = useState<AuthMode>(authMode);
+  const [officerRanksInput, setOfficerRanksInput] = useState<number[]>(
+    bnetOfficerRanks && bnetOfficerRanks.length > 0 ? bnetOfficerRanks : [0, 1],
+  );
+  const [rankLabelsInput, setRankLabelsInput] = useState<Record<string, string>>(
+    bnetRankLabels ?? {},
+  );
   const [syncRanksInput, setSyncRanksInput] = useState<number[]>(
     bnetImportRanks && bnetImportRanks.length > 0 ? bnetImportRanks : [0, 1, 3],
   );
   const [syncMinLevelInput, setSyncMinLevelInput] = useState<number>(bnetMinLevel ?? 60);
   const [syncingRoster, setSyncingRoster] = useState(false);
+  const [savingBnetSettings, setSavingBnetSettings] = useState(false);
   const [bnetSyncMessage, setBnetSyncMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -448,11 +474,38 @@ export function OfficerLockModal({
             </div>
 
             {!isUnlocked ? (
-              <form onSubmit={handleUnlockSubmit} className="space-y-3">
-                <div className="rounded border border-[#5865f2]/40 bg-[#5865f2]/10 p-3 text-xs text-[#dbdee1]">
-                  You are in <strong>Read-Only Mode</strong>. Enter your officer name and guild
-                  passcode to edit the roster and drag raid slots.
-                </div>
+              <div className="space-y-3">
+                {isBnetOfficerEligible && bnetEditPaused && (
+                  <button
+                    type="button"
+                    onClick={onBnetResumeEditing}
+                    className="flex w-full items-center justify-center gap-1.5 rounded bg-[#23a559] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1e8e4c]"
+                  >
+                    <ShieldCheck size={14} />
+                    Resume Officer Editing ({bnetStatus?.matching_characters?.[0]?.display_name ?? 'Verified Officer'})
+                  </button>
+                )}
+
+                {authMode === 'bnet' ? (
+                  <div className="rounded border border-[#0074e0]/40 bg-[#0074e0]/10 p-3 text-xs text-[#dbdee1]">
+                    Passcode editing is <strong>disabled</strong> for this guild. Sign in with
+                    Battle.net above using a verified officer character to unlock editing.
+                  </div>
+                ) : (
+                  <form onSubmit={handleUnlockSubmit} className="space-y-3">
+                    <div className="rounded border border-[#5865f2]/40 bg-[#5865f2]/10 p-3 text-xs text-[#dbdee1]">
+                      {authMode === 'hybrid' ? (
+                        <>
+                          You are in <strong>Read-Only Mode</strong>. Sign in with Battle.net as a
+                          verified officer above, or enter the officer passcode below.
+                        </>
+                      ) : (
+                        <>
+                          You are in <strong>Read-Only Mode</strong>. Enter your officer name and
+                          guild passcode to edit the roster and drag raid slots.
+                        </>
+                      )}
+                    </div>
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[#b5bac1]">
@@ -499,12 +552,21 @@ export function OfficerLockModal({
                   {submitting ? 'Verifying...' : 'Unlock Officer Editing'}
                 </button>
               </form>
+                )}
+              </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-between rounded border border-[#23a559]/45 bg-[#23a559]/10 p-3">
                   <div className="text-xs">
-                    <div className="font-bold text-[#6ee7a0]">
-                      Officer Editing Unlocked
+                    <div className="flex items-center gap-2 font-bold text-[#6ee7a0]">
+                      <span>Officer Editing Unlocked</span>
+                      <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                        {authMode === 'bnet'
+                          ? 'Battle.net Only'
+                          : authMode === 'hybrid'
+                            ? 'Hybrid Mode'
+                            : 'Passcode Mode'}
+                      </span>
                     </div>
                     <div className="text-[#b5bac1]">
                       Signed in as <strong className="text-[#f2f3f5]">{officerName}</strong>
@@ -521,14 +583,16 @@ export function OfficerLockModal({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowChangePass((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
-                  >
-                    <KeyRound size={13} />
-                    Change Passcode
-                  </button>
+                  {authMode !== 'bnet' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowChangePass((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                    >
+                      <KeyRound size={13} />
+                      Change Passcode
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -563,6 +627,13 @@ export function OfficerLockModal({
                     <button
                       type="button"
                       onClick={() => {
+                        setAuthModeInput(authMode);
+                        setOfficerRanksInput(
+                          bnetOfficerRanks && bnetOfficerRanks.length > 0
+                            ? bnetOfficerRanks
+                            : [0, 1],
+                        );
+                        setRankLabelsInput({ ...(bnetRankLabels ?? {}) });
                         setSyncRanksInput(
                           bnetImportRanks && bnetImportRanks.length > 0
                             ? bnetImportRanks
@@ -575,7 +646,7 @@ export function OfficerLockModal({
                       className="inline-flex items-center gap-1.5 rounded border border-[#0074e0]/50 bg-[#0074e0]/15 px-3 py-1.5 text-xs font-medium text-[#8ecaff] hover:bg-[#0074e0]/25"
                     >
                       <RefreshCw size={13} />
-                      Sync Blizzard Roster
+                      Battle.net &amp; Ranks
                     </button>
                   )}
 
@@ -901,10 +972,141 @@ export function OfficerLockModal({
                         {syncingRoster ? 'Importing...' : 'Sync & Import to Roster'}
                       </button>
                     </div>
+
+                    {/* Phase 3: Auth Mode, Officer Ranks & Editable Rank Labels */}
+                    <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                      <div className="font-semibold text-[#f2f3f5]">
+                        Officer Auth Mode &amp; Rank Labels
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] text-[#b5bac1]">
+                          Editing Authentication Mode
+                        </label>
+                        <select
+                          value={authModeInput}
+                          onChange={(e) => setAuthModeInput(e.target.value as AuthMode)}
+                          className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        >
+                          <option value="passcode">Passcode Only (classic)</option>
+                          <option value="hybrid">Hybrid (Verified BNet Officer OR Passcode)</option>
+                          <option value="bnet">Battle.net Only (disable passcode)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <div className="mb-1 text-[11px] text-[#b5bac1]">
+                          Officer Ranks (automatically unlock editing via Battle.net):
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[0, 1, 2, 3, 4, 5, 6].map((rank) => {
+                            const checked = officerRanksInput.includes(rank);
+                            const label = rankLabelsInput[String(rank)]?.trim();
+                            return (
+                              <label
+                                key={rank}
+                                className={`flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] ${
+                                  checked
+                                    ? 'border-[#23a559] bg-[#23a559]/15 text-[#f2f3f5]'
+                                    : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setOfficerRanksInput((curr) =>
+                                      curr.includes(rank)
+                                        ? curr.filter((r) => r !== rank)
+                                        : [...curr, rank].sort((a, b) => a - b),
+                                    )
+                                  }
+                                  className="h-3 w-3"
+                                />
+                                <span>
+                                  R{rank}
+                                  {label ? ` ${label}` : ''}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="mb-1 text-[11px] text-[#b5bac1]">
+                          Custom In-Game Rank Names (Blizzard API only returns numbers):
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                          {[0, 1, 2, 3, 4, 5, 6].map((rank) => (
+                            <div key={rank} className="flex items-center gap-1">
+                              <span className="w-6 shrink-0 text-[10px] font-semibold text-[#949ba4]">
+                                R{rank}
+                              </span>
+                              <input
+                                type="text"
+                                value={rankLabelsInput[String(rank)] ?? ''}
+                                onChange={(e) =>
+                                  setRankLabelsInput((curr) => ({
+                                    ...curr,
+                                    [String(rank)]: e.target.value,
+                                  }))
+                                }
+                                placeholder={`Rank ${rank}`}
+                                className="min-w-0 flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={savingBnetSettings}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setBnetSyncMessage(null);
+                          setSavingBnetSettings(true);
+                          try {
+                            const cleanedLabels: Record<string, string> = {};
+                            for (const [k, v] of Object.entries(rankLabelsInput)) {
+                              if (v.trim()) cleanedLabels[k] = v.trim();
+                            }
+                            await onSaveBnetSettings({
+                              authMode: authModeInput,
+                              officerRanks: officerRanksInput,
+                              importRanks: syncRanksInput,
+                              minLevel: syncMinLevelInput,
+                              rankLabels: cleanedLabels,
+                            });
+                            setBnetSyncMessage(
+                              `Saved! Auth mode: ${
+                                authModeInput === 'bnet'
+                                  ? 'Battle.net Only'
+                                  : authModeInput === 'hybrid'
+                                    ? 'Hybrid'
+                                    : 'Passcode Only'
+                              }.`,
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to save Battle.net settings.',
+                            );
+                          } finally {
+                            setSavingBnetSettings(false);
+                          }
+                        }}
+                        className="rounded bg-[#23a559] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e8e4c] disabled:opacity-50"
+                      >
+                        {savingBnetSettings ? 'Saving...' : 'Save Auth & Rank Settings'}
+                      </button>
+                    </div>
                   </div>
                 )}
 
-                {showChangePass && (
+                {showChangePass && authMode !== 'bnet' && (
                   <form
                     onSubmit={handlePasscodeChangeSubmit}
                     className="space-y-2 rounded border border-[#3f4147] bg-[#1e1f22] p-3"

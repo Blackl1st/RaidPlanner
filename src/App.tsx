@@ -63,6 +63,7 @@ import {
   rpcSaveRaidGroups,
   rpcSaveSoftresConfig,
   rpcSetDiscordWebhook,
+  rpcUpdateGuildBnetSettings,
   rpcUpdateGuildProfile,
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
@@ -73,6 +74,7 @@ import {
   verifyOfficerPasscode,
 } from './lib/supabaseSync';
 import type {
+  AuthMode,
   BnetGuildStatus,
   BnetRosterSyncResult,
   DragPayload,
@@ -357,17 +359,37 @@ function GuildPlannerWorkspace({
     names: [],
   });
 
-  // Optional Battle.net OAuth status (Phase 2 — never blocks existing passcode mode)
+  // Optional Battle.net OAuth status (Phase 2 & 3 — seamless Hybrid / BNet-only unlock)
   const [bnetStatus, setBnetStatus] = useState<BnetGuildStatus | null>(null);
   const [bnetBusy, setBnetBusy] = useState<boolean>(false);
   const [bnetError, setBnetError] = useState<string | null>(null);
+  const [bnetEditPaused, setBnetEditPaused] = useState<boolean>(false);
   const bnetVerifyAttemptedRef = useRef<string | null>(null);
 
   const pendingWritesRef = useRef(0);
   const writeSeqRef = useRef(0);
   const remoteDebounceRef = useRef<number | null>(null);
 
-  const canEdit = !isSupabaseConfigured || isUnlocked;
+  const effectiveAuthMode: AuthMode = guildProfile.authMode ?? 'passcode';
+  const isBnetOfficerEligible =
+    Boolean(bnetStatus?.is_officer) &&
+    (effectiveAuthMode === 'hybrid' || effectiveAuthMode === 'bnet');
+  const effectiveIsUnlocked =
+    (effectiveAuthMode !== 'bnet' && isUnlocked) ||
+    (isBnetOfficerEligible && !bnetEditPaused);
+  const primaryBnetCharName = bnetStatus?.matching_characters?.[0]?.display_name;
+  const effectiveOfficerName =
+    isBnetOfficerEligible && !bnetEditPaused && primaryBnetCharName
+      ? primaryBnetCharName
+      : officerName;
+  const canEdit = !isSupabaseConfigured || effectiveIsUnlocked;
+
+  // Keep officerName synced to the officer's main matching character when unlocked via Battle.net
+  useEffect(() => {
+    if (isBnetOfficerEligible && !bnetEditPaused && primaryBnetCharName && !isUnlocked) {
+      setOfficerName(primaryBnetCharName);
+    }
+  }, [bnetEditPaused, isBnetOfficerEligible, isUnlocked, primaryBnetCharName]);
 
   // Update browser tab title cleanly for the active guild
   useEffect(() => {
@@ -509,8 +531,8 @@ function GuildPlannerWorkspace({
     const unsubscribe = subscribeToCloudGuild(
       guildId,
       {
-        name: isUnlocked ? officerName : 'Raider (Read-Only)',
-        isOfficer: isUnlocked,
+        name: effectiveIsUnlocked ? effectiveOfficerName : 'Raider (Read-Only)',
+        isOfficer: effectiveIsUnlocked,
       },
       () => {
         if (pendingWritesRef.current > 0) return;
@@ -539,7 +561,7 @@ function GuildPlannerWorkspace({
       }
       unsubscribe();
     };
-  }, [applyCloudGuild, guildId, guildNotFound, isUnlocked, officerName]);
+  }, [applyCloudGuild, effectiveIsUnlocked, effectiveOfficerName, guildId, guildNotFound]);
 
   // Battle.net OAuth listener & initial status load (non-blocking / optional)
   const bnetMetaRef = useRef<{ region?: string | null; namespace?: string | null }>({});
@@ -645,6 +667,7 @@ function GuildPlannerWorkspace({
     try {
       await signOutBattleNet();
       setBnetStatus(null);
+      setBnetEditPaused(false);
     } catch (err) {
       setBnetError(err instanceof Error ? err.message : 'Failed to sign out.');
     } finally {
@@ -709,12 +732,35 @@ function GuildPlannerWorkspace({
     [activePreset.id],
   );
 
+  const handleSaveBnetSettings = useCallback(
+    async (options: {
+      authMode?: AuthMode;
+      officerRanks?: number[];
+      importRanks?: number[];
+      minLevel?: number;
+      rankLabels?: Record<string, string>;
+    }) => {
+      await rpcUpdateGuildBnetSettings({
+        guildId,
+        passcode: officerPasscode || undefined,
+        authMode: options.authMode,
+        officerRanks: options.officerRanks,
+        importRanks: options.importRanks,
+        minLevel: options.minLevel,
+        rankLabels: options.rankLabels,
+      });
+      await Promise.all([applyCloudGuild(true), refreshBnetStatus()]);
+    },
+    [applyCloudGuild, guildId, officerPasscode, refreshBnetStatus],
+  );
+
   const runCloudWrite = useCallback(
     async (
       fn: () => Promise<void>,
       options?: { keepLocalOnMissingSchema?: boolean },
     ) => {
-      if (!isSupabaseConfigured || !isUnlocked || !officerPasscode) return;
+      if (!isSupabaseConfigured || !effectiveIsUnlocked) return;
+      if (!officerPasscode && !(isBnetOfficerEligible && !bnetEditPaused)) return;
       pendingWritesRef.current += 1;
       writeSeqRef.current += 1;
       setSyncStatus('saving');
@@ -725,7 +771,7 @@ function GuildPlannerWorkspace({
         setPresets((prev) =>
           prev.map((p) =>
             p.id === activePreset.id
-              ? { ...p, updatedBy: officerName, updatedAt: nowIso }
+              ? { ...p, updatedBy: effectiveOfficerName, updatedAt: nowIso }
               : p,
           ),
         );
@@ -755,6 +801,9 @@ function GuildPlannerWorkspace({
           sessionStorage.removeItem(authKey);
           localStorage.removeItem(authKey);
           setShowOfficerModal(true);
+        } else if (msg.toLowerCase().includes('battle.net officer verification required')) {
+          setBnetEditPaused(true);
+          setShowOfficerModal(true);
         } else {
           void applyCloudGuild(true);
         }
@@ -762,7 +811,16 @@ function GuildPlannerWorkspace({
         pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
       }
     },
-    [activePreset.id, applyCloudGuild, guildId, isUnlocked, officerName, officerPasscode],
+    [
+      activePreset.id,
+      applyCloudGuild,
+      bnetEditPaused,
+      effectiveIsUnlocked,
+      effectiveOfficerName,
+      guildId,
+      isBnetOfficerEligible,
+      officerPasscode,
+    ],
   );
 
   const handleUnlockOfficer = async (
@@ -790,8 +848,15 @@ function GuildPlannerWorkspace({
     const authKey = getOfficerAuthKey(guildId);
     setIsUnlocked(false);
     setOfficerPasscode('');
+    if (isBnetOfficerEligible) {
+      setBnetEditPaused(true);
+    }
     sessionStorage.removeItem(authKey);
     localStorage.removeItem(authKey);
+  };
+
+  const handleResumeBnetEditing = () => {
+    setBnetEditPaused(false);
   };
 
   const handleChangeOfficerPasscode = async (
@@ -1948,8 +2013,8 @@ function GuildPlannerWorkspace({
               title={
                 !isSupabaseConfigured
                   ? 'Running in Local Mode — click to set up Supabase multi-officer sync'
-                  : isUnlocked
-                    ? `Officer editing unlocked as ${officerName}`
+                  : effectiveIsUnlocked
+                    ? `Officer editing unlocked as ${effectiveOfficerName}`
                     : 'Read-only view — click to unlock Officer editing'
               }
             >
@@ -1958,10 +2023,10 @@ function GuildPlannerWorkspace({
                   <CloudOff size={13} className="text-[#949ba4]" />
                   <span>Local Mode</span>
                 </>
-              ) : isUnlocked ? (
+              ) : effectiveIsUnlocked ? (
                 <>
                   <span className="h-2 w-2 rounded-full bg-[#23a559]" />
-                  <span>Officer · {officerName}</span>
+                  <span>Officer · {effectiveOfficerName}</span>
                 </>
               ) : (
                 <>
@@ -2515,13 +2580,13 @@ function GuildPlannerWorkspace({
       <OfficerLockModal
         isOpen={showOfficerModal}
         isConfigured={isSupabaseConfigured}
-        isUnlocked={isUnlocked}
+        isUnlocked={effectiveIsUnlocked}
         guildId={guildProfile.id}
         guildName={guildProfile.name}
         guildServerName={guildProfile.serverName}
         hideDraftPublic={hideDraftPublic}
         enableSoftres={enableSoftres}
-        officerName={officerName}
+        officerName={effectiveOfficerName}
         presence={presence}
         syncStatus={syncStatus}
         lastUpdatedBy={activePreset.updatedBy ?? null}
@@ -2529,10 +2594,14 @@ function GuildPlannerWorkspace({
         syncError={syncError}
         localRaiderCount={raiders.length}
         hasDiscordWebhook={hasDiscordWebhook}
+        authMode={effectiveAuthMode}
+        isBnetOfficerEligible={isBnetOfficerEligible}
+        bnetEditPaused={bnetEditPaused}
         bnetStatus={bnetStatus}
         bnetBusy={bnetBusy}
         bnetError={bnetError}
         bnetGuildSlug={guildProfile.bnetGuildSlug}
+        bnetOfficerRanks={guildProfile.bnetOfficerRanks}
         bnetImportRanks={guildProfile.bnetImportRanks}
         bnetMinLevel={guildProfile.bnetMinLevel}
         bnetRankLabels={guildProfile.bnetRankLabels}
@@ -2540,7 +2609,9 @@ function GuildPlannerWorkspace({
         onBnetSignIn={handleBnetSignIn}
         onBnetSignOut={handleBnetSignOut}
         onBnetReverify={handleBnetReverify}
+        onBnetResumeEditing={handleResumeBnetEditing}
         onBnetSyncRoster={handleBnetSyncRoster}
+        onSaveBnetSettings={handleSaveBnetSettings}
         onClose={() => setShowOfficerModal(false)}
         onUnlock={handleUnlockOfficer}
         onLock={handleLockOfficer}
