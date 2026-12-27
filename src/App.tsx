@@ -11,6 +11,7 @@ import {
   EyeOff,
   Gavel,
   History,
+  Home,
   LayoutGrid,
   Lock,
   Minus,
@@ -29,6 +30,7 @@ import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
 import { LootSoftResTab } from './components/LootSoftResTab';
 import { OfficerLockModal } from './components/OfficerLockModal';
+import { OverviewTab } from './components/OverviewTab';
 import { RaidGroupCard } from './components/RaidGroupCard';
 import { RaidHistoryModal } from './components/RaidHistoryModal';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
@@ -330,8 +332,8 @@ function GuildPlannerWorkspace({
   const [selectedPoolRaiderId, setSelectedPoolRaiderId] = useState<string | null>(
     null,
   );
-  const [activeTab, setActiveTab] = useState<'draft' | 'roster' | 'loot'>(() => {
-    if (typeof window === 'undefined') return 'draft';
+  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot'>(() => {
+    if (typeof window === 'undefined') return 'overview';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (
       tab === 'sr' ||
@@ -344,7 +346,8 @@ function GuildPlannerWorkspace({
       return 'loot';
     }
     if (tab === 'roster') return 'roster';
-    return 'draft';
+    if (tab === 'draft') return 'draft';
+    return 'overview';
   });
 
   // Persist active tab in URL query so refreshing returns to the same page
@@ -355,8 +358,11 @@ function GuildPlannerWorkspace({
     if (url.searchParams.has('code') || url.searchParams.has('error')) return;
     const currentTab = (url.searchParams.get('tab') ?? '').toLowerCase();
 
-    if (activeTab === 'draft') {
+    if (activeTab === 'overview') {
       url.searchParams.delete('tab');
+      url.searchParams.delete('week');
+    } else if (activeTab === 'draft') {
+      url.searchParams.set('tab', 'draft');
       url.searchParams.delete('week');
     } else if (activeTab === 'roster') {
       url.searchParams.set('tab', 'roster');
@@ -2169,7 +2175,7 @@ function GuildPlannerWorkspace({
   const hideDraftPublic = Boolean(guildProfile.hideDraftPublic);
   const enableSoftres = guildProfile.enableSoftres !== false;
   const draftHiddenForViewer = !canEdit && hideDraftPublic;
-  const effectiveActiveTab = !enableSoftres && activeTab === 'loot' ? 'draft' : activeTab;
+  const effectiveActiveTab = !enableSoftres && activeTab === 'loot' ? 'overview' : activeTab;
 
   const activeFlexCount = raiders.filter((r) => isFlexActive(r, raidSize)).length;
 
@@ -2462,6 +2468,18 @@ function GuildPlannerWorkspace({
           <div className="flex items-center gap-4">
             <button
               type="button"
+              onClick={() => setActiveTab('overview')}
+              className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
+                effectiveActiveTab === 'overview'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              <Home size={13} />
+              Overview
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('draft')}
               className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-xs font-semibold transition-colors ${
                 effectiveActiveTab === 'draft'
@@ -2674,7 +2692,43 @@ function GuildPlannerWorkspace({
         </div>
       )}
 
-      {effectiveActiveTab === 'roster' ? (
+      {effectiveActiveTab === 'overview' ? (
+        <div className="flex-1">
+          <OverviewTab
+            guildProfile={guildProfile}
+            raiders={raiders}
+            raidGroups={raidGroups}
+            raidSize={raidSize}
+            draftHiddenForViewer={draftHiddenForViewer}
+            enableSoftres={enableSoftres}
+            isSupabaseConfigured={isSupabaseConfigured}
+            onGoToDraft={() => setActiveTab('draft')}
+            onGoToRoster={() => setActiveTab('roster')}
+            onGoToSoftRes={(weekId) => {
+              const url = new URL(window.location.href);
+              url.searchParams.set('tab', 'sr');
+              if (weekId) url.searchParams.set('week', weekId);
+              else url.searchParams.delete('week');
+              window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+              setActiveTab('loot');
+            }}
+            onGoToLootHistory={() => {
+              const url = new URL(window.location.href);
+              url.searchParams.set('tab', 'history');
+              url.searchParams.delete('week');
+              window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+              setActiveTab('loot');
+            }}
+            onGoToAttendance={() => {
+              const url = new URL(window.location.href);
+              url.searchParams.set('tab', 'attendance');
+              url.searchParams.delete('week');
+              window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+              setActiveTab('loot');
+            }}
+          />
+        </div>
+      ) : effectiveActiveTab === 'roster' ? (
         <div className="flex-1">
           <RosterOverviewTab
             guildId={guildProfile.id}
