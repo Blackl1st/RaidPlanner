@@ -32,6 +32,7 @@ import { LootSoftResTab } from './components/LootSoftResTab';
 import { OfficerLockModal } from './components/OfficerLockModal';
 import { OverviewTab } from './components/OverviewTab';
 import { RaidGroupCard } from './components/RaidGroupCard';
+import { RaidHelperModal } from './components/RaidHelperModal';
 import { RaidHistoryModal } from './components/RaidHistoryModal';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
 import { RosterSidebar } from './components/RosterSidebar';
@@ -48,6 +49,7 @@ import {
   getSupabaseClient,
   invokeBnetSyncRoster,
   invokeBnetVerifyUser,
+  invokeRaidHelperSync,
   isSupabaseConfigured,
   type OnlinePresence,
   resolveGuildIdFromLocation,
@@ -56,10 +58,12 @@ import {
   rpcDeleteRaidHistory,
   rpcDeleteRaidPreset,
   rpcGenerateMyBnetSyncToken,
+  rpcGetDiscordUserLinks,
   rpcGetGuildBnetAccountGroups,
   rpcGetMyBnetGuildStatus,
   rpcGetMyBnetSyncTokenStatus,
   rpcHasDiscordWebhook,
+  rpcHasRaidHelperApiKey,
   rpcLogRaidHistory,
   rpcPostDiscordWebhook,
   rpcRenameRaidPreset,
@@ -68,7 +72,9 @@ import {
   rpcSaveRaidDraft,
   rpcSaveRaidGroups,
   rpcSaveSoftresConfig,
+  rpcSetDiscordUserLink,
   rpcSetDiscordWebhook,
+  rpcSetRaidHelperApiKey,
   rpcUpdateGuildBnetSettings,
   rpcUpdateGuildProfile,
   rpcUpdatePlanConfig,
@@ -84,11 +90,13 @@ import type {
   BnetAccountGroup,
   BnetGuildStatus,
   BnetRosterSyncResult,
+  DiscordUserLink,
   DragPayload,
   GuildProfile,
   PartySwapHint,
   Raider,
   RaidGroup,
+  RaidHelperSignupStatus,
   RaidHistoryEntry,
   RaidPreset,
   RaidSize,
@@ -392,6 +400,9 @@ function GuildPlannerWorkspace({
   const [postingAllDiscord, setPostingAllDiscord] = useState(false);
   const [postedAllDiscord, setPostedAllDiscord] = useState(false);
   const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
+  const [hasRaidHelperApiKey, setHasRaidHelperApiKey] = useState(false);
+  const [discordLinks, setDiscordLinks] = useState<DiscordUserLink[]>([]);
+  const [showRaidHelperModal, setShowRaidHelperModal] = useState(false);
   const [hasSyncToken, setHasSyncToken] = useState(false);
   const [syncTokenCreatedAt, setSyncTokenCreatedAt] = useState<string | null>(null);
   const [syncTokenLastUsedAt, setSyncTokenLastUsedAt] = useState<string | null>(null);
@@ -593,6 +604,12 @@ function GuildPlannerWorkspace({
 
     void rpcHasDiscordWebhook(guildId).then((has) => {
       if (!cancelled) setHasDiscordWebhook(has);
+    });
+    void rpcHasRaidHelperApiKey(guildId).then((has) => {
+      if (!cancelled) setHasRaidHelperApiKey(has);
+    });
+    void rpcGetDiscordUserLinks(guildId).then((links) => {
+      if (!cancelled) setDiscordLinks(links);
     });
     void rpcGetGuildBnetAccountGroups(guildId).then((groups) => {
       if (!cancelled) setBnetAccountGroups(groups);
@@ -1100,6 +1117,55 @@ function GuildPlannerWorkspace({
     setHasDiscordWebhook(saved);
     return saved;
   };
+
+  const handleSaveRaidHelperApiKey = async (apiKey: string): Promise<boolean> => {
+    const saved = await rpcSetRaidHelperApiKey(guildId, officerPasscode, apiKey);
+    setHasRaidHelperApiKey(saved);
+    return saved;
+  };
+
+  const handleSyncRaidHelper = async (eventId: string) => {
+    const targetPlanId = activePreset.id;
+    const data = await invokeRaidHelperSync({
+      guildId,
+      planId: targetPlanId,
+      eventId,
+      passcode: officerPasscode || undefined,
+    });
+    updateActivePreset((p) => ({
+      ...p,
+      raidHelperEventId: data.eventId,
+      raidHelperSignups: data,
+    }));
+  };
+
+  const handleLinkDiscordUser = async (
+    discordUserId: string,
+    raiderId: string | null,
+    discordName: string,
+  ) => {
+    await rpcSetDiscordUserLink(
+      guildId,
+      officerPasscode,
+      discordUserId,
+      raiderId,
+      discordName,
+    );
+    const updated = await rpcGetDiscordUserLinks(guildId);
+    setDiscordLinks(updated);
+  };
+
+  const signupStatusByRaiderId = useMemo(() => {
+    const map = new Map<string, RaidHelperSignupStatus>();
+    const signups = activePreset.raidHelperSignups?.signups;
+    if (!signups || signups.length === 0) return map;
+    const linkMap = new Map(discordLinks.map((l) => [l.discord_user_id, l.raider_id]));
+    for (const s of signups) {
+      const raiderId = linkMap.get(s.userId);
+      if (raiderId) map.set(raiderId, s.status);
+    }
+    return map;
+  }, [activePreset.raidHelperSignups, discordLinks]);
 
   const handleTestDiscordWebhook = async () => {
     await rpcPostDiscordWebhook(guildId, officerPasscode, {
@@ -2422,6 +2488,26 @@ function GuildPlannerWorkspace({
               </>
             )}
 
+            {isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={() => setShowRaidHelperModal(true)}
+                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] transition-colors hover:bg-[#383a40] hover:text-[#f2f3f5]"
+                title="Sync Raid-Helper Discord signups & match Discord users"
+              >
+                <CalendarPlus size={13} className="text-[#5865f2]" />
+                <span>Signups</span>
+                {activePreset.raidHelperSignups?.signups &&
+                  activePreset.raidHelperSignups.signups.length > 0 && (
+                    <span className="rounded bg-[#23a559]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#6ee7a0] tabular-nums">
+                      {activePreset.raidHelperSignups.signups.filter(
+                        (s) => s.status === 'confirmed' || s.status === 'late',
+                      ).length}
+                    </span>
+                  )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowHistoryModal(true)}
@@ -2779,6 +2865,7 @@ function GuildPlannerWorkspace({
             benchedRaiderIds={benchIdSet}
             benchStats={benchStats}
             altConflicts={nightAltConflicts}
+            signupStatusByRaiderId={signupStatusByRaiderId}
             selectedPoolRaiderId={selectedPoolRaiderId}
             activeRaidName={activeRaidName}
             onSelectPoolRaider={setSelectedPoolRaiderId}
@@ -2974,6 +3061,7 @@ function GuildPlannerWorkspace({
         syncError={syncError}
         localRaiderCount={raiders.length}
         hasDiscordWebhook={hasDiscordWebhook}
+        hasRaidHelperApiKey={hasRaidHelperApiKey}
         hasSyncToken={hasSyncToken}
         syncTokenCreatedAt={syncTokenCreatedAt}
         syncTokenLastUsedAt={syncTokenLastUsedAt}
@@ -3005,6 +3093,22 @@ function GuildPlannerWorkspace({
         onPushLocalToCloud={handlePushLocalToCloud}
         onSaveDiscordWebhook={handleSaveDiscordWebhook}
         onTestDiscordWebhook={handleTestDiscordWebhook}
+        onSaveRaidHelperApiKey={handleSaveRaidHelperApiKey}
+      />
+
+      <RaidHelperModal
+        key={activePreset.id}
+        isOpen={showRaidHelperModal}
+        presetName={activePreset.name}
+        canEdit={canEdit}
+        eventId={activePreset.raidHelperEventId ?? null}
+        eventData={activePreset.raidHelperSignups ?? null}
+        raiders={raiders}
+        discordLinks={discordLinks}
+        hasApiKey={hasRaidHelperApiKey}
+        onSync={handleSyncRaidHelper}
+        onLinkDiscordUser={handleLinkDiscordUser}
+        onClose={() => setShowRaidHelperModal(false)}
       />
 
       {/* Import / Export Modal */}

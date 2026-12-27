@@ -4,9 +4,11 @@ import type {
   BnetAccountGroup,
   BnetGuildStatus,
   BnetRosterSyncResult,
+  DiscordUserLink,
   GuildProfile,
   Raider,
   RaidGroup,
+  RaidHelperEventData,
   RaidHistoryEntry,
   RaidPreset,
   RaidSize,
@@ -141,6 +143,8 @@ interface DbPlanRow {
   group_count: number;
   bench_ids?: string[] | null;
   softres_config?: SoftResConfig | null;
+  raid_helper_event_id?: string | null;
+  raid_helper_signups?: RaidHelperEventData | null;
   updated_by: string;
   updated_at: string;
 }
@@ -260,6 +264,13 @@ function mapPlanRows(
       Object.keys(p.softres_config).length > 0
         ? { softresConfig: p.softres_config }
         : {}),
+      raidHelperEventId: p.raid_helper_event_id ?? null,
+      raidHelperSignups:
+        p.raid_helper_signups &&
+        typeof p.raid_helper_signups === 'object' &&
+        Array.isArray(p.raid_helper_signups.signups)
+          ? p.raid_helper_signups
+          : null,
       updatedBy: p.updated_by,
       updatedAt: p.updated_at,
     };
@@ -1163,4 +1174,96 @@ export async function rpcGetGuildBnetAccountGroups(
         : [],
     }))
     .filter((g) => g.group_key && g.character_ids.length >= 2);
+}
+
+// ----------------------------------------------------------------------------
+// Raid-Helper Discord Signup Integration RPCs & Edge Function
+// ----------------------------------------------------------------------------
+
+export async function rpcHasRaidHelperApiKey(
+  guildId: string = DEFAULT_GUILD_ID,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data, error } = await client.rpc('has_raid_helper_api_key', {
+    p_guild_id: guildId,
+  });
+  if (error) return false;
+  return Boolean(data);
+}
+
+export async function rpcSetRaidHelperApiKey(
+  guildId: string,
+  passcode: string,
+  apiKey: string,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('set_raid_helper_api_key', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_api_key: apiKey,
+  });
+  if (error) throw toError(error);
+  return Boolean(data);
+}
+
+export async function rpcGetDiscordUserLinks(
+  guildId: string = DEFAULT_GUILD_ID,
+): Promise<DiscordUserLink[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client.rpc('get_discord_user_links', {
+    p_guild_id: guildId,
+  });
+  if (error || !Array.isArray(data)) return [];
+  return (data as DiscordUserLink[]).filter(
+    (l) => Boolean(l.discord_user_id) && Boolean(l.raider_id),
+  );
+}
+
+export async function rpcSetDiscordUserLink(
+  guildId: string,
+  passcode: string,
+  discordUserId: string,
+  raiderId: string | null,
+  discordName?: string | null,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('set_discord_user_link', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_discord_user_id: discordUserId,
+    p_raider_id: raiderId ?? '',
+    p_discord_name: discordName ?? null,
+  });
+  if (error) throw toError(error);
+}
+
+export async function invokeRaidHelperSync(params: {
+  guildId: string;
+  planId: string;
+  eventId: string;
+  passcode?: string;
+}): Promise<RaidHelperEventData> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('raid-helper-sync', {
+    body: {
+      guild_id: params.guildId,
+      plan_id: params.planId,
+      event_id: params.eventId,
+      passcode: params.passcode || undefined,
+    },
+  });
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to sync Raid-Helper signups.'),
+    );
+  }
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as RaidHelperEventData;
 }

@@ -201,6 +201,37 @@ export interface GuildProfile {
   srDefaultHideReserves?: boolean;
 }
 
+export type RaidHelperSignupStatus =
+  | 'confirmed'
+  | 'late'
+  | 'tentative'
+  | 'bench'
+  | 'absent';
+
+export interface RaidHelperSignup {
+  userId: string;
+  name: string;
+  status: RaidHelperSignupStatus;
+  className: string;
+  specName: string;
+  roleName: string;
+  position: number;
+}
+
+export interface RaidHelperEventData {
+  eventId: string;
+  title: string;
+  startTime: string | null;
+  syncedAt: string;
+  signups: RaidHelperSignup[];
+}
+
+export interface DiscordUserLink {
+  discord_user_id: string;
+  raider_id: string;
+  discord_name?: string | null;
+}
+
 export interface RaidPreset {
   id: string;
   guildId?: string;
@@ -211,6 +242,8 @@ export interface RaidPreset {
   /** Raider IDs placed on the bench for this raid night */
   benchIds?: string[];
   softresConfig?: SoftResConfig;
+  raidHelperEventId?: string | null;
+  raidHelperSignups?: RaidHelperEventData | null;
   updatedBy?: string;
   updatedAt?: string;
 }

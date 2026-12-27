@@ -42,6 +42,7 @@ interface OfficerLockModalProps {
   syncError: string | null;
   localRaiderCount: number;
   hasDiscordWebhook: boolean;
+  hasRaidHelperApiKey: boolean;
   hasSyncToken: boolean;
   syncTokenCreatedAt: string | null;
   syncTokenLastUsedAt: string | null;
@@ -87,6 +88,7 @@ interface OfficerLockModalProps {
   onPushLocalToCloud: () => Promise<void>;
   onSaveDiscordWebhook: (webhookUrl: string) => Promise<boolean>;
   onTestDiscordWebhook: () => Promise<void>;
+  onSaveRaidHelperApiKey: (apiKey: string) => Promise<boolean>;
 }
 
 const DESKTOP_APP_DOWNLOAD_URL =
@@ -114,6 +116,7 @@ export function OfficerLockModal({
   syncError,
   localRaiderCount,
   hasDiscordWebhook,
+  hasRaidHelperApiKey,
   hasSyncToken,
   syncTokenCreatedAt,
   syncTokenLastUsedAt,
@@ -145,6 +148,7 @@ export function OfficerLockModal({
   onPushLocalToCloud,
   onSaveDiscordWebhook,
   onTestDiscordWebhook,
+  onSaveRaidHelperApiKey,
 }: OfficerLockModalProps) {
   const [activeTab, setActiveTab] = useState<ModalTab>('account');
   const [nameInput, setNameInput] = useState(officerName || '');
@@ -164,6 +168,10 @@ export function OfficerLockModal({
   const [webhookInput, setWebhookInput] = useState('');
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
+
+  // Raid-Helper API key state
+  const [raidHelperKeyInput, setRaidHelperKeyInput] = useState('');
+  const [savingRaidHelperKey, setSavingRaidHelperKey] = useState(false);
 
   // Guild profile / share link state
   const [copiedGuildUrl, setCopiedGuildUrl] = useState(false);
@@ -1274,6 +1282,75 @@ export function OfficerLockModal({
                         </button>
                       )}
                     </div>
+                  </div>
+
+                  {/* Raid-Helper Discord Bot API Key */}
+                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#f2f3f5]">
+                        Raid-Helper API Key (Optional)
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          hasRaidHelperApiKey
+                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                            : 'bg-[#313338] text-[#949ba4]'
+                        }`}
+                      >
+                        {hasRaidHelperApiKey ? 'Configured' : 'Not set'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#949ba4]">
+                      DM the <strong>Raid-Helper</strong> bot in Discord with{' '}
+                      <code className="text-[#dbdee1]">/usersettings apikey show</code>. Stored
+                      privately on the server.
+                    </p>
+                    <input
+                      type="password"
+                      value={raidHelperKeyInput}
+                      onChange={(e) => setRaidHelperKeyInput(e.target.value)}
+                      placeholder={
+                        hasRaidHelperApiKey
+                          ? 'Paste new key to replace, or leave blank to clear'
+                          : 'Paste Raid-Helper API key'
+                      }
+                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingRaidHelperKey}
+                      onClick={async () => {
+                        setAuthError(null);
+                        setStatusMessage(null);
+                        setSavingRaidHelperKey(true);
+                        try {
+                          const saved = await onSaveRaidHelperApiKey(raidHelperKeyInput.trim());
+                          setRaidHelperKeyInput('');
+                          setStatusMessage(
+                            saved
+                              ? 'Raid-Helper API key saved privately.'
+                              : 'Raid-Helper API key cleared.',
+                          );
+                        } catch (err) {
+                          setAuthError(
+                            err instanceof Error
+                              ? err.message
+                              : 'Failed to save Raid-Helper API key.',
+                          );
+                        } finally {
+                          setSavingRaidHelperKey(false);
+                        }
+                      }}
+                      className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                    >
+                      {savingRaidHelperKey
+                        ? 'Saving...'
+                        : raidHelperKeyInput.trim()
+                          ? 'Save API Key'
+                          : hasRaidHelperApiKey
+                            ? 'Clear API Key'
+                            : 'Save API Key'}
+                    </button>
                   </div>
 
                   {/* Desktop Companion App Sync Token (Per Verified Battle.net Officer) */}

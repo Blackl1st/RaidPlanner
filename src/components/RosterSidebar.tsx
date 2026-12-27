@@ -21,6 +21,7 @@ import {
 import type {
   DragPayload,
   Raider,
+  RaidHelperSignupStatus,
   RaidRole,
   RaidSize,
   WowClassId,
@@ -39,6 +40,7 @@ interface RosterSidebarProps {
   benchedRaiderIds: Set<string>;
   benchStats?: Map<string, RaiderBenchStats>;
   altConflicts?: Map<string, Raider[]>;
+  signupStatusByRaiderId?: Map<string, RaidHelperSignupStatus>;
   selectedPoolRaiderId: string | null;
   activeRaidName: string;
   onSelectPoolRaider: (raiderId: string | null) => void;
@@ -69,6 +71,7 @@ export function RosterSidebar({
   benchedRaiderIds,
   benchStats,
   altConflicts,
+  signupStatusByRaiderId,
   selectedPoolRaiderId,
   activeRaidName,
   onSelectPoolRaider,
@@ -91,6 +94,7 @@ export function RosterSidebar({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RaidRole | 'all'>('all');
   const [onyOnlyFilter, setOnyOnlyFilter] = useState<boolean>(false);
+  const [signedUpOnlyFilter, setSignedUpOnlyFilter] = useState<boolean>(false);
   const [poolView, setPoolView] = useState<'undrafted' | 'all'>('undrafted');
   const [showAddForm, setShowAddForm] = useState<boolean>(raiders.length === 0);
   const [showBulk, setShowBulk] = useState(false);
@@ -156,6 +160,10 @@ export function RosterSidebar({
     if (effectivePoolView === 'undrafted' && (isAssigned || isBenched)) return false;
     if (roleFilter !== 'all' && getRaiderRole(r, raidSize) !== roleFilter) return false;
     if (onyOnlyFilter && !r.onyAttuned) return false;
+    if (signedUpOnlyFilter && signupStatusByRaiderId && signupStatusByRaiderId.size > 0) {
+      const st = signupStatusByRaiderId.get(r.id);
+      if (st !== 'confirmed' && st !== 'late') return false;
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       const cls = WOW_CLASSES[r.classId].name.toLowerCase();
@@ -469,6 +477,20 @@ export function RosterSidebar({
           >
             Ony ✓
           </button>
+          {signupStatusByRaiderId && signupStatusByRaiderId.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setSignedUpOnlyFilter((v) => !v)}
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                signedUpOnlyFilter
+                  ? 'border-[#23a559] bg-[#23a559] text-white'
+                  : 'border-[#3f4147] bg-[#1e1f22] text-[#6ee7a0] hover:text-white'
+              }`}
+              title="Show only raiders signed up (Confirmed / Late) in Raid-Helper"
+            >
+              In ✓
+            </button>
+          )}
         </div>
       </div>
 
@@ -511,6 +533,7 @@ export function RosterSidebar({
               ? undefined
               : altConflicts?.get(raider.id);
             const bStats = benchStats?.get(raider.id);
+            const rhStatus = signupStatusByRaiderId?.get(raider.id);
 
             return (
               <div
@@ -565,6 +588,32 @@ export function RosterSidebar({
                         title={`Alias: ${raider.alias}`}
                       >
                         ({raider.alias})
+                      </span>
+                    )}
+                    {rhStatus && (
+                      <span
+                        className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-bold ${
+                          rhStatus === 'confirmed'
+                            ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                            : rhStatus === 'late'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : rhStatus === 'tentative'
+                                ? 'bg-[#5865f2]/20 text-[#c9cdfb]'
+                                : rhStatus === 'bench'
+                                  ? 'bg-[#1e1f22] text-[#b5bac1]'
+                                  : 'bg-[#f23f42]/20 text-[#fda4af]'
+                        }`}
+                        title={`Raid-Helper status: ${rhStatus}`}
+                      >
+                        {rhStatus === 'confirmed'
+                          ? 'In'
+                          : rhStatus === 'late'
+                            ? 'Late'
+                            : rhStatus === 'tentative'
+                              ? 'Tent'
+                              : rhStatus === 'bench'
+                                ? 'Bench'
+                                : 'Abs'}
                       </span>
                     )}
                     {linkedMain && (
