@@ -4284,6 +4284,7 @@ BEGIN
     FROM public.raiders r
     WHERE r.guild_id = p_guild_id
       AND COALESCE(r.is_non_raider, FALSE) = FALSE
+      AND NULLIF(trim(COALESCE(r.main_id, '')), '') IS NULL
       AND length(trim(COALESCE(r.name, ''))) > 0
     ORDER BY COALESCE(r.bnet_character_id::TEXT, lower(trim(r.name))), r.updated_at DESC
   ),
