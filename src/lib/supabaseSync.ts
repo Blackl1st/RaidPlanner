@@ -937,6 +937,32 @@ export async function rpcGetMyBnetGuildStatus(
   return (data as BnetGuildStatus | null) ?? null;
 }
 
+async function extractEdgeFunctionError(
+  error: unknown,
+  fallbackMessage: string,
+): Promise<string> {
+  if (!error || typeof error !== 'object') return fallbackMessage;
+  const errObj = error as { message?: string; context?: unknown };
+  if (errObj.context instanceof Response) {
+    try {
+      const cloned = errObj.context.clone();
+      const body = await cloned.json();
+      if (body && typeof body === 'object') {
+        if ('error' in body && body.error) return String(body.error);
+        if ('message' in body && body.message) return String(body.message);
+      }
+    } catch {
+      try {
+        const text = await errObj.context.clone().text();
+        if (text.trim()) return text.trim().slice(0, 240);
+      } catch {
+        // fall back to error.message
+      }
+    }
+  }
+  return errObj.message || fallbackMessage;
+}
+
 export async function invokeBnetVerifyUser(params: {
   providerToken: string;
   guildId: string;
@@ -953,7 +979,11 @@ export async function invokeBnetVerifyUser(params: {
       namespace: params.namespace ?? undefined,
     },
   });
-  if (error) throw new Error(error.message || 'Failed to verify Battle.net characters.');
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to verify Battle.net characters.'),
+    );
+  }
   if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
     throw new Error(String((data as { error: string }).error));
   }
@@ -980,7 +1010,11 @@ export async function invokeBnetSyncRoster(params: {
       min_level: params.minLevel,
     },
   });
-  if (error) throw new Error(error.message || 'Failed to sync Blizzard guild roster.');
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to sync Blizzard guild roster.'),
+    );
+  }
   if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
     throw new Error(String((data as { error: string }).error));
   }
