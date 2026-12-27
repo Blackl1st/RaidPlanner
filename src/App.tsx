@@ -542,6 +542,14 @@ function GuildPlannerWorkspace({
   }, [applyCloudGuild, guildId, guildNotFound, isUnlocked, officerName]);
 
   // Battle.net OAuth listener & initial status load (non-blocking / optional)
+  const bnetMetaRef = useRef<{ region?: string | null; namespace?: string | null }>({});
+  useEffect(() => {
+    bnetMetaRef.current = {
+      region: guildProfile.bnetRegion,
+      namespace: guildProfile.bnetNamespace,
+    };
+  }, [guildProfile.bnetRegion, guildProfile.bnetNamespace]);
+
   const refreshBnetStatus = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     try {
@@ -569,8 +577,8 @@ function GuildPlannerWorkspace({
         const res = await invokeBnetVerifyUser({
           providerToken,
           guildId,
-          region: guildProfile.bnetRegion,
-          namespace: guildProfile.bnetNamespace,
+          region: bnetMetaRef.current.region,
+          namespace: bnetMetaRef.current.namespace,
         });
         if (active) setBnetStatus(res);
       } catch (err) {
@@ -582,7 +590,7 @@ function GuildPlannerWorkspace({
           );
         }
       } finally {
-        if (active) setBnetBusy(false);
+        setBnetBusy(false);
       }
     };
 
@@ -614,7 +622,7 @@ function GuildPlannerWorkspace({
       active = false;
       authSub.subscription.unsubscribe();
     };
-  }, [guildId, guildProfile.bnetNamespace, guildProfile.bnetRegion, refreshBnetStatus]);
+  }, [guildId, refreshBnetStatus]);
 
   const handleBnetSignIn = useCallback(async () => {
     setBnetError(null);
