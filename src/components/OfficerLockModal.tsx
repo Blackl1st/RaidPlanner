@@ -7,6 +7,8 @@ import {
   Edit3,
   KeyRound,
   Lock,
+  LogOut,
+  RefreshCw,
   Send,
   ShieldCheck,
   Unlock,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { getGuildShareUrl, type OnlinePresence } from '../lib/supabaseSync';
+import type { BnetGuildStatus, BnetRosterSyncResult } from '../types';
 
 interface OfficerLockModalProps {
   isOpen: boolean;
@@ -35,6 +38,22 @@ interface OfficerLockModalProps {
   syncError: string | null;
   localRaiderCount: number;
   hasDiscordWebhook: boolean;
+  bnetStatus: BnetGuildStatus | null;
+  bnetBusy: boolean;
+  bnetError: string | null;
+  bnetGuildSlug?: string | null;
+  bnetImportRanks?: number[];
+  bnetMinLevel?: number;
+  bnetRankLabels?: Record<string, string>;
+  bnetLastSyncedAt?: string | null;
+  onBnetSignIn: () => Promise<void>;
+  onBnetSignOut: () => Promise<void>;
+  onBnetReverify: () => Promise<void>;
+  onBnetSyncRoster: (options: {
+    importToRoster: boolean;
+    importRanks: number[];
+    minLevel: number;
+  }) => Promise<BnetRosterSyncResult>;
   onClose: () => void;
   onUnlock: (officerName: string, passcode: string, remember: boolean) => Promise<boolean>;
   onLock: () => void;
@@ -66,6 +85,18 @@ export function OfficerLockModal({
   syncError,
   localRaiderCount,
   hasDiscordWebhook,
+  bnetStatus,
+  bnetBusy,
+  bnetError,
+  bnetGuildSlug,
+  bnetImportRanks,
+  bnetMinLevel,
+  bnetRankLabels,
+  bnetLastSyncedAt,
+  onBnetSignIn,
+  onBnetSignOut,
+  onBnetReverify,
+  onBnetSyncRoster,
   onClose,
   onUnlock,
   onLock,
@@ -102,6 +133,15 @@ export function OfficerLockModal({
   const [guildHideDraftInput, setGuildHideDraftInput] = useState(hideDraftPublic);
   const [guildEnableSoftresInput, setGuildEnableSoftresInput] = useState(enableSoftres);
   const [savingGuildProfile, setSavingGuildProfile] = useState(false);
+
+  // Battle.net roster sync state
+  const [showBnetSyncForm, setShowBnetSyncForm] = useState(false);
+  const [syncRanksInput, setSyncRanksInput] = useState<number[]>(
+    bnetImportRanks && bnetImportRanks.length > 0 ? bnetImportRanks : [0, 1, 3],
+  );
+  const [syncMinLevelInput, setSyncMinLevelInput] = useState<number>(bnetMinLevel ?? 60);
+  const [syncingRoster, setSyncingRoster] = useState(false);
+  const [bnetSyncMessage, setBnetSyncMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -311,6 +351,102 @@ export function OfficerLockModal({
               </div>
             )}
 
+            {/* Optional Battle.net Account Verification (Phase 2 Beta — does not replace passcode yet) */}
+            <div className="rounded border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck
+                    size={14}
+                    className={bnetStatus?.linked ? 'text-[#23a559]' : 'text-[#5865f2]'}
+                  />
+                  <span className="font-semibold text-[#f2f3f5]">
+                    Battle.net Account
+                  </span>
+                  <span className="rounded bg-[#313338] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                    Optional Beta
+                  </span>
+                </div>
+
+                {bnetStatus?.linked ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={bnetBusy}
+                      onClick={() => void onBnetReverify()}
+                      className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-50"
+                    >
+                      <RefreshCw size={11} className={bnetBusy ? 'animate-spin' : ''} />
+                      Re-verify
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bnetBusy}
+                      onClick={() => void onBnetSignOut()}
+                      className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                    >
+                      <LogOut size={11} />
+                      Sign out
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={bnetBusy}
+                    onClick={() => void onBnetSignIn()}
+                    className="inline-flex items-center gap-1.5 rounded bg-[#0074e0] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0062bd] disabled:opacity-50"
+                  >
+                    <ShieldCheck size={12} />
+                    {bnetBusy ? 'Connecting...' : 'Sign in with Battle.net'}
+                  </button>
+                )}
+              </div>
+
+              {bnetError && (
+                <p className="mt-2 text-[11px] text-[#fda4af]">{bnetError}</p>
+              )}
+
+              {bnetStatus?.linked ? (
+                <div className="mt-2 space-y-1.5 text-[11px] text-[#b5bac1]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>
+                      Linked as <strong className="text-[#f2f3f5]">{bnetStatus.battletag}</strong>
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        bnetStatus.is_officer
+                          ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                          : 'bg-[#313338] text-[#949ba4]'
+                      }`}
+                    >
+                      {bnetStatus.is_officer ? 'Verified Officer' : 'Verified Member'}
+                    </span>
+                  </div>
+                  {bnetStatus.matching_characters.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {bnetStatus.matching_characters.map((ch) => (
+                        <span
+                          key={ch.bnet_character_id}
+                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[10px] text-[#dbdee1]"
+                        >
+                          {ch.display_name} (Lv {ch.level} ·{' '}
+                          {bnetRankLabels?.[String(ch.guild_rank)] ?? `Rank ${ch.guild_rank}`})
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#949ba4]">
+                      No matching guild characters found in the latest Blizzard roster snapshot yet.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[11px] text-[#949ba4]">
+                  Link Battle.net to verify your characters and rank. Officer passcode editing
+                  continues working normally.
+                </p>
+              )}
+            </div>
+
             {!isUnlocked ? (
               <form onSubmit={handleUnlockSubmit} className="space-y-3">
                 <div className="rounded border border-[#5865f2]/40 bg-[#5865f2]/10 p-3 text-xs text-[#dbdee1]">
@@ -422,6 +558,26 @@ export function OfficerLockModal({
                     <Edit3 size={13} />
                     Guild Settings
                   </button>
+
+                  {bnetGuildSlug && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSyncRanksInput(
+                          bnetImportRanks && bnetImportRanks.length > 0
+                            ? bnetImportRanks
+                            : [0, 1, 3],
+                        );
+                        setSyncMinLevelInput(bnetMinLevel ?? 60);
+                        setBnetSyncMessage(null);
+                        setShowBnetSyncForm((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded border border-[#0074e0]/50 bg-[#0074e0]/15 px-3 py-1.5 text-xs font-medium text-[#8ecaff] hover:bg-[#0074e0]/25"
+                    >
+                      <RefreshCw size={13} />
+                      Sync Blizzard Roster
+                    </button>
+                  )}
 
                   {localRaiderCount > 0 && (
                     <button
@@ -611,6 +767,141 @@ export function OfficerLockModal({
                       {savingGuildProfile ? 'Saving...' : 'Save Guild Settings'}
                     </button>
                   </form>
+                )}
+
+                {showBnetSyncForm && bnetGuildSlug && (
+                  <div className="space-y-2.5 rounded border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[#f2f3f5]">
+                        Blizzard Roster Sync ({bnetGuildSlug})
+                      </span>
+                      {bnetLastSyncedAt && (
+                        <span className="text-[11px] text-[#949ba4]">
+                          Last sync: {new Date(bnetLastSyncedAt).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <div className="mb-1 text-[11px] text-[#b5bac1]">
+                        Ranks to import into Raid Roster (Snapshot always saves all ranks):
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[0, 1, 2, 3, 4, 5, 6].map((rank) => {
+                          const checked = syncRanksInput.includes(rank);
+                          const label = bnetRankLabels?.[String(rank)];
+                          return (
+                            <label
+                              key={rank}
+                              className={`flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] ${
+                                checked
+                                  ? 'border-[#5865f2] bg-[#5865f2]/15 text-[#f2f3f5]'
+                                  : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setSyncRanksInput((curr) =>
+                                    curr.includes(rank)
+                                      ? curr.filter((r) => r !== rank)
+                                      : [...curr, rank].sort((a, b) => a - b),
+                                  )
+                                }
+                                className="h-3 w-3"
+                              />
+                              <span>
+                                R{rank}
+                                {label ? ` ${label}` : ''}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="text-[11px] text-[#b5bac1]">Min Level:</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={syncMinLevelInput}
+                        onChange={(e) =>
+                          setSyncMinLevelInput(
+                            Math.min(60, Math.max(1, Number(e.target.value) || 60)),
+                          )
+                        }
+                        className="w-16 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-xs text-[#f2f3f5]"
+                      />
+                    </div>
+                    {bnetSyncMessage && (
+                      <div className="rounded border border-[#23a559]/40 bg-[#23a559]/10 p-2 text-[11px] text-[#6ee7a0]">
+                        {bnetSyncMessage}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={syncingRoster}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setBnetSyncMessage(null);
+                          setSyncingRoster(true);
+                          try {
+                            const res = await onBnetSyncRoster({
+                              importToRoster: false,
+                              importRanks: syncRanksInput,
+                              minLevel: syncMinLevelInput,
+                            });
+                            setBnetSyncMessage(
+                              `Snapshot synced: ${res.active_count} active members (${res.marked_departed} marked departed).`,
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to sync Blizzard roster snapshot.',
+                            );
+                          } finally {
+                            setSyncingRoster(false);
+                          }
+                        }}
+                        className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                      >
+                        {syncingRoster ? 'Syncing...' : 'Refresh Snapshot Only'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={syncingRoster || syncRanksInput.length === 0}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setBnetSyncMessage(null);
+                          setSyncingRoster(true);
+                          try {
+                            const res = await onBnetSyncRoster({
+                              importToRoster: true,
+                              importRanks: syncRanksInput,
+                              minLevel: syncMinLevelInput,
+                            });
+                            setBnetSyncMessage(
+                              `Synced ${res.active_count} members · ${res.imported_count} new imported · ${res.linked_existing_count} existing linked.`,
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to import Blizzard roster.',
+                            );
+                          } finally {
+                            setSyncingRoster(false);
+                          }
+                        }}
+                        className="rounded bg-[#0074e0] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0062bd] disabled:opacity-50"
+                      >
+                        {syncingRoster ? 'Importing...' : 'Sync & Import to Roster'}
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {showChangePass && (

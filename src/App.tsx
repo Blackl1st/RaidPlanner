@@ -35,12 +35,17 @@ import { RosterOverviewTab } from './components/RosterOverviewTab';
 import { RosterSidebar } from './components/RosterSidebar';
 import { isFlexActive, RAID_SIZE_META } from './data/wowForever';
 import {
+  cacheBnetProviderToken,
   canonicalizeGuildSlug,
   changeOfficerPasscode,
   DEFAULT_GUILD_ID,
   fetchCloudGuild,
+  getCachedBnetProviderToken,
   getGuildRouteSlug,
   getGuildShareUrl,
+  getSupabaseClient,
+  invokeBnetSyncRoster,
+  invokeBnetVerifyUser,
   isSupabaseConfigured,
   type OnlinePresence,
   resolveGuildIdFromLocation,
@@ -48,6 +53,7 @@ import {
   rpcDeleteRaider,
   rpcDeleteRaidHistory,
   rpcDeleteRaidPreset,
+  rpcGetMyBnetGuildStatus,
   rpcHasDiscordWebhook,
   rpcLogRaidHistory,
   rpcPostDiscordWebhook,
@@ -61,10 +67,14 @@ import {
   rpcUpdatePlanConfig,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
+  signInWithBattleNet,
+  signOutBattleNet,
   subscribeToCloudGuild,
   verifyOfficerPasscode,
 } from './lib/supabaseSync';
 import type {
+  BnetGuildStatus,
+  BnetRosterSyncResult,
   DragPayload,
   GuildProfile,
   PartySwapHint,
@@ -347,6 +357,12 @@ function GuildPlannerWorkspace({
     names: [],
   });
 
+  // Optional Battle.net OAuth status (Phase 2 — never blocks existing passcode mode)
+  const [bnetStatus, setBnetStatus] = useState<BnetGuildStatus | null>(null);
+  const [bnetBusy, setBnetBusy] = useState<boolean>(false);
+  const [bnetError, setBnetError] = useState<string | null>(null);
+  const bnetVerifyAttemptedRef = useRef<string | null>(null);
+
   const pendingWritesRef = useRef(0);
   const writeSeqRef = useRef(0);
   const remoteDebounceRef = useRef<number | null>(null);
@@ -524,6 +540,157 @@ function GuildPlannerWorkspace({
       unsubscribe();
     };
   }, [applyCloudGuild, guildId, guildNotFound, isUnlocked, officerName]);
+
+  // Battle.net OAuth listener & initial status load (non-blocking / optional)
+  const refreshBnetStatus = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const status = await rpcGetMyBnetGuildStatus(guildId);
+      setBnetStatus(status);
+    } catch {
+      // Keep UI unaffected if optional Phase 1 RPC isn't configured on an env
+    }
+  }, [guildId]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    let active = true;
+
+    const verifyWithProviderToken = async (providerToken: string) => {
+      if (bnetVerifyAttemptedRef.current === providerToken) return;
+      bnetVerifyAttemptedRef.current = providerToken;
+      cacheBnetProviderToken(providerToken);
+      setBnetBusy(true);
+      setBnetError(null);
+      try {
+        const res = await invokeBnetVerifyUser({
+          providerToken,
+          guildId,
+          region: guildProfile.bnetRegion,
+          namespace: guildProfile.bnetNamespace,
+        });
+        if (active) setBnetStatus(res);
+      } catch (err) {
+        if (active) {
+          setBnetError(
+            err instanceof Error
+              ? err.message
+              : 'Could not verify Battle.net characters.',
+          );
+        }
+      } finally {
+        if (active) setBnetBusy(false);
+      }
+    };
+
+    const { data: authSub } = client.auth.onAuthStateChange((event, session) => {
+      if (session?.provider_token) {
+        void verifyWithProviderToken(session.provider_token);
+      } else if (event === 'SIGNED_OUT') {
+        cacheBnetProviderToken(null);
+        bnetVerifyAttemptedRef.current = null;
+        if (active) {
+          setBnetStatus(null);
+          setBnetError(null);
+        }
+      } else if (session) {
+        void refreshBnetStatus();
+      }
+    });
+
+    void client.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (data.session?.provider_token) {
+        void verifyWithProviderToken(data.session.provider_token);
+      } else if (data.session) {
+        void refreshBnetStatus();
+      }
+    });
+
+    return () => {
+      active = false;
+      authSub.subscription.unsubscribe();
+    };
+  }, [guildId, guildProfile.bnetNamespace, guildProfile.bnetRegion, refreshBnetStatus]);
+
+  const handleBnetSignIn = useCallback(async () => {
+    setBnetError(null);
+    setBnetBusy(true);
+    try {
+      await signInWithBattleNet();
+    } catch (err) {
+      setBnetError(
+        err instanceof Error
+          ? err.message
+          : 'Battle.net sign-in is not configured yet in Supabase Auth.',
+      );
+      setBnetBusy(false);
+    }
+  }, []);
+
+  const handleBnetSignOut = useCallback(async () => {
+    setBnetError(null);
+    setBnetBusy(true);
+    try {
+      await signOutBattleNet();
+      setBnetStatus(null);
+    } catch (err) {
+      setBnetError(err instanceof Error ? err.message : 'Failed to sign out.');
+    } finally {
+      setBnetBusy(false);
+    }
+  }, []);
+
+  const handleBnetReverify = useCallback(async () => {
+    setBnetError(null);
+    const cachedToken = getCachedBnetProviderToken();
+    if (!cachedToken) {
+      // No live Battle.net OAuth token in session; re-initiate OAuth to fetch fresh one
+      await handleBnetSignIn();
+      return;
+    }
+    setBnetBusy(true);
+    try {
+      const res = await invokeBnetVerifyUser({
+        providerToken: cachedToken,
+        guildId,
+        region: guildProfile.bnetRegion,
+        namespace: guildProfile.bnetNamespace,
+      });
+      setBnetStatus(res);
+    } catch (err) {
+      setBnetError(
+        err instanceof Error
+          ? `${err.message} (Click Sign in with Battle.net if your session expired.)`
+          : 'Could not re-verify Battle.net characters.',
+      );
+    } finally {
+      setBnetBusy(false);
+    }
+  }, [guildId, guildProfile.bnetNamespace, guildProfile.bnetRegion, handleBnetSignIn]);
+
+  const handleBnetSyncRoster = useCallback(
+    async (options: {
+      importToRoster: boolean;
+      importRanks: number[];
+      minLevel: number;
+    }): Promise<BnetRosterSyncResult> => {
+      const result = await invokeBnetSyncRoster({
+        guildId,
+        passcode: officerPasscode || undefined,
+        importToRoster: options.importToRoster,
+        planId: activePreset.id,
+        importRanks: options.importRanks,
+        minLevel: options.minLevel,
+      });
+      await Promise.all([applyCloudGuild(true), refreshBnetStatus()]);
+      return result;
+    },
+    [activePreset.id, applyCloudGuild, guildId, officerPasscode, refreshBnetStatus],
+  );
 
   const updateActivePreset = useCallback(
     (updater: (preset: RaidPreset) => RaidPreset) => {
@@ -2354,6 +2521,18 @@ function GuildPlannerWorkspace({
         syncError={syncError}
         localRaiderCount={raiders.length}
         hasDiscordWebhook={hasDiscordWebhook}
+        bnetStatus={bnetStatus}
+        bnetBusy={bnetBusy}
+        bnetError={bnetError}
+        bnetGuildSlug={guildProfile.bnetGuildSlug}
+        bnetImportRanks={guildProfile.bnetImportRanks}
+        bnetMinLevel={guildProfile.bnetMinLevel}
+        bnetRankLabels={guildProfile.bnetRankLabels}
+        bnetLastSyncedAt={guildProfile.bnetLastSyncedAt}
+        onBnetSignIn={handleBnetSignIn}
+        onBnetSignOut={handleBnetSignOut}
+        onBnetReverify={handleBnetReverify}
+        onBnetSyncRoster={handleBnetSyncRoster}
         onClose={() => setShowOfficerModal(false)}
         onUnlock={handleUnlockOfficer}
         onLock={handleLockOfficer}

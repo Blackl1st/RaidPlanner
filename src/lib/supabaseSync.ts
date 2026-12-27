@@ -1,5 +1,8 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type {
+  AuthMode,
+  BnetGuildStatus,
+  BnetRosterSyncResult,
   GuildProfile,
   Raider,
   RaidGroup,
@@ -106,6 +109,16 @@ interface DbGuildRow {
   default_plan_id: string | null;
   hide_draft_public?: boolean | null;
   enable_softres?: boolean | null;
+  auth_mode?: AuthMode | null;
+  bnet_region?: string | null;
+  bnet_namespace?: string | null;
+  bnet_guild_slug?: string | null;
+  bnet_guild_id?: number | null;
+  bnet_officer_ranks?: number[] | null;
+  bnet_import_ranks?: number[] | null;
+  bnet_min_level?: number | null;
+  bnet_rank_labels?: Record<string, string> | null;
+  bnet_last_synced_at?: string | null;
 }
 
 interface DbPlanRow {
@@ -360,6 +373,27 @@ export async function fetchCloudGuild(
     defaultPlanId: guildRow.default_plan_id?.trim() || 'default',
     hideDraftPublic: Boolean(guildRow.hide_draft_public),
     enableSoftres: guildRow.enable_softres !== false,
+    authMode:
+      guildRow.auth_mode === 'hybrid' || guildRow.auth_mode === 'bnet'
+        ? guildRow.auth_mode
+        : 'passcode',
+    bnetRegion: guildRow.bnet_region ?? null,
+    bnetNamespace: guildRow.bnet_namespace ?? null,
+    bnetGuildSlug: guildRow.bnet_guild_slug ?? null,
+    bnetGuildId: guildRow.bnet_guild_id ?? null,
+    bnetOfficerRanks: Array.isArray(guildRow.bnet_officer_ranks)
+      ? guildRow.bnet_officer_ranks
+      : [0, 1],
+    bnetImportRanks: Array.isArray(guildRow.bnet_import_ranks)
+      ? guildRow.bnet_import_ranks
+      : [0, 1, 3],
+    bnetMinLevel:
+      typeof guildRow.bnet_min_level === 'number' ? guildRow.bnet_min_level : 60,
+    bnetRankLabels:
+      guildRow.bnet_rank_labels && typeof guildRow.bnet_rank_labels === 'object'
+        ? guildRow.bnet_rank_labels
+        : {},
+    bnetLastSyncedAt: guildRow.bnet_last_synced_at ?? null,
   };
 
   const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
@@ -829,4 +863,126 @@ export async function rpcSaveSoftresConfig(
     p_softres_config: config,
   });
   if (error) throw toError(error);
+}
+
+// ----------------------------------------------------------------------------
+// Phase 2: Optional Battle.net OAuth & Guild Roster Sync helpers
+// ----------------------------------------------------------------------------
+
+const BNET_PROVIDER_TOKEN_STORAGE_KEY = 'wow_forever_bnet_provider_token_session';
+
+export function cacheBnetProviderToken(token: string | null): void {
+  try {
+    if (token) {
+      sessionStorage.setItem(BNET_PROVIDER_TOKEN_STORAGE_KEY, token);
+    } else {
+      sessionStorage.removeItem(BNET_PROVIDER_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getCachedBnetProviderToken(): string | null {
+  try {
+    return sessionStorage.getItem(BNET_PROVIDER_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function signInWithBattleNet(redirectTo?: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const targetUrl =
+    redirectTo ||
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}${window.location.search}`
+      : undefined);
+
+  const { error } = await client.auth.signInWithOAuth({
+    // Supabase custom OIDC/OAuth2 provider identifier configured in Auth settings
+    provider: 'custom:battlenet' as never,
+    options: {
+      redirectTo: targetUrl,
+      scopes: 'openid wow.profile',
+    },
+  });
+  if (error) throw toError(error);
+}
+
+export async function signOutBattleNet(): Promise<void> {
+  cacheBnetProviderToken(null);
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.auth.signOut();
+  if (error) throw toError(error);
+}
+
+export async function rpcGetMyBnetGuildStatus(
+  guildId: string = DEFAULT_GUILD_ID,
+): Promise<BnetGuildStatus | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client.rpc('get_my_bnet_guild_status', {
+    p_guild_id: guildId,
+  });
+  if (error) {
+    // Gracefully return null if Phase 1 migration is not yet present on another env
+    if (error.code === 'PGRST202' || error.message?.includes('get_my_bnet_guild_status')) {
+      return null;
+    }
+    throw toError(error);
+  }
+  return (data as BnetGuildStatus | null) ?? null;
+}
+
+export async function invokeBnetVerifyUser(params: {
+  providerToken: string;
+  guildId: string;
+  region?: string | null;
+  namespace?: string | null;
+}): Promise<BnetGuildStatus> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('bnet-verify-user', {
+    body: {
+      provider_token: params.providerToken,
+      guild_id: params.guildId,
+      region: params.region ?? undefined,
+      namespace: params.namespace ?? undefined,
+    },
+  });
+  if (error) throw new Error(error.message || 'Failed to verify Battle.net characters.');
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as BnetGuildStatus;
+}
+
+export async function invokeBnetSyncRoster(params: {
+  guildId: string;
+  passcode?: string;
+  importToRoster?: boolean;
+  planId?: string;
+  importRanks?: number[];
+  minLevel?: number;
+}): Promise<BnetRosterSyncResult> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('bnet-sync-roster', {
+    body: {
+      guild_id: params.guildId,
+      passcode: params.passcode || undefined,
+      import_to_roster: Boolean(params.importToRoster),
+      plan_id: params.planId || undefined,
+      import_ranks: params.importRanks,
+      min_level: params.minLevel,
+    },
+  });
+  if (error) throw new Error(error.message || 'Failed to sync Blizzard guild roster.');
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as BnetRosterSyncResult;
 }

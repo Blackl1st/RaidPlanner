@@ -123,6 +123,42 @@ export interface SoftResConfig {
   externalLinks: ExternalLinkItem[];
 }
 
+export type AuthMode = 'passcode' | 'hybrid' | 'bnet';
+
+export interface BnetCharacterMatch {
+  bnet_character_id: number;
+  character_slug: string;
+  display_name: string;
+  level: number;
+  playable_class_id: number;
+  guild_rank: number;
+}
+
+export interface BnetGuildStatus {
+  guild_found: boolean;
+  auth_mode: AuthMode;
+  linked: boolean;
+  is_officer: boolean;
+  battletag?: string;
+  region?: string;
+  last_synced_at?: string;
+  character_count?: number;
+  matching_characters: BnetCharacterMatch[];
+}
+
+export interface BnetRosterSyncResult {
+  guild_id: string;
+  bnet_guild_id?: number | null;
+  member_count: number;
+  active_count: number;
+  marked_departed: number;
+  imported_count: number;
+  linked_existing_count: number;
+  skipped_unmapped_class: number;
+  synced_at: string;
+  rank_counts: Record<string, number>;
+}
+
 export interface GuildProfile {
   id: string;
   name: string;
@@ -130,6 +166,16 @@ export interface GuildProfile {
   defaultPlanId: string;
   hideDraftPublic?: boolean;
   enableSoftres?: boolean;
+  authMode?: AuthMode;
+  bnetRegion?: string | null;
+  bnetNamespace?: string | null;
+  bnetGuildSlug?: string | null;
+  bnetGuildId?: number | null;
+  bnetOfficerRanks?: number[];
+  bnetImportRanks?: number[];
+  bnetMinLevel?: number;
+  bnetRankLabels?: Record<string, string>;
+  bnetLastSyncedAt?: string | null;
 }
 
 export interface RaidPreset {
