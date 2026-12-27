@@ -53,6 +53,7 @@ import {
   getSupabaseClient,
   invokeBnetSyncRoster,
   invokeBnetVerifyUser,
+  invokeRaidHelperServerSync,
   invokeRaidHelperSync,
   isSupabaseConfigured,
   type OnlinePresence,
@@ -82,6 +83,7 @@ import {
   rpcUpdateGuildBnetSettings,
   rpcUpdateGuildProfile,
   rpcUpdatePlanConfig,
+  rpcUpdateRaidHelperSettings,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
   signInWithBattleNet,
@@ -1164,6 +1166,30 @@ function GuildPlannerWorkspace({
     const saved = await rpcSetRaidHelperApiKey(guildId, officerPasscode, apiKey);
     setHasRaidHelperApiKey(saved);
     return saved;
+  };
+
+  const handleSaveRaidHelperSettings = async (options: {
+    serverId: string;
+    channelId: string;
+    autoSyncEnabled: boolean;
+  }) => {
+    await rpcUpdateRaidHelperSettings({
+      guildId,
+      passcode: officerPasscode,
+      serverId: options.serverId,
+      channelId: options.channelId,
+      autoSyncEnabled: options.autoSyncEnabled,
+    });
+    await applyCloudGuild(true);
+  };
+
+  const handleSyncRaidHelperServer = async () => {
+    const res = await invokeRaidHelperServerSync({
+      guildId,
+      passcode: officerPasscode || undefined,
+    });
+    await applyCloudGuild(true);
+    return res;
   };
 
   const handleSyncRaidHelper = async (eventId: string) => {
@@ -3099,6 +3125,10 @@ function GuildPlannerWorkspace({
         localRaiderCount={raiders.length}
         hasDiscordWebhook={hasDiscordWebhook}
         hasRaidHelperApiKey={hasRaidHelperApiKey}
+        raidHelperServerId={guildProfile.raidHelperServerId}
+        raidHelperChannelId={guildProfile.raidHelperChannelId}
+        raidHelperAutoSyncEnabled={guildProfile.raidHelperAutoSyncEnabled}
+        raidHelperLastSyncedAt={guildProfile.raidHelperLastSyncedAt}
         hasSyncToken={hasSyncToken}
         syncTokenCreatedAt={syncTokenCreatedAt}
         syncTokenLastUsedAt={syncTokenLastUsedAt}
@@ -3131,6 +3161,8 @@ function GuildPlannerWorkspace({
         onSaveDiscordWebhook={handleSaveDiscordWebhook}
         onTestDiscordWebhook={handleTestDiscordWebhook}
         onSaveRaidHelperApiKey={handleSaveRaidHelperApiKey}
+        onSaveRaidHelperSettings={handleSaveRaidHelperSettings}
+        onSyncRaidHelperServer={handleSyncRaidHelperServer}
       />
 
       <RaidHelperModal

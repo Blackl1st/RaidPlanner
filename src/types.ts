@@ -199,6 +199,10 @@ export interface GuildProfile {
   srDefaultMaxReserves?: number;
   srDefaultAllowDouble?: boolean;
   srDefaultHideReserves?: boolean;
+  raidHelperServerId?: string | null;
+  raidHelperChannelId?: string | null;
+  raidHelperAutoSyncEnabled?: boolean;
+  raidHelperLastSyncedAt?: string | null;
 }
 
 export type RaidHelperSignupStatus =

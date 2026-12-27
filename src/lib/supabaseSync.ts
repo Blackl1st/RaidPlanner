@@ -132,6 +132,10 @@ interface DbGuildRow {
   sr_default_max_reserves?: number | null;
   sr_default_allow_double?: boolean | null;
   sr_default_hide_reserves?: boolean | null;
+  raid_helper_server_id?: string | null;
+  raid_helper_channel_id?: string | null;
+  raid_helper_auto_sync_enabled?: boolean | null;
+  raid_helper_last_synced_at?: string | null;
 }
 
 interface DbPlanRow {
@@ -448,6 +452,10 @@ export async function fetchCloudGuild(
         : 2,
     srDefaultAllowDouble: guildRow.sr_default_allow_double !== false,
     srDefaultHideReserves: guildRow.sr_default_hide_reserves !== false,
+    raidHelperServerId: guildRow.raid_helper_server_id ?? null,
+    raidHelperChannelId: guildRow.raid_helper_channel_id ?? null,
+    raidHelperAutoSyncEnabled: Boolean(guildRow.raid_helper_auto_sync_enabled),
+    raidHelperLastSyncedAt: guildRow.raid_helper_last_synced_at ?? null,
   };
 
   const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
@@ -1266,4 +1274,57 @@ export async function invokeRaidHelperSync(params: {
     throw new Error(String((data as { error: string }).error));
   }
   return data as RaidHelperEventData;
+}
+
+export async function rpcUpdateRaidHelperSettings(params: {
+  guildId: string;
+  passcode?: string;
+  serverId?: string;
+  channelId?: string;
+  autoSyncEnabled?: boolean;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('update_raid_helper_settings', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_server_id: params.serverId ?? null,
+    p_channel_id: params.channelId ?? null,
+    p_auto_sync_enabled: params.autoSyncEnabled ?? null,
+  });
+  if (error) throw toError(error);
+}
+
+export async function invokeRaidHelperServerSync(params: {
+  guildId: string;
+  passcode?: string;
+}): Promise<{
+  created_drafts: number;
+  updated_drafts: number;
+  total_upcoming: number;
+  synced_at: string;
+}> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('raid-helper-sync', {
+    body: {
+      action: 'sync_server',
+      guild_id: params.guildId,
+      passcode: params.passcode || undefined,
+    },
+  });
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to sync upcoming Raid-Helper events.'),
+    );
+  }
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as {
+    created_drafts: number;
+    updated_drafts: number;
+    total_upcoming: number;
+    synced_at: string;
+  };
 }

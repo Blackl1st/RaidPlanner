@@ -43,6 +43,10 @@ interface OfficerLockModalProps {
   localRaiderCount: number;
   hasDiscordWebhook: boolean;
   hasRaidHelperApiKey: boolean;
+  raidHelperServerId?: string | null;
+  raidHelperChannelId?: string | null;
+  raidHelperAutoSyncEnabled?: boolean;
+  raidHelperLastSyncedAt?: string | null;
   hasSyncToken: boolean;
   syncTokenCreatedAt: string | null;
   syncTokenLastUsedAt: string | null;
@@ -89,6 +93,16 @@ interface OfficerLockModalProps {
   onSaveDiscordWebhook: (webhookUrl: string) => Promise<boolean>;
   onTestDiscordWebhook: () => Promise<void>;
   onSaveRaidHelperApiKey: (apiKey: string) => Promise<boolean>;
+  onSaveRaidHelperSettings: (options: {
+    serverId: string;
+    channelId: string;
+    autoSyncEnabled: boolean;
+  }) => Promise<void>;
+  onSyncRaidHelperServer: () => Promise<{
+    created_drafts: number;
+    updated_drafts: number;
+    total_upcoming: number;
+  }>;
 }
 
 const DESKTOP_APP_DOWNLOAD_URL =
@@ -117,6 +131,10 @@ export function OfficerLockModal({
   localRaiderCount,
   hasDiscordWebhook,
   hasRaidHelperApiKey,
+  raidHelperServerId,
+  raidHelperChannelId,
+  raidHelperAutoSyncEnabled,
+  raidHelperLastSyncedAt,
   hasSyncToken,
   syncTokenCreatedAt,
   syncTokenLastUsedAt,
@@ -149,6 +167,8 @@ export function OfficerLockModal({
   onSaveDiscordWebhook,
   onTestDiscordWebhook,
   onSaveRaidHelperApiKey,
+  onSaveRaidHelperSettings,
+  onSyncRaidHelperServer,
 }: OfficerLockModalProps) {
   const [activeTab, setActiveTab] = useState<ModalTab>('account');
   const [nameInput, setNameInput] = useState(officerName || '');
@@ -169,9 +189,14 @@ export function OfficerLockModal({
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
 
-  // Raid-Helper API key state
+  // Raid-Helper API key & auto-event sync state
   const [raidHelperKeyInput, setRaidHelperKeyInput] = useState('');
   const [savingRaidHelperKey, setSavingRaidHelperKey] = useState(false);
+  const [rhServerIdInput, setRhServerIdInput] = useState(raidHelperServerId ?? '');
+  const [rhChannelIdInput, setRhChannelIdInput] = useState(raidHelperChannelId ?? '');
+  const [rhAutoSyncInput, setRhAutoSyncInput] = useState(Boolean(raidHelperAutoSyncEnabled));
+  const [savingRhSettings, setSavingRhSettings] = useState(false);
+  const [syncingRhServer, setSyncingRhServer] = useState(false);
 
   // Guild profile / share link state
   const [copiedGuildUrl, setCopiedGuildUrl] = useState(false);
@@ -222,6 +247,10 @@ export function OfficerLockModal({
         bnetImportRanks && bnetImportRanks.length > 0 ? bnetImportRanks : [0, 1, 3],
       );
       setSyncMinLevelInput(bnetMinLevel ?? 60);
+    } else if (tab === 'integrations') {
+      setRhServerIdInput(raidHelperServerId ?? '');
+      setRhChannelIdInput(raidHelperChannelId ?? '');
+      setRhAutoSyncInput(Boolean(raidHelperAutoSyncEnabled));
     }
   };
 
@@ -1284,12 +1313,19 @@ export function OfficerLockModal({
                     </div>
                   </div>
 
-                  {/* Raid-Helper Discord Bot API Key */}
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#f2f3f5]">
-                        Raid-Helper API Key (Optional)
-                      </span>
+                  {/* Raid-Helper Discord Bot & Auto-Draft Sync */}
+                  <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-[#f2f3f5]">
+                          Raid-Helper Events &amp; Auto-Drafts
+                        </span>
+                        {raidHelperLastSyncedAt && (
+                          <div className="mt-0.5 text-[10px] text-[#949ba4]">
+                            Last sync: {new Date(raidHelperLastSyncedAt).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           hasRaidHelperApiKey
@@ -1297,60 +1333,166 @@ export function OfficerLockModal({
                             : 'bg-[#313338] text-[#949ba4]'
                         }`}
                       >
-                        {hasRaidHelperApiKey ? 'Configured' : 'Not set'}
+                        {hasRaidHelperApiKey ? 'API Key Saved' : 'No API Key'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#949ba4]">
-                      DM the <strong>Raid-Helper</strong> bot in Discord with{' '}
-                      <code className="text-[#dbdee1]">/usersettings apikey show</code>. Stored
-                      privately on the server.
-                    </p>
-                    <input
-                      type="password"
-                      value={raidHelperKeyInput}
-                      onChange={(e) => setRaidHelperKeyInput(e.target.value)}
-                      placeholder={
-                        hasRaidHelperApiKey
-                          ? 'Paste new key to replace, or leave blank to clear'
-                          : 'Paste Raid-Helper API key'
-                      }
-                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={savingRaidHelperKey}
-                      onClick={async () => {
-                        setAuthError(null);
-                        setStatusMessage(null);
-                        setSavingRaidHelperKey(true);
-                        try {
-                          const saved = await onSaveRaidHelperApiKey(raidHelperKeyInput.trim());
-                          setRaidHelperKeyInput('');
-                          setStatusMessage(
-                            saved
-                              ? 'Raid-Helper API key saved privately.'
-                              : 'Raid-Helper API key cleared.',
-                          );
-                        } catch (err) {
-                          setAuthError(
-                            err instanceof Error
-                              ? err.message
-                              : 'Failed to save Raid-Helper API key.',
-                          );
-                        } finally {
-                          setSavingRaidHelperKey(false);
-                        }
-                      }}
-                      className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
-                    >
-                      {savingRaidHelperKey
-                        ? 'Saving...'
-                        : raidHelperKeyInput.trim()
-                          ? 'Save API Key'
-                          : hasRaidHelperApiKey
-                            ? 'Clear API Key'
-                            : 'Save API Key'}
-                    </button>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] text-[#b5bac1]">
+                        API Key (DM <strong>Raid-Helper</strong> with{' '}
+                        <code className="text-[#dbdee1]">/usersettings apikey show</code>)
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="password"
+                          value={raidHelperKeyInput}
+                          onChange={(e) => setRaidHelperKeyInput(e.target.value)}
+                          placeholder={
+                            hasRaidHelperApiKey
+                              ? 'Paste new key to replace, or leave blank to clear'
+                              : 'Paste Raid-Helper API key'
+                          }
+                          className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingRaidHelperKey}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSavingRaidHelperKey(true);
+                            try {
+                              const saved = await onSaveRaidHelperApiKey(
+                                raidHelperKeyInput.trim(),
+                              );
+                              setRaidHelperKeyInput('');
+                              setStatusMessage(
+                                saved
+                                  ? 'Raid-Helper API key saved privately.'
+                                  : 'Raid-Helper API key cleared.',
+                              );
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to save Raid-Helper API key.',
+                              );
+                            } finally {
+                              setSavingRaidHelperKey(false);
+                            }
+                          }}
+                          className="shrink-0 rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                        >
+                          {savingRaidHelperKey
+                            ? 'Saving...'
+                            : raidHelperKeyInput.trim()
+                              ? 'Save Key'
+                              : hasRaidHelperApiKey
+                                ? 'Clear Key'
+                                : 'Save Key'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-[#b5bac1]">
+                            Discord Server ID
+                          </label>
+                          <input
+                            type="text"
+                            value={rhServerIdInput}
+                            onChange={(e) => setRhServerIdInput(e.target.value)}
+                            placeholder="Right-click server → Copy ID"
+                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-[#b5bac1]">
+                            Signup Channel ID (optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={rhChannelIdInput}
+                            onChange={(e) => setRhChannelIdInput(e.target.value)}
+                            placeholder="Filter to one channel"
+                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
+                        <input
+                          type="checkbox"
+                          checked={rhAutoSyncInput}
+                          onChange={(e) => setRhAutoSyncInput(e.target.checked)}
+                          className="rounded border-[#3f4147] bg-[#2b2d31]"
+                        />
+                        <span>
+                          Automatically create drafts for upcoming events every 30 min
+                        </span>
+                      </label>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={savingRhSettings}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSavingRhSettings(true);
+                            try {
+                              await onSaveRaidHelperSettings({
+                                serverId: rhServerIdInput.trim(),
+                                channelId: rhChannelIdInput.trim(),
+                                autoSyncEnabled: rhAutoSyncInput,
+                              });
+                              setStatusMessage('Raid-Helper auto-sync settings saved.');
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to save Raid-Helper settings.',
+                              );
+                            } finally {
+                              setSavingRhSettings(false);
+                            }
+                          }}
+                          className="rounded bg-[#23a559] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e8e4c] disabled:opacity-50"
+                        >
+                          {savingRhSettings ? 'Saving...' : 'Save Auto-Sync Settings'}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={syncingRhServer || !rhServerIdInput.trim()}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSyncingRhServer(true);
+                            try {
+                              const res = await onSyncRaidHelperServer();
+                              setStatusMessage(
+                                `Synced ${res.total_upcoming} upcoming events · ${res.created_drafts} new draft${res.created_drafts === 1 ? '' : 's'} created · ${res.updated_drafts} updated.`,
+                              );
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to sync upcoming events.',
+                              );
+                            } finally {
+                              setSyncingRhServer(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded border border-[#5865f2]/50 bg-[#5865f2]/20 px-3 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/30 disabled:opacity-50"
+                        >
+                          <RefreshCw size={12} className={syncingRhServer ? 'animate-spin' : ''} />
+                          {syncingRhServer ? 'Syncing...' : 'Sync Upcoming Events Now'}
+                        </button>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Desktop Companion App Sync Token (Per Verified Battle.net Officer) */}
