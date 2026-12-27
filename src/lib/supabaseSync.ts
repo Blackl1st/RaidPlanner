@@ -467,7 +467,7 @@ export async function fetchCloudGuild(
     wclGuildName: guildRow.wcl_guild_name ?? null,
     wclServerSlug: guildRow.wcl_server_slug ?? null,
     wclServerRegion: guildRow.wcl_server_region ?? 'us',
-    wclEndpointHost: guildRow.wcl_endpoint_host ?? 'classic.warcraftlogs.com',
+    wclEndpointHost: guildRow.wcl_endpoint_host ?? 'forever.warcraftlogs.com',
     wclShowParsesPublic: Boolean(guildRow.wcl_show_parses_public),
     wclShowConsumablesPublic: Boolean(guildRow.wcl_show_consumables_public),
     wclLastSyncedAt: guildRow.wcl_last_synced_at ?? null,

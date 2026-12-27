@@ -173,7 +173,7 @@ async function wclGraphQL<T>(
   query: string,
   variables: Record<string, unknown>,
 ): Promise<T> {
-  const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'classic.warcraftlogs.com';
+  const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'forever.warcraftlogs.com';
   const res = await fetch(`https://${host}/api/v2/client`, {
     method: 'POST',
     headers: {
@@ -635,7 +635,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const endpointHost = guildRow.wcl_endpoint_host?.trim() || 'classic.warcraftlogs.com';
+    const endpointHost = guildRow.wcl_endpoint_host?.trim() || 'forever.warcraftlogs.com';
     const token = await getWclAccessToken(clientId, clientSecret);
     const syncAttendance = body.sync_attendance !== false;
 

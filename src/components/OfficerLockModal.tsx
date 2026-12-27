@@ -235,7 +235,7 @@ export function OfficerLockModal({
   const [wclServerInput, setWclServerInput] = useState(wclServerSlug ?? '');
   const [wclRegionInput, setWclRegionInput] = useState(wclServerRegion ?? 'us');
   const [wclHostInput, setWclHostInput] = useState(
-    wclEndpointHost ?? 'classic.warcraftlogs.com',
+    wclEndpointHost ?? 'forever.warcraftlogs.com',
   );
   const [wclParsesPublicInput, setWclParsesPublicInput] = useState(
     Boolean(wclShowParsesPublic),
@@ -302,7 +302,7 @@ export function OfficerLockModal({
       setWclGuildInput(wclGuildName ?? guildName.replace(/[<>]/g, ''));
       setWclServerInput(wclServerSlug ?? '');
       setWclRegionInput(wclServerRegion ?? 'us');
-      setWclHostInput(wclEndpointHost ?? 'classic.warcraftlogs.com');
+      setWclHostInput(wclEndpointHost ?? 'forever.warcraftlogs.com');
       setWclParsesPublicInput(Boolean(wclShowParsesPublic));
       setWclConsumablesPublicInput(Boolean(wclShowConsumablesPublic));
     }
@@ -1692,6 +1692,7 @@ export function OfficerLockModal({
                             style={{ colorScheme: 'dark' }}
                             className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           >
+                            <option value="forever.warcraftlogs.com">forever.warcraftlogs.com</option>
                             <option value="classic.warcraftlogs.com">classic.warcraftlogs.com</option>
                             <option value="fresh.warcraftlogs.com">fresh.warcraftlogs.com</option>
                             <option value="www.warcraftlogs.com">www.warcraftlogs.com</option>
