@@ -21,7 +21,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FOREVER_RAID_LOOT_CATALOG,
   getFlatLootForRaids,
@@ -173,6 +173,12 @@ export function NativeSoftResPanel({
   const [copiedGargul, setCopiedGargul] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [lockAtInput, setLockAtInput] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Guild Tuesday auto-reset & Discord reminder defaults
   const [autoEnabled, setAutoEnabled] = useState(Boolean(guildProfile?.srAutoCreateEnabled));
@@ -292,7 +298,7 @@ export function NativeSoftResPanel({
   const isWeekEffectivelyLocked = Boolean(
     activeWeek &&
       (activeWeek.locked ||
-        (activeWeek.lockAt && new Date().getTime() >= new Date(activeWeek.lockAt).getTime())),
+        (activeWeek.lockAt && nowMs >= new Date(activeWeek.lockAt).getTime())),
   );
 
   const activeWeekIndex = weeks.findIndex((w) => w.id === activeWeek?.id);
