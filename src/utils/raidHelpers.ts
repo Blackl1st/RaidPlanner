@@ -14,6 +14,7 @@ import type {
   RaidBuffDefinition,
   Raider,
   RaidGroup,
+  RaidHelperSignupStatus,
   RaidHistoryEntry,
   RaidPreset,
   RaidRole,
@@ -601,11 +602,20 @@ export function parseBulkRaiders(rawText: string): {
 /**
  * Distributes non-benched raiders evenly across raid splits while balancing roles and spreading buff classes.
  */
+const SIGNUP_PRIORITY: Record<RaidHelperSignupStatus, number> = {
+  confirmed: 0,
+  late: 1,
+  tentative: 2,
+  bench: 99,
+  absent: 99,
+};
+
 export function autoBalanceDraft(
   raiders: Raider[],
   groups: RaidGroup[],
   raidSize: RaidSize,
   benchIds: string[] = [],
+  signupStatusByRaiderId?: Map<string, RaidHelperSignupStatus>,
 ): RaidGroup[] {
   const fresh: RaidGroup[] = groups.map((g) => ({
     ...g,
@@ -613,15 +623,32 @@ export function autoBalanceDraft(
   }));
   if (fresh.length === 0 || raiders.length === 0) return fresh;
 
+  const hasSignups = Boolean(signupStatusByRaiderId && signupStatusByRaiderId.size > 0);
   const benchSet = new Set(benchIds);
   const raiderLookup = new Map(raiders.map((r) => [r.id, r]));
-  const nonBenched = raiders.filter((r) => !benchSet.has(r.id) && !r.isNonRaider);
 
-  // Avoid drafting both a Main and its Alt in the same raid night split: prefer Mains first
+  const nonBenched = raiders.filter((r) => {
+    if (benchSet.has(r.id) || r.isNonRaider) return false;
+    if (hasSignups) {
+      const status = signupStatusByRaiderId!.get(r.id);
+      if (status !== 'confirmed' && status !== 'late' && status !== 'tentative') {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // Avoid drafting both a Main and its Alt in the same raid night split:
+  // prefer higher signup tier first, then Mains before Alts
   const seenRoots = new Set<string>();
-  const orderedCandidates = [...nonBenched].sort(
-    (a, b) => (a.mainId ? 1 : 0) - (b.mainId ? 1 : 0),
-  );
+  const orderedCandidates = [...nonBenched].sort((a, b) => {
+    if (hasSignups) {
+      const pa = SIGNUP_PRIORITY[signupStatusByRaiderId!.get(a.id) ?? 'absent'];
+      const pb = SIGNUP_PRIORITY[signupStatusByRaiderId!.get(b.id) ?? 'absent'];
+      if (pa !== pb) return pa - pb;
+    }
+    return (a.mainId ? 1 : 0) - (b.mainId ? 1 : 0);
+  });
   const eligible: Raider[] = [];
   for (const r of orderedCandidates) {
     const rootId = getCharacterRootId(r.id, raiderLookup);
@@ -633,11 +660,20 @@ export function autoBalanceDraft(
 
   const roleOrder: RaidRole[] = ['tank', 'healer', 'melee', 'ranged'];
   const orderedPool: Raider[] = [];
-  for (const role of roleOrder) {
-    const groupOfRole = eligible
-      .filter((r) => getRaiderRole(r, raidSize) === role)
-      .sort((a, b) => a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name));
-    orderedPool.push(...groupOfRole);
+  const tiers: Array<number | null> = hasSignups ? [0, 1, 2] : [null];
+  for (const tier of tiers) {
+    const tierMembers =
+      tier === null
+        ? eligible
+        : eligible.filter(
+            (r) => SIGNUP_PRIORITY[signupStatusByRaiderId!.get(r.id) ?? 'absent'] === tier,
+          );
+    for (const role of roleOrder) {
+      const groupOfRole = tierMembers
+        .filter((r) => getRaiderRole(r, raidSize) === role)
+        .sort((a, b) => a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name));
+      orderedPool.push(...groupOfRole);
+    }
   }
 
   // Round-robin assignment across raid groups, keeping same classes spread out

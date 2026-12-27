@@ -1761,14 +1761,29 @@ function GuildPlannerWorkspace({
 
   const handleAutoBalance = () => {
     if (!canEdit) return;
+    const usingSignups = signupStatusByRaiderId.size > 0;
     const nextGroups = autoBalanceDraft(
       raiders,
       raidGroups,
       raidSize,
       benchIds,
+      usingSignups ? signupStatusByRaiderId : undefined,
     );
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     setSelectedPoolRaiderId(null);
+    if (usingSignups) {
+      let confirmed = 0;
+      let late = 0;
+      let tentative = 0;
+      for (const st of signupStatusByRaiderId.values()) {
+        if (st === 'confirmed') confirmed += 1;
+        else if (st === 'late') late += 1;
+        else if (st === 'tentative') tentative += 1;
+      }
+      showAltWarning(
+        `Auto-Balanced from Raid-Helper signups (${confirmed} confirmed, ${late} late, ${tentative} tentative — skipped absent, bench, & no-response).`,
+      );
+    }
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
         guildId,
