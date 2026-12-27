@@ -348,7 +348,22 @@ function GuildPlannerWorkspace({
     savedAuth?.passcode ?? '',
   );
   const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
-  const [showOfficerModal, setShowOfficerModal] = useState<boolean>(false);
+  const [initialOauthError] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(
+      window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '',
+    );
+    const oauthErr =
+      searchParams.get('error_description') ??
+      hashParams.get('error_description') ??
+      searchParams.get('error') ??
+      hashParams.get('error');
+    return oauthErr ? oauthErr.replace(/\+/g, ' ') : null;
+  });
+  const [showOfficerModal, setShowOfficerModal] = useState<boolean>(
+    Boolean(initialOauthError),
+  );
   const [syncStatus, setSyncStatus] = useState<
     'local' | 'connecting' | 'synced' | 'saving' | 'error'
   >(isSupabaseConfigured ? 'connecting' : 'local');
@@ -362,7 +377,7 @@ function GuildPlannerWorkspace({
   // Optional Battle.net OAuth status (Phase 2 & 3 — seamless Hybrid / BNet-only unlock)
   const [bnetStatus, setBnetStatus] = useState<BnetGuildStatus | null>(null);
   const [bnetBusy, setBnetBusy] = useState<boolean>(false);
-  const [bnetError, setBnetError] = useState<string | null>(null);
+  const [bnetError, setBnetError] = useState<string | null>(initialOauthError);
   const [bnetEditPaused, setBnetEditPaused] = useState<boolean>(false);
   const bnetVerifyAttemptedRef = useRef<string | null>(null);
 
@@ -558,12 +573,16 @@ function GuildPlannerWorkspace({
 
   // Battle.net OAuth listener & initial status load (non-blocking / optional)
   const bnetMetaRef = useRef<{ region?: string | null; namespace?: string | null }>({});
+  const isUnlockedRef = useRef<boolean>(isUnlocked);
   useEffect(() => {
     bnetMetaRef.current = {
       region: guildProfile.bnetRegion,
       namespace: guildProfile.bnetNamespace,
     };
   }, [guildProfile.bnetRegion, guildProfile.bnetNamespace]);
+  useEffect(() => {
+    isUnlockedRef.current = isUnlocked;
+  }, [isUnlocked]);
 
   const refreshBnetStatus = useCallback(async () => {
     if (!isSupabaseConfigured) return;
@@ -571,13 +590,13 @@ function GuildPlannerWorkspace({
       const status = await rpcGetMyBnetGuildStatus(guildId);
       setBnetStatus(status);
       const topChar = status?.matching_characters?.[0]?.display_name;
-      if (status?.is_officer && topChar && !isUnlocked) {
+      if (status?.is_officer && topChar && !isUnlockedRef.current) {
         setOfficerName(topChar);
       }
     } catch {
       // Keep UI unaffected if optional Phase 1 RPC isn't configured on an env
     }
-  }, [guildId, isUnlocked]);
+  }, [guildId]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -585,6 +604,20 @@ function GuildPlannerWorkspace({
     if (!client) return;
 
     let active = true;
+
+    // Clean any OAuth error params from the URL bar once captured
+    if (initialOauthError && typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      searchParams.delete('error');
+      searchParams.delete('error_code');
+      searchParams.delete('error_description');
+      const nextQuery = searchParams.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`,
+      );
+    }
 
     const verifyWithProviderToken = async (providerToken: string) => {
       if (bnetVerifyAttemptedRef.current === providerToken) return;
@@ -613,6 +646,7 @@ function GuildPlannerWorkspace({
               ? err.message
               : 'Could not verify Battle.net characters.',
           );
+          setShowOfficerModal(true);
         }
       } finally {
         setBnetBusy(false);
@@ -647,7 +681,7 @@ function GuildPlannerWorkspace({
       active = false;
       authSub.subscription.unsubscribe();
     };
-  }, [guildId, refreshBnetStatus]);
+  }, [guildId, initialOauthError, refreshBnetStatus]);
 
   const handleBnetSignIn = useCallback(async () => {
     setBnetError(null);
