@@ -615,7 +615,7 @@ export function autoBalanceDraft(
 
   const benchSet = new Set(benchIds);
   const raiderLookup = new Map(raiders.map((r) => [r.id, r]));
-  const nonBenched = raiders.filter((r) => !benchSet.has(r.id));
+  const nonBenched = raiders.filter((r) => !benchSet.has(r.id) && !r.isNonRaider);
 
   // Avoid drafting both a Main and its Alt in the same raid night split: prefer Mains first
   const seenRoots = new Set<string>();
