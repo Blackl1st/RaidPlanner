@@ -384,13 +384,6 @@ function GuildPlannerWorkspace({
       : officerName;
   const canEdit = !isSupabaseConfigured || effectiveIsUnlocked;
 
-  // Keep officerName synced to the officer's main matching character when unlocked via Battle.net
-  useEffect(() => {
-    if (isBnetOfficerEligible && !bnetEditPaused && primaryBnetCharName && !isUnlocked) {
-      setOfficerName(primaryBnetCharName);
-    }
-  }, [bnetEditPaused, isBnetOfficerEligible, isUnlocked, primaryBnetCharName]);
-
   // Update browser tab title cleanly for the active guild
   useEffect(() => {
     document.title = `${guildProfile.name} — Raid Planner`;
@@ -577,10 +570,14 @@ function GuildPlannerWorkspace({
     try {
       const status = await rpcGetMyBnetGuildStatus(guildId);
       setBnetStatus(status);
+      const topChar = status?.matching_characters?.[0]?.display_name;
+      if (status?.is_officer && topChar && !isUnlocked) {
+        setOfficerName(topChar);
+      }
     } catch {
       // Keep UI unaffected if optional Phase 1 RPC isn't configured on an env
     }
-  }, [guildId]);
+  }, [guildId, isUnlocked]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -602,7 +599,13 @@ function GuildPlannerWorkspace({
           region: bnetMetaRef.current.region,
           namespace: bnetMetaRef.current.namespace,
         });
-        if (active) setBnetStatus(res);
+        if (active) {
+          setBnetStatus(res);
+          const topChar = res.matching_characters?.[0]?.display_name;
+          if (res.is_officer && topChar) {
+            setOfficerName((curr) => (curr === 'Officer' ? topChar : curr));
+          }
+        }
       } catch (err) {
         if (active) {
           setBnetError(
