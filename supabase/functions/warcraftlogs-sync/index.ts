@@ -133,18 +133,19 @@ const WCL_CLASS_TO_ID: Record<string, string> = {
   druid: 'druid',
 };
 
+// WarcraftLogs v2 character.classID is alphabetical (NOT Blizzard playable_class_id).
 const WCL_CLASS_ID_TO_NAME: Record<number, string> = {
-  1: 'Warrior',
-  2: 'Paladin',
+  1: 'Death Knight',
+  2: 'Druid',
   3: 'Hunter',
-  4: 'Rogue',
-  5: 'Priest',
-  6: 'Death Knight',
-  7: 'Shaman',
-  8: 'Mage',
-  9: 'Warlock',
-  10: 'Monk',
-  11: 'Druid',
+  4: 'Mage',
+  5: 'Monk',
+  6: 'Paladin',
+  7: 'Priest',
+  8: 'Rogue',
+  9: 'Shaman',
+  10: 'Warlock',
+  11: 'Warrior',
 };
 
 interface CharacterParseCandidate {
@@ -163,7 +164,6 @@ interface ParsedCharacterZoneRankings {
 
 function classNameFromPlayableId(classId: number | null | undefined): string {
   if (typeof classId !== 'number') return '';
-  if (WCL_CLASS_ID_TO_NAME[classId]) return WCL_CLASS_ID_TO_NAME[classId];
   const wowId = WOW_FOREVER_CLASS_MAP[classId];
   return wowId ? wowId.charAt(0).toUpperCase() + wowId.slice(1) : '';
 }
