@@ -47,6 +47,14 @@ interface OfficerLockModalProps {
   raidHelperChannelId?: string | null;
   raidHelperAutoSyncEnabled?: boolean;
   raidHelperLastSyncedAt?: string | null;
+  hasWclCredentials: boolean;
+  wclGuildName?: string | null;
+  wclServerSlug?: string | null;
+  wclServerRegion?: string | null;
+  wclEndpointHost?: string | null;
+  wclShowParsesPublic?: boolean;
+  wclShowConsumablesPublic?: boolean;
+  wclLastSyncedAt?: string | null;
   hasSyncToken: boolean;
   syncTokenCreatedAt: string | null;
   syncTokenLastUsedAt: string | null;
@@ -103,6 +111,16 @@ interface OfficerLockModalProps {
     updated_drafts: number;
     total_upcoming: number;
   }>;
+  onSaveWclCredentials: (clientId: string, clientSecret: string) => Promise<boolean>;
+  onSaveWclSettings: (options: {
+    guildName: string;
+    serverSlug: string;
+    serverRegion: string;
+    endpointHost: string;
+    showParsesPublic: boolean;
+    showConsumablesPublic: boolean;
+  }) => Promise<void>;
+  onSyncWclLatest: () => Promise<{ synced_reports: number }>;
 }
 
 const DESKTOP_APP_DOWNLOAD_URL =
@@ -135,6 +153,14 @@ export function OfficerLockModal({
   raidHelperChannelId,
   raidHelperAutoSyncEnabled,
   raidHelperLastSyncedAt,
+  hasWclCredentials,
+  wclGuildName,
+  wclServerSlug,
+  wclServerRegion,
+  wclEndpointHost,
+  wclShowParsesPublic,
+  wclShowConsumablesPublic,
+  wclLastSyncedAt,
   hasSyncToken,
   syncTokenCreatedAt,
   syncTokenLastUsedAt,
@@ -169,6 +195,9 @@ export function OfficerLockModal({
   onSaveRaidHelperApiKey,
   onSaveRaidHelperSettings,
   onSyncRaidHelperServer,
+  onSaveWclCredentials,
+  onSaveWclSettings,
+  onSyncWclLatest,
 }: OfficerLockModalProps) {
   const [activeTab, setActiveTab] = useState<ModalTab>('account');
   const [nameInput, setNameInput] = useState(officerName || '');
@@ -197,6 +226,25 @@ export function OfficerLockModal({
   const [rhAutoSyncInput, setRhAutoSyncInput] = useState(Boolean(raidHelperAutoSyncEnabled));
   const [savingRhSettings, setSavingRhSettings] = useState(false);
   const [syncingRhServer, setSyncingRhServer] = useState(false);
+
+  // WarcraftLogs API state
+  const [wclClientIdInput, setWclClientIdInput] = useState('');
+  const [wclClientSecretInput, setWclClientSecretInput] = useState('');
+  const [savingWclCreds, setSavingWclCreds] = useState(false);
+  const [wclGuildInput, setWclGuildInput] = useState(wclGuildName ?? '');
+  const [wclServerInput, setWclServerInput] = useState(wclServerSlug ?? '');
+  const [wclRegionInput, setWclRegionInput] = useState(wclServerRegion ?? 'us');
+  const [wclHostInput, setWclHostInput] = useState(
+    wclEndpointHost ?? 'classic.warcraftlogs.com',
+  );
+  const [wclParsesPublicInput, setWclParsesPublicInput] = useState(
+    Boolean(wclShowParsesPublic),
+  );
+  const [wclConsumablesPublicInput, setWclConsumablesPublicInput] = useState(
+    Boolean(wclShowConsumablesPublic),
+  );
+  const [savingWclSettings, setSavingWclSettings] = useState(false);
+  const [syncingWcl, setSyncingWcl] = useState(false);
 
   // Guild profile / share link state
   const [copiedGuildUrl, setCopiedGuildUrl] = useState(false);
@@ -251,6 +299,12 @@ export function OfficerLockModal({
       setRhServerIdInput(raidHelperServerId ?? '');
       setRhChannelIdInput(raidHelperChannelId ?? '');
       setRhAutoSyncInput(Boolean(raidHelperAutoSyncEnabled));
+      setWclGuildInput(wclGuildName ?? guildName.replace(/[<>]/g, ''));
+      setWclServerInput(wclServerSlug ?? '');
+      setWclRegionInput(wclServerRegion ?? 'us');
+      setWclHostInput(wclEndpointHost ?? 'classic.warcraftlogs.com');
+      setWclParsesPublicInput(Boolean(wclShowParsesPublic));
+      setWclConsumablesPublicInput(Boolean(wclShowConsumablesPublic));
     }
   };
 
@@ -1490,6 +1544,239 @@ export function OfficerLockModal({
                         >
                           <RefreshCw size={12} className={syncingRhServer ? 'animate-spin' : ''} />
                           {syncingRhServer ? 'Syncing...' : 'Sync Upcoming Events Now'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* WarcraftLogs v2 API Integration */}
+                  <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-[#f2f3f5]">
+                          WarcraftLogs API (Reports, Parses, Consumables)
+                        </span>
+                        {wclLastSyncedAt && (
+                          <div className="mt-0.5 text-[10px] text-[#949ba4]">
+                            Last sync: {new Date(wclLastSyncedAt).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          hasWclCredentials
+                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                            : 'bg-[#313338] text-[#949ba4]'
+                        }`}
+                      >
+                        {hasWclCredentials ? 'Credentials Saved' : 'Not set'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] text-[#949ba4]">
+                        Create a v2 API client at{' '}
+                        <code className="text-[#dbdee1]">warcraftlogs.com/api/clients</code>.
+                        Stored privately on the server.
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={wclClientIdInput}
+                          onChange={(e) => setWclClientIdInput(e.target.value)}
+                          placeholder={
+                            hasWclCredentials ? 'New Client ID (blank to clear)' : 'WCL Client ID'
+                          }
+                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        />
+                        <input
+                          type="password"
+                          value={wclClientSecretInput}
+                          onChange={(e) => setWclClientSecretInput(e.target.value)}
+                          placeholder={
+                            hasWclCredentials
+                              ? 'New Client Secret (blank to clear)'
+                              : 'WCL Client Secret'
+                          }
+                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingWclCreds}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setStatusMessage(null);
+                          setSavingWclCreds(true);
+                          try {
+                            const saved = await onSaveWclCredentials(
+                              wclClientIdInput.trim(),
+                              wclClientSecretInput.trim(),
+                            );
+                            setWclClientIdInput('');
+                            setWclClientSecretInput('');
+                            setStatusMessage(
+                              saved
+                                ? 'WarcraftLogs API credentials saved privately.'
+                                : 'WarcraftLogs API credentials cleared.',
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to save WCL credentials.',
+                            );
+                          } finally {
+                            setSavingWclCreds(false);
+                          }
+                        }}
+                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                      >
+                        {savingWclCreds
+                          ? 'Saving...'
+                          : wclClientIdInput.trim() || wclClientSecretInput.trim()
+                            ? 'Save WCL Credentials'
+                            : hasWclCredentials
+                              ? 'Clear Credentials'
+                              : 'Save WCL Credentials'}
+                      </button>
+                    </div>
+
+                    <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-[#b5bac1]">
+                            WCL Guild Name
+                          </label>
+                          <input
+                            type="text"
+                            value={wclGuildInput}
+                            onChange={(e) => setWclGuildInput(e.target.value)}
+                            placeholder="e.g. Smilers"
+                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-[#b5bac1]">
+                            WCL Server Slug
+                          </label>
+                          <input
+                            type="text"
+                            value={wclServerInput}
+                            onChange={(e) => setWclServerInput(e.target.value)}
+                            placeholder="e.g. forever or server-slug"
+                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-[#b5bac1]">Region</label>
+                          <select
+                            value={wclRegionInput}
+                            onChange={(e) => setWclRegionInput(e.target.value)}
+                            style={{ colorScheme: 'dark' }}
+                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          >
+                            <option value="us">US</option>
+                            <option value="eu">EU</option>
+                            <option value="kr">KR</option>
+                            <option value="tw">TW</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-[#b5bac1]">
+                            WCL API Host
+                          </label>
+                          <select
+                            value={wclHostInput}
+                            onChange={(e) => setWclHostInput(e.target.value)}
+                            style={{ colorScheme: 'dark' }}
+                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          >
+                            <option value="classic.warcraftlogs.com">classic.warcraftlogs.com</option>
+                            <option value="fresh.warcraftlogs.com">fresh.warcraftlogs.com</option>
+                            <option value="www.warcraftlogs.com">www.warcraftlogs.com</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 pt-1">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
+                          <input
+                            type="checkbox"
+                            checked={wclParsesPublicInput}
+                            onChange={(e) => setWclParsesPublicInput(e.target.checked)}
+                            className="rounded border-[#3f4147] bg-[#2b2d31]"
+                          />
+                          <span>Show Parse Rankings / DPS Leaderboard to raiders</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
+                          <input
+                            type="checkbox"
+                            checked={wclConsumablesPublicInput}
+                            onChange={(e) => setWclConsumablesPublicInput(e.target.checked)}
+                            className="rounded border-[#3f4147] bg-[#2b2d31]"
+                          />
+                          <span>Show Consumable / Buff Checks to raiders</span>
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={savingWclSettings}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSavingWclSettings(true);
+                            try {
+                              await onSaveWclSettings({
+                                guildName: wclGuildInput.trim(),
+                                serverSlug: wclServerInput.trim(),
+                                serverRegion: wclRegionInput,
+                                endpointHost: wclHostInput,
+                                showParsesPublic: wclParsesPublicInput,
+                                showConsumablesPublic: wclConsumablesPublicInput,
+                              });
+                              setStatusMessage('WarcraftLogs settings saved.');
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to save WCL settings.',
+                              );
+                            } finally {
+                              setSavingWclSettings(false);
+                            }
+                          }}
+                          className="rounded bg-[#23a559] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e8e4c] disabled:opacity-50"
+                        >
+                          {savingWclSettings ? 'Saving...' : 'Save WCL Settings'}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={syncingWcl || !hasWclCredentials}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSyncingWcl(true);
+                            try {
+                              const res = await onSyncWclLatest();
+                              setStatusMessage(
+                                `Synced ${res.synced_reports} WarcraftLogs report${res.synced_reports === 1 ? '' : 's'}.`,
+                              );
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error ? err.message : 'Failed to sync WCL reports.',
+                              );
+                            } finally {
+                              setSyncingWcl(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded border border-[#5865f2]/50 bg-[#5865f2]/20 px-3 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/30 disabled:opacity-50"
+                        >
+                          <RefreshCw size={12} className={syncingWcl ? 'animate-spin' : ''} />
+                          {syncingWcl ? 'Syncing...' : 'Sync Latest Reports'}
                         </button>
                       </div>
                     </div>

@@ -13,6 +13,7 @@ import type {
   RaidPreset,
   RaidSize,
   SoftResConfig,
+  WclReportsResponse,
   WowClassId,
 } from '../types';
 
@@ -136,6 +137,13 @@ interface DbGuildRow {
   raid_helper_channel_id?: string | null;
   raid_helper_auto_sync_enabled?: boolean | null;
   raid_helper_last_synced_at?: string | null;
+  wcl_guild_name?: string | null;
+  wcl_server_slug?: string | null;
+  wcl_server_region?: string | null;
+  wcl_endpoint_host?: string | null;
+  wcl_show_parses_public?: boolean | null;
+  wcl_show_consumables_public?: boolean | null;
+  wcl_last_synced_at?: string | null;
 }
 
 interface DbPlanRow {
@@ -456,6 +464,13 @@ export async function fetchCloudGuild(
     raidHelperChannelId: guildRow.raid_helper_channel_id ?? null,
     raidHelperAutoSyncEnabled: Boolean(guildRow.raid_helper_auto_sync_enabled),
     raidHelperLastSyncedAt: guildRow.raid_helper_last_synced_at ?? null,
+    wclGuildName: guildRow.wcl_guild_name ?? null,
+    wclServerSlug: guildRow.wcl_server_slug ?? null,
+    wclServerRegion: guildRow.wcl_server_region ?? 'us',
+    wclEndpointHost: guildRow.wcl_endpoint_host ?? 'classic.warcraftlogs.com',
+    wclShowParsesPublic: Boolean(guildRow.wcl_show_parses_public),
+    wclShowConsumablesPublic: Boolean(guildRow.wcl_show_consumables_public),
+    wclLastSyncedAt: guildRow.wcl_last_synced_at ?? null,
   };
 
   const [plansRes, raidersRes, groupsRes, historyRes] = await Promise.all([
@@ -1327,4 +1342,114 @@ export async function invokeRaidHelperServerSync(params: {
     total_upcoming: number;
     synced_at: string;
   };
+}
+
+// ----------------------------------------------------------------------------
+// WarcraftLogs v2 GraphQL Integration RPCs & Edge Function
+// ----------------------------------------------------------------------------
+
+export async function rpcHasWclCredentials(
+  guildId: string = DEFAULT_GUILD_ID,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data, error } = await client.rpc('has_wcl_credentials', {
+    p_guild_id: guildId,
+  });
+  if (error) return false;
+  return Boolean(data);
+}
+
+export async function rpcSetWclCredentials(
+  guildId: string,
+  passcode: string,
+  clientId: string,
+  clientSecret: string,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('set_wcl_credentials', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_client_id: clientId,
+    p_client_secret: clientSecret,
+  });
+  if (error) throw toError(error);
+  return Boolean(data);
+}
+
+export async function rpcUpdateWclSettings(params: {
+  guildId: string;
+  passcode?: string;
+  guildName?: string;
+  serverSlug?: string;
+  serverRegion?: string;
+  endpointHost?: string;
+  showParsesPublic?: boolean;
+  showConsumablesPublic?: boolean;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('update_wcl_settings', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_guild_name: params.guildName ?? null,
+    p_server_slug: params.serverSlug ?? null,
+    p_server_region: params.serverRegion ?? null,
+    p_endpoint_host: params.endpointHost ?? null,
+    p_show_parses_public: params.showParsesPublic ?? null,
+    p_show_consumables_public: params.showConsumablesPublic ?? null,
+  });
+  if (error) throw toError(error);
+}
+
+export async function rpcGetWclReports(
+  guildId: string = DEFAULT_GUILD_ID,
+  passcode = '',
+): Promise<WclReportsResponse> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { isOfficer: false, canSeeParses: false, canSeeConsumables: false, reports: [] };
+  }
+  const { data, error } = await client.rpc('get_wcl_reports', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+  });
+  if (error || !data || typeof data !== 'object') {
+    return { isOfficer: false, canSeeParses: false, canSeeConsumables: false, reports: [] };
+  }
+  const rec = data as Partial<WclReportsResponse>;
+  return {
+    isOfficer: Boolean(rec.isOfficer),
+    canSeeParses: Boolean(rec.canSeeParses),
+    canSeeConsumables: Boolean(rec.canSeeConsumables),
+    reports: Array.isArray(rec.reports) ? rec.reports : [],
+  };
+}
+
+export async function invokeWclSync(params: {
+  guildId: string;
+  passcode?: string;
+  reportUrl?: string;
+  syncAttendance?: boolean;
+}): Promise<{ synced_reports: number; total_found?: number }> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('warcraftlogs-sync', {
+    body: {
+      guild_id: params.guildId,
+      passcode: params.passcode || undefined,
+      report_url: params.reportUrl || undefined,
+      sync_attendance: params.syncAttendance !== false,
+    },
+  });
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to sync WarcraftLogs reports.'),
+    );
+  }
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as { synced_reports: number; total_found?: number };
 }

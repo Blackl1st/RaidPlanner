@@ -19,6 +19,7 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
+  ScrollText,
   Send,
   ShieldAlert,
   Shuffle,
@@ -31,6 +32,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BenchPanel } from './components/BenchPanel';
 import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
+import { LogsPanel } from './components/LogsPanel';
 import { LootSoftResTab } from './components/LootSoftResTab';
 import { OfficerLockModal } from './components/OfficerLockModal';
 import { OnboardingTourModal, type TourTargetTab } from './components/OnboardingTourModal';
@@ -55,6 +57,7 @@ import {
   invokeBnetVerifyUser,
   invokeRaidHelperServerSync,
   invokeRaidHelperSync,
+  invokeWclSync,
   isSupabaseConfigured,
   type OnlinePresence,
   resolveGuildIdFromLocation,
@@ -69,6 +72,7 @@ import {
   rpcGetMyBnetSyncTokenStatus,
   rpcHasDiscordWebhook,
   rpcHasRaidHelperApiKey,
+  rpcHasWclCredentials,
   rpcLogRaidHistory,
   rpcPostDiscordWebhook,
   rpcRenameRaidPreset,
@@ -80,10 +84,12 @@ import {
   rpcSetDiscordUserLink,
   rpcSetDiscordWebhook,
   rpcSetRaidHelperApiKey,
+  rpcSetWclCredentials,
   rpcUpdateGuildBnetSettings,
   rpcUpdateGuildProfile,
   rpcUpdatePlanConfig,
   rpcUpdateRaidHelperSettings,
+  rpcUpdateWclSettings,
   rpcUpsertRaider,
   rpcUpsertRaidersBulk,
   signInWithBattleNet,
@@ -346,7 +352,7 @@ function GuildPlannerWorkspace({
   const [selectedPoolRaiderId, setSelectedPoolRaiderId] = useState<string | null>(
     null,
   );
-  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'logs'>(() => {
     if (typeof window === 'undefined') return 'overview';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (
@@ -361,6 +367,7 @@ function GuildPlannerWorkspace({
     }
     if (tab === 'roster') return 'roster';
     if (tab === 'draft') return 'draft';
+    if (tab === 'logs') return 'logs';
     return 'overview';
   });
 
@@ -380,6 +387,9 @@ function GuildPlannerWorkspace({
       url.searchParams.delete('week');
     } else if (activeTab === 'roster') {
       url.searchParams.set('tab', 'roster');
+      url.searchParams.delete('week');
+    } else if (activeTab === 'logs') {
+      url.searchParams.set('tab', 'logs');
       url.searchParams.delete('week');
     } else if (
       currentTab !== 'sr' &&
@@ -407,6 +417,7 @@ function GuildPlannerWorkspace({
   const [postedAllDiscord, setPostedAllDiscord] = useState(false);
   const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
   const [hasRaidHelperApiKey, setHasRaidHelperApiKey] = useState(false);
+  const [hasWclCredentials, setHasWclCredentials] = useState(false);
   const [discordLinks, setDiscordLinks] = useState<DiscordUserLink[]>([]);
   const [showRaidHelperModal, setShowRaidHelperModal] = useState(false);
   const [showMoreDraftMenu, setShowMoreDraftMenu] = useState(false);
@@ -625,6 +636,9 @@ function GuildPlannerWorkspace({
     });
     void rpcHasRaidHelperApiKey(guildId).then((has) => {
       if (!cancelled) setHasRaidHelperApiKey(has);
+    });
+    void rpcHasWclCredentials(guildId).then((has) => {
+      if (!cancelled) setHasWclCredentials(has);
     });
     void rpcGetDiscordUserLinks(guildId).then((links) => {
       if (!cancelled) setDiscordLinks(links);
@@ -1187,6 +1201,51 @@ function GuildPlannerWorkspace({
     const res = await invokeRaidHelperServerSync({
       guildId,
       passcode: officerPasscode || undefined,
+    });
+    await applyCloudGuild(true);
+    return res;
+  };
+
+  const handleSaveWclCredentials = async (
+    clientId: string,
+    clientSecret: string,
+  ): Promise<boolean> => {
+    const saved = await rpcSetWclCredentials(
+      guildId,
+      officerPasscode,
+      clientId,
+      clientSecret,
+    );
+    setHasWclCredentials(saved);
+    return saved;
+  };
+
+  const handleSaveWclSettings = async (options: {
+    guildName: string;
+    serverSlug: string;
+    serverRegion: string;
+    endpointHost: string;
+    showParsesPublic: boolean;
+    showConsumablesPublic: boolean;
+  }) => {
+    await rpcUpdateWclSettings({
+      guildId,
+      passcode: officerPasscode,
+      guildName: options.guildName,
+      serverSlug: options.serverSlug,
+      serverRegion: options.serverRegion,
+      endpointHost: options.endpointHost,
+      showParsesPublic: options.showParsesPublic,
+      showConsumablesPublic: options.showConsumablesPublic,
+    });
+    await applyCloudGuild(true);
+  };
+
+  const handleSyncWclLatest = async () => {
+    const res = await invokeWclSync({
+      guildId,
+      passcode: officerPasscode || undefined,
+      syncAttendance: true,
     });
     await applyCloudGuild(true);
     return res;
@@ -2508,6 +2567,18 @@ function GuildPlannerWorkspace({
                 Loot &amp; Soft-Res
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('logs')}
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+                effectiveActiveTab === 'logs'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              <ScrollText size={13} />
+              Logs
+            </button>
           </div>
 
           <div className="hidden items-center gap-2 py-1.5 sm:flex">
@@ -2890,6 +2961,7 @@ function GuildPlannerWorkspace({
               window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
               setActiveTab('loot');
             }}
+            onGoToLogs={() => setActiveTab('logs')}
           />
         </div>
       ) : effectiveActiveTab === 'roster' ? (
@@ -2909,6 +2981,17 @@ function GuildPlannerWorkspace({
             onSetMainForBnetGroup={handleSetMainForBnetGroup}
             onDeleteRaider={handleDeleteRaider}
             onSwitchToDraft={() => setActiveTab('draft')}
+          />
+        </div>
+      ) : effectiveActiveTab === 'logs' ? (
+        <div className="flex-1">
+          <LogsPanel
+            guildProfile={guildProfile}
+            officerPasscode={officerPasscode}
+            canEdit={canEdit}
+            isSupabaseConfigured={isSupabaseConfigured}
+            hasWclCredentials={hasWclCredentials}
+            onGuildProfileUpdated={() => applyCloudGuild(true)}
           />
         </div>
       ) : effectiveActiveTab === 'loot' ? (
@@ -3144,6 +3227,14 @@ function GuildPlannerWorkspace({
         raidHelperChannelId={guildProfile.raidHelperChannelId}
         raidHelperAutoSyncEnabled={guildProfile.raidHelperAutoSyncEnabled}
         raidHelperLastSyncedAt={guildProfile.raidHelperLastSyncedAt}
+        hasWclCredentials={hasWclCredentials}
+        wclGuildName={guildProfile.wclGuildName}
+        wclServerSlug={guildProfile.wclServerSlug}
+        wclServerRegion={guildProfile.wclServerRegion}
+        wclEndpointHost={guildProfile.wclEndpointHost}
+        wclShowParsesPublic={guildProfile.wclShowParsesPublic}
+        wclShowConsumablesPublic={guildProfile.wclShowConsumablesPublic}
+        wclLastSyncedAt={guildProfile.wclLastSyncedAt}
         hasSyncToken={hasSyncToken}
         syncTokenCreatedAt={syncTokenCreatedAt}
         syncTokenLastUsedAt={syncTokenLastUsedAt}
@@ -3178,6 +3269,9 @@ function GuildPlannerWorkspace({
         onSaveRaidHelperApiKey={handleSaveRaidHelperApiKey}
         onSaveRaidHelperSettings={handleSaveRaidHelperSettings}
         onSyncRaidHelperServer={handleSyncRaidHelperServer}
+        onSaveWclCredentials={handleSaveWclCredentials}
+        onSaveWclSettings={handleSaveWclSettings}
+        onSyncWclLatest={handleSyncWclLatest}
       />
 
       <RaidHelperModal

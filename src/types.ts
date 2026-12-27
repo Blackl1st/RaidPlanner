@@ -203,6 +203,79 @@ export interface GuildProfile {
   raidHelperChannelId?: string | null;
   raidHelperAutoSyncEnabled?: boolean;
   raidHelperLastSyncedAt?: string | null;
+  wclGuildName?: string | null;
+  wclServerSlug?: string | null;
+  wclServerRegion?: string | null;
+  wclEndpointHost?: string | null;
+  wclShowParsesPublic?: boolean;
+  wclShowConsumablesPublic?: boolean;
+  wclLastSyncedAt?: string | null;
+}
+
+export interface WclFightSummary {
+  id: number;
+  name: string;
+  kill: boolean;
+  startTimeMs: number;
+  endTimeMs: number;
+  durationSec: number;
+  bossPercentage: number | null;
+  friendlyPlayers: number[];
+}
+
+export interface WclActorSummary {
+  id: number;
+  name: string;
+  className: string;
+  server: string;
+}
+
+export interface WclPlayerRanking {
+  name: string;
+  className: string;
+  spec: string;
+  role: string;
+  bestParse: number | null;
+  medianParse: number | null;
+  avgDps: number;
+  avgHps: number;
+  fightsCount: number;
+}
+
+export interface WclConsumableSummary {
+  name: string;
+  className: string;
+  hasFlask: boolean;
+  flaskName: string | null;
+  flaskUptimePct: number;
+  hasElixir: boolean;
+  hasFood: boolean;
+  buffs: Array<{ name: string; uptimePct: number; kind: 'flask' | 'elixir' | 'food' | 'world' }>;
+}
+
+export interface WclReport {
+  code: string;
+  title: string;
+  zoneName: string;
+  endpointHost: string;
+  startTime: string;
+  endTime: string | null;
+  durationSec: number;
+  bossKills: number;
+  bossWipes: number;
+  fights: WclFightSummary[];
+  actors: WclActorSummary[];
+  rankings: WclPlayerRanking[];
+  consumables: WclConsumableSummary[];
+  attendanceSyncedCount: number;
+  syncedAt: string;
+}
+
+export interface WclReportsResponse {
+  isOfficer: boolean;
+  canSeeParses: boolean;
+  canSeeConsumables: boolean;
+  reports: WclReport[];
 }
 
 export type RaidHelperSignupStatus =

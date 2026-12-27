@@ -24,7 +24,7 @@ import {
   fetchSrWeekReserves,
   fetchSrWeeks,
 } from '../lib/softresApi';
-import { getGuildShareUrl } from '../lib/supabaseSync';
+import { getGuildShareUrl, rpcGetWclReports } from '../lib/supabaseSync';
 import type {
   BlpBalance,
   GuildProfile,
@@ -37,6 +37,7 @@ import type {
   RaidRole,
   RaidSize,
   SrWeek,
+  WclReport,
   WowClassId,
 } from '../types';
 import { GuildEmblem } from './GuildEmblem';
@@ -55,6 +56,7 @@ interface OverviewTabProps {
   onGoToSoftRes: (weekId?: string | null) => void;
   onGoToLootHistory: () => void;
   onGoToAttendance: () => void;
+  onGoToLogs?: () => void;
 }
 
 const ROLE_BAR_COLOR: Record<RaidRole, string> = {
@@ -146,12 +148,14 @@ export function OverviewTab({
   onGoToSoftRes,
   onGoToLootHistory,
   onGoToAttendance,
+  onGoToLogs,
 }: OverviewTabProps) {
   const [weeks, setWeeks] = useState<SrWeek[]>([]);
   const [weekReserves, setWeekReserves] = useState<NativeSoftReserve[]>([]);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [awards, setAwards] = useState<LootAward[]>([]);
   const [attendance, setAttendance] = useState<RaidAttendanceSnapshot[]>([]);
+  const [latestLog, setLatestLog] = useState<WclReport | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [copiedSrLink, setCopiedSrLink] = useState(false);
   const [nowMs] = useState<number>(() => Date.now());
@@ -164,12 +168,19 @@ export function OverviewTab({
       fetchBlpBalances(guildProfile.id).catch(() => [] as BlpBalance[]),
       fetchLootAwards(guildProfile.id).catch(() => [] as LootAward[]),
       fetchRaidAttendance(guildProfile.id).catch(() => [] as RaidAttendanceSnapshot[]),
-    ]).then(async ([weeksRes, nextBlp, nextAwards, nextAttendance]) => {
+      rpcGetWclReports(guildProfile.id).catch(() => ({
+        isOfficer: false,
+        canSeeParses: false,
+        canSeeConsumables: false,
+        reports: [] as WclReport[],
+      })),
+    ]).then(async ([weeksRes, nextBlp, nextAwards, nextAttendance, wclRes]) => {
       if (cancelled) return;
       setWeeks(weeksRes.weeks);
       setBlpBalances(nextBlp);
       setAwards(nextAwards);
       setAttendance(nextAttendance);
+      setLatestLog(wclRes.reports[0] ?? null);
       const newestWeek = weeksRes.weeks[0] ?? null;
       if (newestWeek) {
         try {
@@ -838,6 +849,41 @@ export function OverviewTab({
               >
                 View All
               </button>
+            </div>
+          )}
+
+          {latestLog && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs">
+              <div className="min-w-0">
+                <div className="truncate font-semibold text-[#f2f3f5]">
+                  Latest Log: {latestLog.title}
+                </div>
+                <div className="text-[11px] text-[#949ba4]">
+                  {latestLog.zoneName || 'Raid'} ·{' '}
+                  <span className="text-[#6ee7a0]">{latestLog.bossKills} kills</span>
+                  {latestLog.bossWipes > 0 ? ` / ${latestLog.bossWipes} wipes` : ''} ·{' '}
+                  {formatShortDate(latestLog.startTime)}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2.5">
+                {onGoToLogs && (
+                  <button
+                    type="button"
+                    onClick={onGoToLogs}
+                    className="text-[11px] font-medium text-[#8ea1e1] hover:underline"
+                  >
+                    Logs Tab
+                  </button>
+                )}
+                <a
+                  href={`https://${latestLog.endpointHost}/reports/${latestLog.code}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#b5bac1] hover:text-white"
+                >
+                  WCL <ExternalLink size={10} />
+                </a>
+              </div>
             </div>
           )}
         </div>
