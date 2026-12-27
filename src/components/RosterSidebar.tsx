@@ -163,6 +163,7 @@ export function RosterSidebar({
       const mainSpec = getSpecDef(r.classId, r.specId).name.toLowerCase();
       return (
         r.name.toLowerCase().includes(q) ||
+        (r.alias?.toLowerCase().includes(q) ?? false) ||
         cls.includes(q) ||
         spec.includes(q) ||
         mainSpec.includes(q)
@@ -558,6 +559,14 @@ export function RosterSidebar({
                     >
                       {raider.name}
                     </span>
+                    {raider.alias && (
+                      <span
+                        className="truncate text-[10px] font-medium text-[#949ba4]"
+                        title={`Alias: ${raider.alias}`}
+                      >
+                        ({raider.alias})
+                      </span>
+                    )}
                     {linkedMain && (
                       <span
                         className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-medium text-[#949ba4]"

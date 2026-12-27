@@ -1,6 +1,7 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   AuthMode,
+  BnetAccountGroup,
   BnetGuildStatus,
   BnetRosterSyncResult,
   GuildProfile,
@@ -148,13 +149,18 @@ interface DbRaiderRow {
   id: string;
   plan_id: string;
   name: string;
+  alias?: string | null;
   class_id: string;
   spec_id: string;
   flex_spec_id: string | null;
   flex_in_sizes: number[] | null;
   status?: string | null;
   ony_attuned?: boolean | null;
+  is_non_raider?: boolean | null;
   main_id?: string | null;
+  bnet_character_id?: number | string | null;
+  bnet_guild_rank?: number | null;
+  bnet_level?: number | null;
   note: string | null;
   created_at: string;
 }
@@ -191,12 +197,21 @@ function mapDbRaider(row: DbRaiderRow): Raider {
   return {
     id: row.id,
     name: row.name,
+    ...(row.alias ? { alias: row.alias } : {}),
     classId: row.class_id as WowClassId,
     specId: row.spec_id,
     onyAttuned: Boolean(row.ony_attuned),
+    isNonRaider: Boolean(row.is_non_raider),
     ...(row.flex_spec_id ? { flexSpecId: row.flex_spec_id } : {}),
     ...(flexSizes && flexSizes.length > 0 ? { flexInSizes: flexSizes } : {}),
     ...(row.main_id ? { mainId: row.main_id } : {}),
+    ...(row.bnet_character_id !== null && row.bnet_character_id !== undefined
+      ? { bnetCharacterId: Number(row.bnet_character_id) }
+      : {}),
+    ...(typeof row.bnet_guild_rank === 'number'
+      ? { bnetGuildRank: row.bnet_guild_rank }
+      : {}),
+    ...(typeof row.bnet_level === 'number' ? { bnetLevel: row.bnet_level } : {}),
     ...(row.note ? { note: row.note } : {}),
   };
 }
@@ -1119,4 +1134,23 @@ export async function rpcRevokeGuildSyncToken(
     p_passcode: passcode,
   });
   if (error) throw toError(error);
+}
+
+export async function rpcGetGuildBnetAccountGroups(
+  guildId: string = DEFAULT_GUILD_ID,
+): Promise<BnetAccountGroup[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client.rpc('get_guild_bnet_account_groups', {
+    p_guild_id: guildId,
+  });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Array<{ group_key?: string; character_ids?: Array<number | string> }>)
+    .map((g) => ({
+      group_key: String(g.group_key ?? ''),
+      character_ids: Array.isArray(g.character_ids)
+        ? g.character_ids.map((id) => Number(id)).filter((n) => Number.isFinite(n))
+        : [],
+    }))
+    .filter((g) => g.group_key && g.character_ids.length >= 2);
 }

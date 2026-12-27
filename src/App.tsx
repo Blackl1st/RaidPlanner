@@ -54,6 +54,7 @@ import {
   rpcDeleteRaidHistory,
   rpcDeleteRaidPreset,
   rpcGenerateGuildSyncToken,
+  rpcGetGuildBnetAccountGroups,
   rpcGetMyBnetGuildStatus,
   rpcHasDiscordWebhook,
   rpcHasGuildSyncToken,
@@ -78,6 +79,7 @@ import {
 } from './lib/supabaseSync';
 import type {
   AuthMode,
+  BnetAccountGroup,
   BnetGuildStatus,
   BnetRosterSyncResult,
   DragPayload,
@@ -346,6 +348,7 @@ function GuildPlannerWorkspace({
   const [hasDiscordWebhook, setHasDiscordWebhook] = useState(false);
   const [hasSyncToken, setHasSyncToken] = useState(false);
   const [syncTokenCreatedAt, setSyncTokenCreatedAt] = useState<string | null>(null);
+  const [bnetAccountGroups, setBnetAccountGroups] = useState<BnetAccountGroup[]>([]);
 
   const [showImportExport, setShowImportExport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
@@ -469,6 +472,9 @@ function GuildPlannerWorkspace({
           setSyncError(null);
           setSyncStatus('synced');
         }
+        void rpcGetGuildBnetAccountGroups(guildId).then((groups) => {
+          setBnetAccountGroups(groups);
+        });
       } catch (err) {
         setSyncStatus('error');
         setSyncError(err instanceof Error ? err.message : 'Failed to load cloud plan');
@@ -544,6 +550,9 @@ function GuildPlannerWorkspace({
         setHasSyncToken(info.configured);
         setSyncTokenCreatedAt(info.createdAt);
       }
+    });
+    void rpcGetGuildBnetAccountGroups(guildId).then((groups) => {
+      if (!cancelled) setBnetAccountGroups(groups);
     });
 
     return () => {
@@ -1345,7 +1354,15 @@ function GuildPlannerWorkspace({
     updates: Partial<
       Pick<
         Raider,
-        'name' | 'classId' | 'specId' | 'flexSpecId' | 'flexInSizes' | 'onyAttuned' | 'mainId'
+        | 'name'
+        | 'alias'
+        | 'classId'
+        | 'specId'
+        | 'flexSpecId'
+        | 'flexInSizes'
+        | 'onyAttuned'
+        | 'isNonRaider'
+        | 'mainId'
       >
     >,
   ) => {
@@ -1362,6 +1379,41 @@ function GuildPlannerWorkspace({
         officerPasscode,
         officerName,
         updated,
+      ),
+    );
+  };
+
+  const handleSetMainForBnetGroup = (
+    mainRaiderId: string,
+    groupCharIds: number[],
+  ) => {
+    if (!canEdit) return;
+    const charIdSet = new Set(groupCharIds);
+    const affected: Raider[] = [];
+    const nextRaiders = raiders.map((r) => {
+      if (r.id === mainRaiderId) {
+        if (!r.mainId) return r;
+        const updated = { ...r, mainId: undefined };
+        affected.push(updated);
+        return updated;
+      }
+      if (r.bnetCharacterId !== undefined && charIdSet.has(r.bnetCharacterId)) {
+        if (r.mainId === mainRaiderId) return r;
+        const updated = { ...r, mainId: mainRaiderId };
+        affected.push(updated);
+        return updated;
+      }
+      return r;
+    });
+    if (affected.length === 0) return;
+    setRaiders(nextRaiders);
+    void runCloudWrite(() =>
+      rpcUpsertRaidersBulk(
+        guildId,
+        activePreset.id,
+        officerPasscode,
+        effectiveOfficerName,
+        affected,
       ),
     );
   };
@@ -2436,9 +2488,12 @@ function GuildPlannerWorkspace({
             raiders={raiders}
             raidSize={raidSize}
             readOnly={!canEdit}
+            bnetRankLabels={guildProfile.bnetRankLabels}
+            bnetAccountGroups={bnetAccountGroups}
             onAddRaider={handleAddRaider}
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
+            onSetMainForBnetGroup={handleSetMainForBnetGroup}
             onDeleteRaider={handleDeleteRaider}
             onSwitchToDraft={() => setActiveTab('draft')}
           />
@@ -2467,7 +2522,7 @@ function GuildPlannerWorkspace({
       ) : (
         <main className="mx-auto grid w-full max-w-[1720px] flex-1 grid-cols-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           <RosterSidebar
-            raiders={raiders}
+            raiders={raiders.filter((r) => !r.isNonRaider)}
             raidSize={raidSize}
             readOnly={!canEdit}
             hideDraftAssignments={draftHiddenForViewer}

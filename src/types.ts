@@ -56,6 +56,8 @@ export interface RaidBuffDefinition {
 export interface Raider {
   id: string;
   name: string;
+  /** Optional player nickname / alias (e.g. "Jon" for "Black List") */
+  alias?: string;
   classId: WowClassId;
   /** Primary / default spec ID */
   specId: string;
@@ -65,9 +67,20 @@ export interface Raider {
   flexInSizes?: RaidSize[];
   /** Whether the raider holds the Drakefire Amulet for Onyxia's Lair (40-man) */
   onyAttuned?: boolean;
+  /** When true, hidden from the Raid Draft sidebar pool (social/bank/non-raiding alt) */
+  isNonRaider?: boolean;
   /** Optional ID of this character's Main raider if this entry is an alt */
   mainId?: string;
+  /** Linked Battle.net Forever character metadata (read-only from Blizzard roster sync) */
+  bnetCharacterId?: number;
+  bnetGuildRank?: number;
+  bnetLevel?: number;
   note?: string;
+}
+
+export interface BnetAccountGroup {
+  group_key: string;
+  character_ids: number[];
 }
 
 export interface RaidGroup {
