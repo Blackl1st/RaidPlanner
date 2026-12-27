@@ -143,7 +143,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse({ error: 'Failed to load Battle.net-configured guilds.' }, 500);
       }
 
-      const selfUrl = new URL(req.url).toString();
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim().replace(/\/+$/, '') ?? '';
+      const selfUrl = supabaseUrl
+        ? `${supabaseUrl}/functions/v1/bnet-sync-roster`
+        : new URL(req.url).toString();
       const results: Array<{ guild_id: string; ok: boolean; status: number; summary?: unknown; error?: string }> = [];
 
       for (const g of (guilds ?? []) as Array<{
