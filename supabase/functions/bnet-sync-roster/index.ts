@@ -1,3 +1,4 @@
+import { type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import {
   type BlizzardGuildRosterResponse,
   type BnetRegion,
@@ -27,6 +28,7 @@ interface SyncRosterRequestBody {
   guild_slug?: unknown;
   region?: unknown;
   namespace?: unknown;
+  sync_professions_only?: unknown;
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -77,6 +79,401 @@ interface ExistingRaiderRow {
 
 const UPSERT_CHUNK_SIZE = 250;
 const SELECT_PAGE_SIZE = 1000;
+const PROFESSION_FETCH_CONCURRENCY = 8;
+const MAX_PROFESSION_TARGETS = 120;
+
+interface ProfessionTarget {
+  bnet_character_id: number;
+  character_slug: string;
+  character_name: string;
+}
+
+interface KnownRecipeEntry {
+  id: number;
+  name: string;
+}
+
+interface CharacterProfessionRow {
+  guild_id: string;
+  bnet_character_id: number;
+  character_slug: string;
+  character_name: string;
+  profession_id: number;
+  profession_name: string;
+  is_primary: boolean;
+  skill_points: number;
+  max_skill_points: number;
+  known_recipes: KnownRecipeEntry[];
+  synced_at: string;
+}
+
+interface ParseProfessionsContext {
+  guildId: string;
+  bnetCharacterId: number;
+  characterSlug: string;
+  characterName: string;
+  syncedAt: string;
+}
+
+interface BlizzardProfessionRecipe {
+  id?: unknown;
+  name?: unknown;
+}
+
+interface BlizzardProfessionTier {
+  skill_points?: unknown;
+  max_skill_points?: unknown;
+  known_recipes?: unknown;
+}
+
+interface BlizzardProfessionEntry {
+  profession?: {
+    id?: unknown;
+    name?: unknown;
+  };
+  tiers?: unknown;
+}
+
+interface BlizzardProfessionsResponse {
+  primaries?: unknown;
+  secondaries?: unknown;
+}
+
+function parseBlizzardProfessionsResponse(
+  raw: unknown,
+  ctx: ParseProfessionsContext,
+): CharacterProfessionRow[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const data = raw as BlizzardProfessionsResponse;
+
+  const groups: Array<{ entries: unknown; isPrimary: boolean }> = [
+    { entries: data.primaries, isPrimary: true },
+    { entries: data.secondaries, isPrimary: false },
+  ];
+
+  const byProfessionId = new Map<number, CharacterProfessionRow>();
+
+  for (const group of groups) {
+    if (!Array.isArray(group.entries)) continue;
+    for (const rawEntry of group.entries) {
+      if (!rawEntry || typeof rawEntry !== 'object') continue;
+      const entry = rawEntry as BlizzardProfessionEntry;
+      const prof = entry.profession;
+      if (!prof || typeof prof !== 'object') continue;
+
+      const professionId =
+        typeof prof.id === 'number' && Number.isSafeInteger(prof.id) && prof.id > 0
+          ? prof.id
+          : null;
+      const professionName = typeof prof.name === 'string' ? prof.name.trim() : '';
+      if (professionId === null || !professionName) continue;
+
+      let bestSkill = -1;
+      let bestMaxSkill = 0;
+      const recipeMap = new Map<string, KnownRecipeEntry>();
+
+      if (Array.isArray(entry.tiers)) {
+        for (const rawTier of entry.tiers) {
+          if (!rawTier || typeof rawTier !== 'object') continue;
+          const tier = rawTier as BlizzardProfessionTier;
+
+          const skillPoints =
+            typeof tier.skill_points === 'number' && Number.isFinite(tier.skill_points)
+              ? Math.max(0, Math.floor(tier.skill_points))
+              : 0;
+          const maxSkillPoints =
+            typeof tier.max_skill_points === 'number' && Number.isFinite(tier.max_skill_points)
+              ? Math.max(0, Math.floor(tier.max_skill_points))
+              : 0;
+
+          if (skillPoints > bestSkill) {
+            bestSkill = skillPoints;
+            bestMaxSkill = maxSkillPoints;
+          }
+
+          if (Array.isArray(tier.known_recipes)) {
+            for (const rawRecipe of tier.known_recipes) {
+              if (!rawRecipe || typeof rawRecipe !== 'object') continue;
+              const recipe = rawRecipe as BlizzardProfessionRecipe;
+              const recipeName = typeof recipe.name === 'string' ? recipe.name.trim() : '';
+              if (!recipeName) continue;
+
+              const hasValidId =
+                typeof recipe.id === 'number' &&
+                Number.isSafeInteger(recipe.id) &&
+                recipe.id > 0;
+              const recipeId = hasValidId ? (recipe.id as number) : 0;
+              const dedupKey = hasValidId
+                ? `id:${recipeId}`
+                : `name:${recipeName.toLowerCase()}`;
+
+              if (!recipeMap.has(dedupKey)) {
+                recipeMap.set(dedupKey, { id: recipeId, name: recipeName });
+              }
+            }
+          }
+        }
+      }
+
+      const knownRecipes = Array.from(recipeMap.values()).sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+
+      byProfessionId.set(professionId, {
+        guild_id: ctx.guildId,
+        bnet_character_id: ctx.bnetCharacterId,
+        character_slug: ctx.characterSlug,
+        character_name: ctx.characterName,
+        profession_id: professionId,
+        profession_name: professionName,
+        is_primary: group.isPrimary,
+        skill_points: bestSkill >= 0 ? bestSkill : 0,
+        max_skill_points: bestMaxSkill,
+        known_recipes: knownRecipes,
+        synced_at: ctx.syncedAt,
+      });
+    }
+  }
+
+  return Array.from(byProfessionId.values());
+}
+
+async function loadProfessionTargets(
+  serviceClient: SupabaseClient,
+  guildId: string,
+  importRanks: number[],
+  minLevel: number,
+): Promise<ProfessionTarget[]> {
+  const rankSet = new Set<number>(
+    importRanks.map((r) => Number(r)).filter((r) => Number.isFinite(r)).map((r) => Math.floor(r)),
+  );
+
+  const raiderCharIds = new Set<number>();
+  const raiderSlugs = new Set<string>();
+
+  for (let offset = 0; ; offset += SELECT_PAGE_SIZE) {
+    const { data: raiderPage, error: raiderErr } = await serviceClient
+      .from('raiders')
+      .select('bnet_character_id, bnet_character_slug')
+      .eq('guild_id', guildId)
+      .eq('is_non_raider', false)
+      .range(offset, offset + SELECT_PAGE_SIZE - 1);
+
+    if (raiderErr) {
+      throw new Error(`Failed to load raiders for professions sync: ${raiderErr.message}`);
+    }
+
+    const rows = (raiderPage ?? []) as Array<{
+      bnet_character_id: number | null;
+      bnet_character_slug: string | null;
+    }>;
+
+    for (const row of rows) {
+      if (row.bnet_character_id !== null && Number.isFinite(Number(row.bnet_character_id))) {
+        raiderCharIds.add(Number(row.bnet_character_id));
+      }
+      if (typeof row.bnet_character_slug === 'string') {
+        const slug = row.bnet_character_slug.trim().toLowerCase();
+        if (slug) raiderSlugs.add(slug);
+      }
+    }
+
+    if (rows.length < SELECT_PAGE_SIZE) break;
+  }
+
+  const raiderTargets = new Map<string, ProfessionTarget>();
+  const filterTargets = new Map<string, ProfessionTarget>();
+
+  for (let offset = 0; ; offset += SELECT_PAGE_SIZE) {
+    const { data: rosterPage, error: rosterErr } = await serviceClient
+      .from('bnet_guild_roster')
+      .select('bnet_character_id, character_slug, display_name, level, guild_rank')
+      .eq('guild_id', guildId)
+      .eq('in_guild', true)
+      .range(offset, offset + SELECT_PAGE_SIZE - 1);
+
+    if (rosterErr) {
+      throw new Error(`Failed to load guild roster for professions sync: ${rosterErr.message}`);
+    }
+
+    const rows = (rosterPage ?? []) as Array<{
+      bnet_character_id: number;
+      character_slug: string;
+      display_name: string;
+      level: number;
+      guild_rank: number;
+    }>;
+
+    for (const row of rows) {
+      const slug = typeof row.character_slug === 'string' ? row.character_slug.trim().toLowerCase() : '';
+      if (!slug) continue;
+
+      const charId = Number(row.bnet_character_id);
+      const safeCharId = Number.isFinite(charId) ? charId : 0;
+      const charName = typeof row.display_name === 'string' && row.display_name.trim()
+        ? row.display_name.trim()
+        : slug;
+
+      const isRaider = raiderSlugs.has(slug) || (safeCharId > 0 && raiderCharIds.has(safeCharId));
+      const matchesFilter = Number(row.level) >= minLevel && rankSet.has(Number(row.guild_rank));
+
+      if (isRaider) {
+        if (!raiderTargets.has(slug)) {
+          raiderTargets.set(slug, {
+            bnet_character_id: safeCharId,
+            character_slug: slug,
+            character_name: charName,
+          });
+        }
+      } else if (matchesFilter && !raiderTargets.has(slug) && !filterTargets.has(slug)) {
+        filterTargets.set(slug, {
+          bnet_character_id: safeCharId,
+          character_slug: slug,
+          character_name: charName,
+        });
+      }
+    }
+
+    if (rows.length < SELECT_PAGE_SIZE) break;
+  }
+
+  return [...raiderTargets.values(), ...filterTargets.values()].slice(0, MAX_PROFESSION_TARGETS);
+}
+
+async function syncCharacterProfessions({
+  serviceClient,
+  guildId,
+  region,
+  namespace,
+  appToken,
+  targets,
+  syncedAt = new Date().toISOString(),
+}: {
+  serviceClient: SupabaseClient;
+  guildId: string;
+  region: BnetRegion;
+  namespace: string;
+  appToken: string;
+  targets: ProfessionTarget[];
+  syncedAt?: string;
+}): Promise<{ characters_checked: number; professions_synced: number }> {
+  const uniqueMap = new Map<string, ProfessionTarget>();
+  for (const target of targets) {
+    const slug = target.character_slug.trim().toLowerCase();
+    if (!slug || uniqueMap.has(slug)) continue;
+    uniqueMap.set(slug, {
+      bnet_character_id: target.bnet_character_id,
+      character_slug: slug,
+      character_name: target.character_name,
+    });
+  }
+
+  const uniqueTargets = Array.from(uniqueMap.values());
+  let charactersChecked = 0;
+  let professionsSynced = 0;
+
+  for (const batch of chunkArray(uniqueTargets, PROFESSION_FETCH_CONCURRENCY)) {
+    const results = await Promise.all(
+      batch.map(async (target) => {
+        const url = `https://${region}.api.blizzard.com/profile/wow/character/${encodeURIComponent(
+          target.character_slug,
+        )}/professions?namespace=${encodeURIComponent(namespace)}&locale=en_US`;
+
+        let res: Response;
+        try {
+          res = await fetch(url, {
+            headers: { Authorization: `Bearer ${appToken}` },
+          });
+        } catch {
+          return { checked: false, synced: 0 };
+        }
+
+        if (!res.ok) {
+          return { checked: false, synced: 0 };
+        }
+
+        let payload: unknown;
+        try {
+          payload = await res.json();
+        } catch {
+          return { checked: false, synced: 0 };
+        }
+
+        const rows = parseBlizzardProfessionsResponse(payload, {
+          guildId,
+          bnetCharacterId: target.bnet_character_id,
+          characterSlug: target.character_slug,
+          characterName: target.character_name,
+          syncedAt,
+        });
+
+        const hasProfessionArrays =
+          payload !== null &&
+          typeof payload === 'object' &&
+          (Array.isArray((payload as BlizzardProfessionsResponse).primaries) ||
+            Array.isArray((payload as BlizzardProfessionsResponse).secondaries));
+
+        if (rows.length > 0) {
+          const { error: upsertErr } = await serviceClient
+            .from('bnet_character_professions')
+            .upsert(rows, { onConflict: 'guild_id,character_slug,profession_id' });
+
+          if (upsertErr) {
+            console.error(
+              `bnet-sync-roster professions upsert error (${target.character_slug}):`,
+              upsertErr,
+            );
+            return { checked: true, synced: 0 };
+          }
+
+          const keepIds = rows.map((r) => r.profession_id).join(',');
+          const { error: deleteErr } = await serviceClient
+            .from('bnet_character_professions')
+            .delete()
+            .eq('guild_id', guildId)
+            .eq('character_slug', target.character_slug)
+            .not('profession_id', 'in', `(${keepIds})`);
+
+          if (deleteErr) {
+            console.error(
+              `bnet-sync-roster stale professions cleanup error (${target.character_slug}):`,
+              deleteErr,
+            );
+          }
+
+          return { checked: true, synced: rows.length };
+        }
+
+        if (hasProfessionArrays) {
+          const { error: deleteErr } = await serviceClient
+            .from('bnet_character_professions')
+            .delete()
+            .eq('guild_id', guildId)
+            .eq('character_slug', target.character_slug);
+
+          if (deleteErr) {
+            console.error(
+              `bnet-sync-roster empty professions cleanup error (${target.character_slug}):`,
+              deleteErr,
+            );
+          }
+        }
+
+        return { checked: true, synced: 0 };
+      }),
+    );
+
+    for (const r of results) {
+      if (r.checked) charactersChecked += 1;
+      professionsSynced += r.synced;
+    }
+  }
+
+  return {
+    characters_checked: charactersChecked,
+    professions_synced: professionsSynced,
+  };
+}
 
 function chunkArray<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -283,6 +680,36 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const guildNamespace =
       typeof guildRow.bnet_namespace === 'string' ? guildRow.bnet_namespace.trim() : '';
     const namespace = requestedNamespace || guildNamespace || defaultNamespaceForRegion(region);
+
+    if (body.sync_professions_only === true) {
+      const importRanks = Array.isArray(guildRow.bnet_import_ranks)
+        ? guildRow.bnet_import_ranks
+        : [0, 1, 3];
+      const minLevel =
+        typeof guildRow.bnet_min_level === 'number' && Number.isFinite(guildRow.bnet_min_level)
+          ? Math.max(1, Math.min(60, Math.floor(guildRow.bnet_min_level)))
+          : 60;
+
+      const appToken = await getBnetAppToken();
+      const syncedAt = new Date().toISOString();
+      const targets = await loadProfessionTargets(serviceClient, guildId, importRanks, minLevel);
+      const { characters_checked, professions_synced } = await syncCharacterProfessions({
+        serviceClient,
+        guildId,
+        region,
+        namespace,
+        appToken,
+        targets,
+        syncedAt,
+      });
+
+      return jsonResponse({
+        guild_id: guildId,
+        characters_checked,
+        professions_synced,
+        synced_at: syncedAt,
+      });
+    }
 
     const rawGuildSlug =
       typeof body.guild_slug === 'string' && body.guild_slug.trim().length > 0
@@ -499,6 +926,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let importedCount = 0;
     let linkedExistingCount = 0;
     let skippedUnmappedClass = 0;
+    let professionsCharactersChecked = 0;
+    let professionsSynced = 0;
 
     if (body.import_to_roster === true) {
       const targetPlanId =
@@ -732,6 +1161,29 @@ Deno.serve(async (req: Request): Promise<Response> => {
         console.error('bnet-sync-roster raid_plans touch error:', touchPlanError);
         return jsonResponse({ error: 'Failed to update raid plan timestamp.' }, 500);
       }
+
+      // Sync professions & known recipes best-effort so a hiccup never breaks roster sync
+      try {
+        const targets = await loadProfessionTargets(
+          serviceClient,
+          guildId,
+          Array.from(importRanks),
+          minLevel,
+        );
+        const profResult = await syncCharacterProfessions({
+          serviceClient,
+          guildId,
+          region,
+          namespace,
+          appToken,
+          targets,
+          syncedAt,
+        });
+        professionsCharactersChecked = profResult.characters_checked;
+        professionsSynced = profResult.professions_synced;
+      } catch (profErr) {
+        console.error('bnet-sync-roster professions sync error:', profErr);
+      }
     }
 
     return jsonResponse({
@@ -743,6 +1195,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       imported_count: importedCount,
       linked_existing_count: linkedExistingCount,
       skipped_unmapped_class: skippedUnmappedClass,
+      professions_characters_checked: professionsCharactersChecked,
+      professions_synced: professionsSynced,
       synced_at: syncedAt,
       rank_counts: rankCounts,
     });

@@ -23,6 +23,11 @@ import {
   WOW_CLASSES,
 } from '../data/wowForever';
 import {
+  fetchCharacterProfessions,
+  getProfessionShortName,
+  invokeSyncGuildProfessions,
+} from '../lib/professionsApi';
+import {
   fetchBlpBalances,
   fetchLootAwards,
   fetchRaidAttendance,
@@ -33,6 +38,7 @@ import {
 import type {
   BlpBalance,
   BnetAccountGroup,
+  CharacterProfession,
   LootAward,
   RaidAttendanceSnapshot,
   Raider,
@@ -48,10 +54,20 @@ import {
 } from '../utils/raidAttendance';
 import { parseBulkRaiders } from '../utils/raidHelpers';
 import { CharacterProfileModal } from './CharacterProfileModal';
+import { GuildRecipesPanel } from './GuildRecipesPanel';
 import { RaidAttendancePanel } from './RaidAttendancePanel';
 import { RoleIcon } from './RoleIcon';
 
 const RAID_SIZES: RaidSize[] = [10, 20, 40];
+
+function toSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
 
 type SortKey = 'name' | 'class' | 'role' | 'rank' | 'status';
 type StatusFilter = 'raiders' | 'nonraiders' | 'all';
@@ -112,16 +128,22 @@ export function RosterOverviewTab({
   onDeleteRaider,
   onSwitchToDraft,
 }: RosterOverviewTabProps) {
-  const [subTab, setSubTab] = useState<'members' | 'attendance'>(() => {
+  const [subTab, setSubTab] = useState<'members' | 'attendance' | 'recipes'>(() => {
     if (typeof window === 'undefined') return 'members';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
-    return tab === 'attendance' ? 'attendance' : 'members';
+    if (tab === 'attendance') return 'attendance';
+    if (tab === 'recipes') return 'recipes';
+    return 'members';
   });
   const [search, setSearch] = useState('');
   const [awards, setAwards] = useState<LootAward[]>([]);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [attendanceSnapshots, setAttendanceSnapshots] = useState<RaidAttendanceSnapshot[]>([]);
   const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
+  const [professions, setProfessions] = useState<CharacterProfession[]>([]);
+  const [syncingProfessions, setSyncingProfessions] = useState(false);
+  const [profSyncMessage, setProfSyncMessage] = useState<string | null>(null);
+  const [profSyncError, setProfSyncError] = useState<string | null>(null);
   const [selectedProfileRaider, setSelectedProfileRaider] = useState<Raider | null>(null);
   const [blpDraft, setBlpDraft] = useState('0');
   const [blpReasonDraft, setBlpReasonDraft] = useState('');
@@ -134,7 +156,10 @@ export function RosterOverviewTab({
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (url.searchParams.has('code') || url.searchParams.has('error')) return;
-    url.searchParams.set('tab', subTab === 'attendance' ? 'attendance' : 'roster');
+    url.searchParams.set(
+      'tab',
+      subTab === 'attendance' ? 'attendance' : subTab === 'recipes' ? 'recipes' : 'roster',
+    );
     url.searchParams.delete('week');
     const next = `${url.pathname}${url.search}${url.hash}`;
     const curr = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -151,13 +176,15 @@ export function RosterOverviewTab({
       fetchBlpBalances(guildId),
       fetchRaidAttendance(guildId),
       fetchSrWeeks(guildId).catch(() => ({ weeks: [] as SrWeek[], schemaMissing: false })),
+      fetchCharacterProfessions(guildId).catch(() => [] as CharacterProfession[]),
     ])
-      .then(([nextAwards, nextBlp, nextAttendance, nextWeeks]) => {
+      .then(([nextAwards, nextBlp, nextAttendance, nextWeeks, nextProfessions]) => {
         if (cancelled) return;
         setAwards(nextAwards);
         setBlpBalances(nextBlp);
         setAttendanceSnapshots(nextAttendance);
         setSrWeeks(nextWeeks.weeks);
+        setProfessions(nextProfessions);
       })
       .catch(() => {
         // Silently degrade if loot/BLP/attendance tables aren't configured yet
@@ -175,13 +202,112 @@ export function RosterOverviewTab({
     [attendanceSnapshots],
   );
 
-  const toSlug = (raw: string) =>
-    raw
-      .trim()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]/g, '');
+  const uniqueRecipeCount = useMemo(() => {
+    const keys = new Set<string>();
+    for (const p of professions) {
+      for (const r of p.knownRecipes) {
+        keys.add(r.id > 0 ? `id:${r.id}` : `name:${r.name.trim().toLowerCase()}`);
+      }
+    }
+    return keys.size;
+  }, [professions]);
+
+  const availableProfessions = useMemo(() => {
+    const names = new Set<string>();
+    for (const p of professions) {
+      if (p.isPrimary && p.professionName.trim()) {
+        names.add(p.professionName.trim());
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [professions]);
+
+  const getProfessionsForRaider = (r: Raider): CharacterProfession[] => {
+    const slug = toSlug(r.name);
+    const hasCharId = r.bnetCharacterId !== undefined && Number(r.bnetCharacterId) > 0;
+    return professions
+      .filter((p) => {
+        if (
+          hasCharId &&
+          p.bnetCharacterId > 0 &&
+          Number(p.bnetCharacterId) === Number(r.bnetCharacterId)
+        ) {
+          return true;
+        }
+        const pSlug = p.characterSlug ? toSlug(p.characterSlug) : toSlug(p.characterName);
+        return pSlug === slug;
+      })
+      .sort((a, b) => {
+        if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+        return a.professionName.localeCompare(b.professionName);
+      });
+  };
+
+  const professionsByRaiderId = useMemo(() => {
+    const map = new Map<string, CharacterProfession[]>();
+    const byCharId = new Map<number, CharacterProfession[]>();
+    const bySlug = new Map<string, CharacterProfession[]>();
+    for (const p of professions) {
+      if (p.bnetCharacterId > 0) {
+        const list = byCharId.get(Number(p.bnetCharacterId)) ?? [];
+        list.push(p);
+        byCharId.set(Number(p.bnetCharacterId), list);
+      }
+      const pSlug = p.characterSlug ? toSlug(p.characterSlug) : toSlug(p.characterName);
+      if (pSlug) {
+        const list = bySlug.get(pSlug) ?? [];
+        list.push(p);
+        bySlug.set(pSlug, list);
+      }
+    }
+    for (const r of raiders) {
+      const matched = new Map<number, CharacterProfession>();
+      const hasCharId = r.bnetCharacterId !== undefined && Number(r.bnetCharacterId) > 0;
+      if (hasCharId) {
+        for (const p of byCharId.get(Number(r.bnetCharacterId)) ?? []) {
+          matched.set(p.professionId, p);
+        }
+      }
+      const rSlug = toSlug(r.name);
+      if (rSlug) {
+        for (const p of bySlug.get(rSlug) ?? []) {
+          if (!matched.has(p.professionId)) matched.set(p.professionId, p);
+        }
+      }
+      const sorted = Array.from(matched.values()).sort((a, b) => {
+        if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+        return a.professionName.localeCompare(b.professionName);
+      });
+      if (sorted.length > 0) map.set(r.id, sorted);
+    }
+    return map;
+  }, [professions, raiders]);
+
+  const handleSyncProfessions = async () => {
+    if (!guildId) return;
+    setSyncingProfessions(true);
+    setProfSyncMessage(null);
+    setProfSyncError(null);
+    try {
+      const res = await invokeSyncGuildProfessions({
+        guildId,
+        passcode: officerPasscode,
+      });
+      const refreshed = await fetchCharacterProfessions(guildId).catch(
+        () => [] as CharacterProfession[],
+      );
+      setProfessions(refreshed);
+      setProfSyncMessage(
+        `Synced ${res.professions_synced} profession${res.professions_synced === 1 ? '' : 's'} across ${res.characters_checked} character${res.characters_checked === 1 ? '' : 's'}.`,
+      );
+    } catch (err) {
+      setProfSyncError(
+        err instanceof Error ? err.message : 'Failed to sync guild professions.',
+      );
+    } finally {
+      setSyncingProfessions(false);
+    }
+  };
 
   const getAwardsForRaider = (r: Raider): LootAward[] => {
     const slug = toSlug(r.name);
@@ -283,6 +409,7 @@ export function RosterOverviewTab({
   };
   const [roleFilter, setRoleFilter] = useState<RaidRole | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [professionFilter, setProfessionFilter] = useState<string>('all');
   const [onyOnlyFilter, setOnyOnlyFilter] = useState<boolean>(false);
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -367,6 +494,13 @@ export function RosterOverviewTab({
       if (onyOnlyFilter && !r.onyAttuned) return false;
       const role = getRaiderRole(r, raidSize);
       if (roleFilter !== 'all' && role !== roleFilter) return false;
+      if (professionFilter !== 'all') {
+        const raiderProfs = professionsByRaiderId.get(r.id) ?? [];
+        const hasProf = raiderProfs.some(
+          (p) => p.isPrimary && p.professionName === professionFilter,
+        );
+        if (!hasProf) return false;
+      }
       if (q) {
         const clsName = WOW_CLASSES[r.classId]?.name.toLowerCase() ?? '';
         const specName = getEffectiveSpecDef(r, raidSize).name.toLowerCase();
@@ -410,6 +544,8 @@ export function RosterOverviewTab({
   }, [
     bnetRankLabels,
     onyOnlyFilter,
+    professionFilter,
+    professionsByRaiderId,
     raidSize,
     raiderById,
     raiders,
@@ -527,6 +663,22 @@ export function RosterOverviewTab({
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('recipes')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'recipes'
+                ? 'bg-amber-600 text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Recipes
+            {uniqueRecipeCount > 0 && (
+              <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px] tabular-nums">
+                {uniqueRecipeCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -535,6 +687,17 @@ export function RosterOverviewTab({
           snapshots={attendanceSnapshots}
           weeks={srWeeks}
           raiders={raiders}
+        />
+      ) : subTab === 'recipes' ? (
+        <GuildRecipesPanel
+          professions={professions}
+          raiders={raiders}
+          canEdit={!readOnly}
+          syncing={syncingProfessions}
+          syncMessage={profSyncMessage}
+          syncError={profSyncError}
+          onSyncProfessions={handleSyncProfessions}
+          onSelectRaider={openCharacterProfile}
         />
       ) : (
       <>
@@ -824,6 +987,21 @@ export function RosterOverviewTab({
           >
             Ony Attuned ✓
           </button>
+
+          <select
+            value={professionFilter}
+            onChange={(e) => setProfessionFilter(e.target.value)}
+            style={{ colorScheme: 'dark' }}
+            className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+            aria-label="Filter by profession"
+          >
+            <option value="all">All Professions</option>
+            {availableProfessions.map((profName) => (
+              <option key={profName} value={profName}>
+                {profName}
+              </option>
+            ))}
+          </select>
         </div>
 
         <span className="text-[11px] text-[#949ba4] tabular-nums">
@@ -865,6 +1043,7 @@ export function RosterOverviewTab({
               </th>
               <th className="px-2 py-2.5">Flex Spec &amp; Sizes</th>
               <th className="px-2 py-2.5">Main / Alt (BNet)</th>
+              <th className="px-2 py-2.5">Professions</th>
               <th className="px-2 py-2.5 text-center">Ony</th>
               <th className="px-2 py-2.5 text-center">
                 <button
@@ -1136,6 +1315,31 @@ export function RosterOverviewTab({
                     </div>
                   </td>
 
+                  {/* Professions */}
+                  <td className="px-2 py-2">
+                    {(() => {
+                      const primaryProfs = (professionsByRaiderId.get(r.id) ?? []).filter(
+                        (p) => p.isPrimary,
+                      );
+                      if (primaryProfs.length === 0) {
+                        return <span className="text-[11px] text-[#7c828d]">—</span>;
+                      }
+                      return (
+                        <div className="flex flex-wrap items-center gap-1">
+                          {primaryProfs.map((p) => (
+                            <span
+                              key={p.professionId}
+                              title={`${p.professionName} ${p.skillPoints}/${p.maxSkillPoints} · ${p.knownRecipes.length} recipe${p.knownRecipes.length === 1 ? '' : 's'}`}
+                              className="whitespace-nowrap rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#dbdee1] tabular-nums"
+                            >
+                              {getProfessionShortName(p.professionName)} {p.skillPoints}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </td>
+
                   {/* Onyxia Attuned */}
                   <td className="px-2 py-2 text-center">
                     <button
@@ -1194,7 +1398,7 @@ export function RosterOverviewTab({
             {filteredRaiders.length === 0 && (
               <tr>
                 <td
-                  colSpan={readOnly ? 7 : 8}
+                  colSpan={readOnly ? 8 : 9}
                   className="px-4 py-10 text-center text-xs text-[#949ba4]"
                 >
                   No characters match your current filters.
@@ -1226,6 +1430,7 @@ export function RosterOverviewTab({
                 totalAwardsCount: profileAwards.length,
               }}
               awards={profileAwards}
+              professions={getProfessionsForRaider(selectedProfileRaider)}
               canEdit={!readOnly}
               blpDraft={blpDraft}
               blpReasonDraft={blpReasonDraft}

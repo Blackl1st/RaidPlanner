@@ -368,7 +368,7 @@ function GuildPlannerWorkspace({
     ) {
       return 'loot';
     }
-    if (tab === 'roster' || tab === 'attendance') return 'roster';
+    if (tab === 'roster' || tab === 'attendance' || tab === 'recipes') return 'roster';
     if (tab === 'draft') return 'draft';
     if (tab === 'logs') return 'logs';
     return 'overview';
@@ -389,7 +389,7 @@ function GuildPlannerWorkspace({
       url.searchParams.set('tab', 'draft');
       url.searchParams.delete('week');
     } else if (activeTab === 'roster') {
-      if (currentTab !== 'attendance') {
+      if (currentTab !== 'attendance' && currentTab !== 'recipes') {
         url.searchParams.set('tab', 'roster');
       }
       url.searchParams.delete('week');

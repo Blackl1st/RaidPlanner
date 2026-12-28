@@ -1,10 +1,26 @@
-import { Award, ExternalLink, Plus, Trash2, X } from 'lucide-react';
+import {
+  Award,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Hammer,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
   FOREVER_RAID_LOOT_CATALOG,
   normalizeSlotCategory,
 } from '../data/foreverLootCatalog';
 import { WOW_CLASSES } from '../data/wowForever';
-import type { LootAward, LootCategory, WowClassId } from '../types';
+import type {
+  CharacterProfession,
+  LootAward,
+  LootCategory,
+  WowClassId,
+} from '../types';
 
 export interface CharacterProfileModalData {
   name: string;
@@ -19,6 +35,7 @@ export interface CharacterProfileModalData {
 interface CharacterProfileModalProps {
   character: CharacterProfileModalData;
   awards: LootAward[];
+  professions?: CharacterProfession[];
   canEdit: boolean;
   blpDraft: string;
   blpReasonDraft: string;
@@ -96,6 +113,7 @@ function formatFullDate(iso: string | null | undefined): string {
 export function CharacterProfileModal({
   character,
   awards,
+  professions,
   canEdit,
   blpDraft,
   blpReasonDraft,
@@ -113,6 +131,44 @@ export function CharacterProfileModal({
   onOpenLogLoot,
   onClose,
 }: CharacterProfileModalProps) {
+  const [expandedProfessionId, setExpandedProfessionId] = useState<number | null>(
+    null,
+  );
+  const [recipeSearch, setRecipeSearch] = useState('');
+
+  const sortedProfessions = useMemo(() => {
+    if (!professions || professions.length === 0) return [];
+    return [...professions].sort((a, b) => {
+      if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+      return a.professionName.localeCompare(b.professionName);
+    });
+  }, [professions]);
+
+  const expandedProfession = useMemo(() => {
+    if (expandedProfessionId === null) return null;
+    return (
+      sortedProfessions.find((p) => p.professionId === expandedProfessionId) ??
+      null
+    );
+  }, [expandedProfessionId, sortedProfessions]);
+
+  const filteredExpandedRecipes = useMemo(() => {
+    if (!expandedProfession) return [];
+    const q = recipeSearch.trim().toLowerCase();
+    const list = [...expandedProfession.knownRecipes].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    if (!q) return list;
+    return list.filter((r) => r.name.toLowerCase().includes(q));
+  }, [expandedProfession, recipeSearch]);
+
+  const handleToggleProfession = (professionId: number) => {
+    setRecipeSearch('');
+    setExpandedProfessionId((prev) =>
+      prev === professionId ? null : professionId,
+    );
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
@@ -261,6 +317,136 @@ export function CharacterProfileModal({
           {modalSuccess && (
             <div className="rounded-md border border-[#22c55e]/40 bg-[#22c55e]/10 px-3 py-2 text-xs text-[#86efac]">
               {modalSuccess}
+            </div>
+          )}
+
+          {/* Professions & Known Recipes */}
+          {sortedProfessions.length > 0 && (
+            <div className="space-y-2 rounded-lg border border-[#3f4147] bg-[#2b2d31]/80 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#949ba4]">
+                  <Hammer size={12} />
+                  Professions &amp; Known Recipes
+                </h4>
+                <span className="text-[10px] text-[#7c828d]">
+                  Click a profession to search recipes
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {sortedProfessions.map((prof) => {
+                  const pct =
+                    prof.maxSkillPoints > 0
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (prof.skillPoints / prof.maxSkillPoints) * 100,
+                          ),
+                        )
+                      : 0;
+                  const isOpen =
+                    expandedProfession?.professionId === prof.professionId;
+                  const recipeCount = prof.knownRecipes.length;
+
+                  return (
+                    <button
+                      key={prof.professionId}
+                      type="button"
+                      onClick={() => handleToggleProfession(prof.professionId)}
+                      className={`flex flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
+                        isOpen
+                          ? 'border-[#5865f2] bg-[#1e1f22]'
+                          : 'border-[#3f4147] bg-[#1e1f22]/75 hover:border-[#5865f2]/60 hover:bg-[#1e1f22]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate text-xs font-semibold text-[#f2f3f5]">
+                            {prof.professionName}
+                          </span>
+                          {!prof.isPrimary && (
+                            <span className="shrink-0 rounded bg-[#2b2d31] px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-[#949ba4]">
+                              2nd
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="rounded-full border border-[#3f4147] bg-[#2b2d31] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
+                            {recipeCount}{' '}
+                            {recipeCount === 1 ? 'recipe' : 'recipes'}
+                          </span>
+                          {isOpen ? (
+                            <ChevronUp size={13} className="text-[#949ba4]" />
+                          ) : (
+                            <ChevronDown size={13} className="text-[#949ba4]" />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#2b2d31]">
+                          <div
+                            className={`h-full rounded-full ${
+                              pct >= 100 ? 'bg-[#23a559]' : 'bg-[#5865f2]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-[10px] font-medium tabular-nums text-[#949ba4]">
+                          {prof.skillPoints} / {prof.maxSkillPoints}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {expandedProfession && (
+                <div className="space-y-2 rounded-md border border-[#3f4147] bg-[#1e1f22] p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#f2f3f5]">
+                      {expandedProfession.professionName} Recipes (
+                      {filteredExpandedRecipes.length}
+                      {recipeSearch.trim()
+                        ? ` of ${expandedProfession.knownRecipes.length}`
+                        : ''}
+                      )
+                    </span>
+                    <div className="relative min-w-[160px] flex-1 max-w-[240px]">
+                      <Search
+                        size={12}
+                        className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#949ba4]"
+                      />
+                      <input
+                        type="text"
+                        value={recipeSearch}
+                        onChange={(e) => setRecipeSearch(e.target.value)}
+                        placeholder="Filter recipes..."
+                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] py-1 pl-7 pr-2 text-[11px] text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {filteredExpandedRecipes.length === 0 ? (
+                    <div className="py-3 text-center text-[11px] text-[#949ba4]">
+                      {expandedProfession.knownRecipes.length === 0
+                        ? 'No known recipes synced for this profession yet.'
+                        : 'No recipes match your filter.'}
+                    </div>
+                  ) : (
+                    <div className="flex max-h-44 flex-wrap gap-1 overflow-y-auto pr-1">
+                      {filteredExpandedRecipes.map((recipe) => (
+                        <span
+                          key={`${expandedProfession.professionId}-${recipe.id}-${recipe.name}`}
+                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[11px] text-[#dbdee1]"
+                        >
+                          {recipe.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

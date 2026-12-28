@@ -481,3 +481,22 @@ export interface RaidAttendanceSnapshot {
   recordedAt: string;
   source: string;
 }
+
+export interface KnownRecipe {
+  id: number;
+  name: string;
+}
+
+export interface CharacterProfession {
+  guildId: string;
+  bnetCharacterId: number;
+  characterSlug: string;
+  characterName: string;
+  professionId: number;
+  professionName: string;
+  isPrimary: boolean;
+  skillPoints: number;
+  maxSkillPoints: number;
+  knownRecipes: KnownRecipe[];
+  syncedAt: string;
+}
