@@ -935,7 +935,7 @@ export function NativeSoftResPanel({
                   onClick={async () => {
                     if (
                       !window.confirm(
-                        `Finalize ${activeWeek.label}?\n\n• Anyone who won an SR item resets to 0.\n• Anyone with 0 loot this week gets +${activeWeek.blpBonusAmount} Bonus Roll.\n• Anyone with MS/OS only stays unchanged.\n\nThis also locks the week.`,
+                        `Finalize ${activeWeek.label}?\n\n• Anyone who won an SR item (Hyjal) resets to 0.\n• Anyone who attended with 0 MS/SR Hyjal loot gets +${activeWeek.blpBonusAmount} Bonus Roll (OS doesn't block BLP).\n• Anyone with MS only stays unchanged.\n\nThis also locks the week.`,
                       )
                     ) {
                       return;
@@ -1197,7 +1197,7 @@ export function NativeSoftResPanel({
               {activeWeek.allowDoubleReserve ? 'Double-Res Allowed' : 'No Double-Res'}
             </span>
             <span className="rounded bg-purple-500/20 px-2 py-1 font-medium text-purple-200">
-              +{activeWeek.blpBonusAmount} Bonus Roll (0 loot week)
+              +{activeWeek.blpBonusAmount} Bonus Roll (0 MS/SR loot week)
             </span>
             {activeWeek.enabledRaids.map((rid) => {
               const found = FOREVER_RAID_LOOT_CATALOG.find((r) => r.id === rid);
