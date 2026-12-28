@@ -3,14 +3,14 @@ import { getSupabaseClient } from './supabaseSync';
 export interface AdminGuildHealth {
   id: string;
   name: string;
-  tagline: string;
+  serverName: string;
   authMode: 'passcode' | 'hybrid' | 'bnet_only';
   enableSoftres: boolean;
   bnetRegion: string;
   bnetNamespace: string;
   bnetGuildSlug: string;
   bnetGuildId: number | null;
-  bnetOfficerMaxRank: number;
+  bnetOfficerRanks: number[];
   bnetImportRanks: number[];
   bnetMinLevel: number;
   bnetLastSyncedAt: string | null;

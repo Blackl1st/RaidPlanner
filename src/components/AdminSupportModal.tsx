@@ -111,13 +111,13 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
     try {
       await rpcAdminUpdateGuildSettings(draft.id, {
         name: draft.name,
-        tagline: draft.tagline,
+        serverName: draft.serverName,
         authMode: draft.authMode,
         enableSoftres: draft.enableSoftres,
         bnetRegion: draft.bnetRegion,
         bnetNamespace: draft.bnetNamespace,
         bnetGuildSlug: draft.bnetGuildSlug,
-        bnetOfficerMaxRank: draft.bnetOfficerMaxRank,
+        bnetOfficerRanks: draft.bnetOfficerRanks,
         bnetMinLevel: draft.bnetMinLevel,
         raidHelperServerId: draft.raidHelperServerId,
         raidHelperChannelId: draft.raidHelperChannelId,
@@ -356,15 +356,19 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] text-[#b5bac1]">Officer Max Rank</span>
+                      <span className="text-[11px] text-[#b5bac1]">Officer Ranks</span>
                       <input
-                        type="number"
-                        min={0}
-                        max={10}
-                        value={draft.bnetOfficerMaxRank}
-                        onChange={(e) =>
-                          setDraft({ ...draft, bnetOfficerMaxRank: Number(e.target.value) })
-                        }
+                        type="text"
+                        value={draft.bnetOfficerRanks.join(',')}
+                        onChange={(e) => {
+                          const nums = e.target.value
+                            .split(',')
+                            .map((s) => Number(s.trim()))
+                            .filter((n) => Number.isFinite(n) && n >= 0 && n <= 10)
+                            .map((n) => Math.floor(n));
+                          setDraft({ ...draft, bnetOfficerRanks: nums });
+                        }}
+                        placeholder="0,1"
                         className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
