@@ -25,6 +25,8 @@ import {
 import {
   fetchBlpBalances,
   fetchLootAwards,
+  fetchRaidAttendance,
+  fetchSrWeeks,
   rpcDeleteLootAward,
   rpcSetCharacterBlp,
 } from '../lib/softresApi';
@@ -32,13 +34,21 @@ import type {
   BlpBalance,
   BnetAccountGroup,
   LootAward,
+  RaidAttendanceSnapshot,
   Raider,
   RaidRole,
   RaidSize,
+  SrWeek,
   WowClassId,
 } from '../types';
+import {
+  dedupeAttendanceSnapshots,
+  groupAttendanceByNight,
+  is20ManAttendance,
+} from '../utils/raidAttendance';
 import { parseBulkRaiders } from '../utils/raidHelpers';
 import { CharacterProfileModal } from './CharacterProfileModal';
+import { RaidAttendancePanel } from './RaidAttendancePanel';
 import { RoleIcon } from './RoleIcon';
 
 const RAID_SIZES: RaidSize[] = [10, 20, 40];
@@ -102,9 +112,16 @@ export function RosterOverviewTab({
   onDeleteRaider,
   onSwitchToDraft,
 }: RosterOverviewTabProps) {
+  const [subTab, setSubTab] = useState<'members' | 'attendance'>(() => {
+    if (typeof window === 'undefined') return 'members';
+    const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
+    return tab === 'attendance' ? 'attendance' : 'members';
+  });
   const [search, setSearch] = useState('');
   const [awards, setAwards] = useState<LootAward[]>([]);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
+  const [attendanceSnapshots, setAttendanceSnapshots] = useState<RaidAttendanceSnapshot[]>([]);
+  const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
   const [selectedProfileRaider, setSelectedProfileRaider] = useState<Raider | null>(null);
   const [blpDraft, setBlpDraft] = useState('0');
   const [blpReasonDraft, setBlpReasonDraft] = useState('');
@@ -114,21 +131,49 @@ export function RosterOverviewTab({
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('code') || url.searchParams.has('error')) return;
+    url.searchParams.set('tab', subTab === 'attendance' ? 'attendance' : 'roster');
+    url.searchParams.delete('week');
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const curr = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== curr) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [subTab]);
+
+  useEffect(() => {
     if (!guildId || !isSupabaseConfigured) return;
     let cancelled = false;
-    void Promise.all([fetchLootAwards(guildId), fetchBlpBalances(guildId)])
-      .then(([nextAwards, nextBlp]) => {
+    void Promise.all([
+      fetchLootAwards(guildId),
+      fetchBlpBalances(guildId),
+      fetchRaidAttendance(guildId),
+      fetchSrWeeks(guildId).catch(() => ({ weeks: [] as SrWeek[], schemaMissing: false })),
+    ])
+      .then(([nextAwards, nextBlp, nextAttendance, nextWeeks]) => {
         if (cancelled) return;
         setAwards(nextAwards);
         setBlpBalances(nextBlp);
+        setAttendanceSnapshots(nextAttendance);
+        setSrWeeks(nextWeeks.weeks);
       })
       .catch(() => {
-        // Silently degrade if loot/BLP tables aren't configured yet
+        // Silently degrade if loot/BLP/attendance tables aren't configured yet
       });
     return () => {
       cancelled = true;
     };
   }, [guildId, isSupabaseConfigured]);
+
+  const twentyManAttendanceCount = useMemo(
+    () =>
+      groupAttendanceByNight(
+        dedupeAttendanceSnapshots(attendanceSnapshots).filter(is20ManAttendance),
+      ).length,
+    [attendanceSnapshots],
+  );
 
   const toSlug = (raw: string) =>
     raw
@@ -449,6 +494,50 @@ export function RosterOverviewTab({
 
   return (
     <div className="mx-auto max-w-[1720px] space-y-4 p-4 sm:p-6">
+      {/* Sub-Tab Navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1">
+          <button
+            type="button"
+            onClick={() => setSubTab('members')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'members'
+                ? 'bg-[#5865f2] text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Members
+            <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px] tabular-nums">
+              {counts.activeRaiders}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('attendance')}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              subTab === 'attendance'
+                ? 'bg-[#23a559] text-white'
+                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+            }`}
+          >
+            Attendance
+            {twentyManAttendanceCount > 0 && (
+              <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px] tabular-nums">
+                {twentyManAttendanceCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'attendance' ? (
+        <RaidAttendancePanel
+          snapshots={attendanceSnapshots}
+          weeks={srWeeks}
+          raiders={raiders}
+        />
+      ) : (
+      <>
       {/* Header & Summary Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -1115,6 +1204,8 @@ export function RosterOverviewTab({
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {selectedProfileRaider &&
         (() => {

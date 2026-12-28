@@ -364,12 +364,11 @@ function GuildPlannerWorkspace({
       tab === 'softres' ||
       tab === 'loot' ||
       tab === 'history' ||
-      tab === 'attendance' ||
       tab === 'external'
     ) {
       return 'loot';
     }
-    if (tab === 'roster') return 'roster';
+    if (tab === 'roster' || tab === 'attendance') return 'roster';
     if (tab === 'draft') return 'draft';
     if (tab === 'logs') return 'logs';
     return 'overview';
@@ -390,7 +389,9 @@ function GuildPlannerWorkspace({
       url.searchParams.set('tab', 'draft');
       url.searchParams.delete('week');
     } else if (activeTab === 'roster') {
-      url.searchParams.set('tab', 'roster');
+      if (currentTab !== 'attendance') {
+        url.searchParams.set('tab', 'roster');
+      }
       url.searchParams.delete('week');
     } else if (activeTab === 'logs') {
       url.searchParams.set('tab', 'logs');
@@ -400,7 +401,6 @@ function GuildPlannerWorkspace({
       currentTab !== 'softres' &&
       currentTab !== 'loot' &&
       currentTab !== 'history' &&
-      currentTab !== 'attendance' &&
       currentTab !== 'external'
     ) {
       url.searchParams.set('tab', 'sr');
@@ -1144,6 +1144,12 @@ function GuildPlannerWorkspace({
     if (tab === 'loot' && subTab) {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', subTab);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    if (tab === 'roster' && subTab === 'attendance') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'attendance');
+      url.searchParams.delete('week');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     }
     setActiveTab(tab);
@@ -3040,7 +3046,7 @@ function GuildPlannerWorkspace({
               url.searchParams.set('tab', 'attendance');
               url.searchParams.delete('week');
               window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-              setActiveTab('loot');
+              setActiveTab('roster');
             }}
             onGoToLogs={canEdit ? () => setActiveTab('logs') : undefined}
           />

@@ -83,7 +83,7 @@ const RAIDER_STEPS: TourStep[] = [
     points: [
       'Click any character name in Loot History or Guild Roster to view their items and BLP.',
       'Attend the week’s raid with 0 loot to earn +10 BLP (used on SR items). Winning an SR resets BLP to 0.',
-      'Attendance tracks 20-man raid nights (any 20m boss kill that night counts as attended; 10m splits are excluded by default).',
+      'Guild Roster → Attendance tracks 20-man raid nights (any 20m boss kill that night counts as attended; 10m splits are excluded by default).',
     ],
     actionLabel: 'View Loot History',
     targetTab: 'loot',
