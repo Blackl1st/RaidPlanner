@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AdminSupportModal } from './components/AdminSupportModal';
 import { BenchPanel } from './components/BenchPanel';
 import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
@@ -98,6 +99,7 @@ import {
   subscribeToCloudGuild,
   verifyOfficerPasscode,
 } from './lib/supabaseSync';
+import { rpcIsSiteAdmin } from './lib/adminApi';
 import type {
   AuthMode,
   BnetAccountGroup,
@@ -426,6 +428,8 @@ function GuildPlannerWorkspace({
   const [showRaidHelperModal, setShowRaidHelperModal] = useState(false);
   const [showMoreDraftMenu, setShowMoreDraftMenu] = useState(false);
   const moreDraftMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isSiteAdmin, setIsSiteAdmin] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const [showTourModal, setShowTourModal] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const sp = new URLSearchParams(window.location.search);
@@ -1132,6 +1136,22 @@ function GuildPlannerWorkspace({
       }
     }
   };
+
+  // Check server-side site-admin allowlist (app_admins) for the owner's Battle.net account
+  useEffect(() => {
+    if (!bnetStatus?.linked) return;
+    let cancelled = false;
+    void rpcIsSiteAdmin()
+      .then((ok) => {
+        if (!cancelled) setIsSiteAdmin(ok);
+      })
+      .catch(() => {
+        if (!cancelled) setIsSiteAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bnetStatus?.linked]);
 
   const handleTourNavigate = (
     tab: TourTargetTab,
@@ -2515,6 +2535,18 @@ function GuildPlannerWorkspace({
 
           {/* Minimal Global Actions */}
           <div className="flex items-center gap-2">
+            {isSiteAdmin && bnetStatus?.linked && (
+              <button
+                type="button"
+                onClick={() => setShowAdminModal(true)}
+                className="inline-flex items-center gap-1 rounded border border-amber-500/45 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/25 hover:text-white"
+                title="Open Admin Support Mode (Guild Health & Settings)"
+              >
+                <ShieldAlert size={13} />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowTourModal(true)}
@@ -3383,6 +3415,13 @@ function GuildPlannerWorkspace({
         onClose={handleCloseTour}
         onNavigate={handleTourNavigate}
       />
+
+      {isSiteAdmin && bnetStatus?.linked && (
+        <AdminSupportModal
+          isOpen={showAdminModal}
+          onClose={() => setShowAdminModal(false)}
+        />
+      )}
 
       {/* Import / Export Modal */}
       {showImportExport && (
