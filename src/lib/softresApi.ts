@@ -233,6 +233,38 @@ export async function rpcSubmitMySoftReserve(params: {
   return String(data ?? '');
 }
 
+export async function rpcOfficerSubmitSoftReserve(params: {
+  guildId: string;
+  passcode?: string;
+  weekId: string;
+  bnetCharacterId: number;
+  raidId: string;
+  bossName: string;
+  itemId: number;
+  itemName: string;
+  slot: string;
+  note?: string;
+  officerName?: string;
+}): Promise<string> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('officer_submit_soft_reserve', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_week_id: params.weekId,
+    p_bnet_character_id: params.bnetCharacterId,
+    p_raid_id: params.raidId,
+    p_boss_name: params.bossName,
+    p_item_id: params.itemId,
+    p_item_name: params.itemName,
+    p_slot: params.slot,
+    p_note: params.note ?? null,
+    p_officer_name: params.officerName ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return String(data ?? '');
+}
+
 export async function rpcDeleteMySoftReserve(
   guildId: string,
   reserveId: string,

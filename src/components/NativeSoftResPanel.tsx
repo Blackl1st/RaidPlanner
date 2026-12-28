@@ -37,6 +37,7 @@ import type {
   GuildProfile,
   HardReserveMetaEntry,
   NativeSoftReserve,
+  Raider,
   SrWeek,
   SrWeekReservesResponse,
 } from '../types';
@@ -56,6 +57,8 @@ interface NativeSoftResPanelProps {
   reservesResponse: SrWeekReservesResponse | null;
   blpBalances: BlpBalance[];
   bnetStatus: BnetGuildStatus | null;
+  raiders?: Raider[];
+  officerName?: string;
   canEdit: boolean;
   schemaMissing: boolean;
   busy: boolean;
@@ -99,6 +102,15 @@ interface NativeSoftResPanelProps {
   }) => Promise<void>;
   onDeleteWeek: (weekId: string) => Promise<void>;
   onSubmitMyReserve: (params: {
+    bnetCharacterId: number;
+    raidId: string;
+    bossName: string;
+    itemId: number;
+    itemName: string;
+    slot: string;
+    note?: string;
+  }) => Promise<void>;
+  onOfficerSubmitReserve?: (params: {
     bnetCharacterId: number;
     raidId: string;
     bossName: string;
@@ -164,6 +176,8 @@ export function NativeSoftResPanel({
   reservesResponse,
   blpBalances,
   bnetStatus,
+  raiders = [],
+  officerName,
   canEdit,
   schemaMissing,
   busy,
@@ -178,6 +192,7 @@ export function NativeSoftResPanel({
   onUpdateWeek,
   onDeleteWeek,
   onSubmitMyReserve,
+  onOfficerSubmitReserve,
   onDeleteMyReserve,
   onOfficerDeleteReserve,
   onImportBaseline,
@@ -236,9 +251,53 @@ export function NativeSoftResPanel({
     return map;
   }, [blpBalances]);
 
-  const myChars = bnetStatus?.matching_characters ?? [];
+  const myChars = useMemo(() => bnetStatus?.matching_characters ?? [], [bnetStatus]);
+  const myCharIdSet = useMemo(
+    () => new Set(myChars.map((c) => c.bnet_character_id)),
+    [myChars],
+  );
+  const defaultMyMainChar = useMemo(() => {
+    if (myChars.length === 0) return null;
+    const raiderByCharId = new Map<number, Raider>();
+    for (const r of raiders) {
+      if (r.bnetCharacterId) raiderByCharId.set(r.bnetCharacterId, r);
+    }
+    const mains = myChars.filter((c) => !raiderByCharId.get(c.bnet_character_id)?.mainId);
+    if (mains.length > 0) {
+      return [...mains].sort((a, b) => a.guild_rank - b.guild_rank || b.level - a.level)[0];
+    }
+    return [...myChars].sort((a, b) => a.guild_rank - b.guild_rank || b.level - a.level)[0];
+  }, [myChars, raiders]);
+
+  const otherGuildChars = useMemo(() => {
+    if (!canEdit) return [];
+    const seen = new Set<number>(myCharIdSet);
+    const list: Array<{ bnet_character_id: number; display_name: string; level: number }> = [];
+    for (const r of raiders) {
+      if (!r.bnetCharacterId || r.bnetCharacterId <= 0 || seen.has(r.bnetCharacterId)) continue;
+      seen.add(r.bnetCharacterId);
+      list.push({
+        bnet_character_id: r.bnetCharacterId,
+        display_name: r.name,
+        level: r.bnetLevel ?? 60,
+      });
+    }
+    return list.sort((a, b) => a.display_name.localeCompare(b.display_name));
+  }, [canEdit, myCharIdSet, raiders]);
+
+  const selectableChars = useMemo(() => {
+    if (!canEdit) return myChars;
+    return [...myChars, ...otherGuildChars];
+  }, [canEdit, myChars, otherGuildChars]);
+
   const activeChar =
-    myChars.find((c) => c.bnet_character_id === selectedCharId) ?? myChars[0] ?? null;
+    selectableChars.find((c) => c.bnet_character_id === selectedCharId) ??
+    defaultMyMainChar ??
+    selectableChars[0] ??
+    null;
+  const isReservingForOther = Boolean(
+    canEdit && activeChar && !myCharIdSet.has(activeChar.bnet_character_id),
+  );
 
   const reserves = useMemo(() => reservesResponse?.reserves ?? [], [reservesResponse]);
   const reservesHidden = Boolean(reservesResponse?.hidden && !canEdit);
@@ -1287,7 +1346,7 @@ export function NativeSoftResPanel({
 
           {/* Player Battle.net Selection Card */}
           <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-xs">
-            {!bnetStatus?.linked ? (
+            {!bnetStatus?.linked && !(canEdit && selectableChars.length > 0) ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[#dbdee1]">
                   <ShieldCheck size={16} className="text-[#0074e0]" />
@@ -1305,9 +1364,9 @@ export function NativeSoftResPanel({
                   Sign in with Battle.net
                 </button>
               </div>
-            ) : myChars.length === 0 ? (
+            ) : selectableChars.length === 0 ? (
               <div className="text-[#b5bac1]">
-                Signed in as <strong className="text-[#f2f3f5]">{bnetStatus.battletag}</strong>, but
+                Signed in as <strong className="text-[#f2f3f5]">{bnetStatus?.battletag}</strong>, but
                 no characters matched the latest guild roster snapshot. Ask an officer to click{' '}
                 <strong>Sync Blizzard Roster</strong>.
               </div>
@@ -1318,13 +1377,35 @@ export function NativeSoftResPanel({
                   <select
                     value={activeChar?.bnet_character_id ?? ''}
                     onChange={(e) => setSelectedCharId(Number(e.target.value))}
-                    className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 font-semibold text-[#f2f3f5]"
+                    style={{ colorScheme: 'dark' }}
+                    className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 font-semibold text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   >
-                    {myChars.map((ch) => (
-                      <option key={ch.bnet_character_id} value={ch.bnet_character_id}>
-                        {ch.display_name} (Lv {ch.level})
-                      </option>
-                    ))}
+                    {myChars.length > 0 && (
+                      <optgroup label={canEdit ? 'Your Characters' : 'Characters'}>
+                        {myChars.map((ch) => (
+                          <option
+                            key={ch.bnet_character_id}
+                            value={ch.bnet_character_id}
+                            className="bg-[#1e1f22] text-[#f2f3f5]"
+                          >
+                            {ch.display_name} (Lv {ch.level})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {canEdit && otherGuildChars.length > 0 && (
+                      <optgroup label="Other Guild Members (Officer Override)">
+                        {otherGuildChars.map((ch) => (
+                          <option
+                            key={ch.bnet_character_id}
+                            value={ch.bnet_character_id}
+                            className="bg-[#1e1f22] text-[#f2f3f5]"
+                          >
+                            {ch.display_name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                   {activeChar && (
                     <>
@@ -1341,6 +1422,11 @@ export function NativeSoftResPanel({
                       >
                         {myWeekReserves.length} / {activeWeek.maxReserves} Selected
                       </span>
+                      {isReservingForOther && (
+                        <span className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-1 text-[11px] font-medium text-amber-200">
+                          Officer note: &quot;Reserved by {defaultMyMainChar?.display_name ?? officerName ?? 'Officer'}&quot;
+                        </span>
+                      )}
                     </>
                   )}
                 </div>
@@ -1353,10 +1439,14 @@ export function NativeSoftResPanel({
                         className="inline-flex items-center gap-1.5 rounded border border-purple-500/40 bg-purple-500/15 px-2 py-1 text-[11px] text-purple-100"
                       >
                         <span>{r.itemName}</span>
-                        {!isWeekEffectivelyLocked && (
+                        {(canEdit || !isWeekEffectivelyLocked) && (
                           <button
                             type="button"
-                            onClick={() => void onDeleteMyReserve(r.id)}
+                            onClick={() =>
+                              void (canEdit
+                                ? onOfficerDeleteReserve(r.id)
+                                : onDeleteMyReserve(r.id))
+                            }
                             className="text-purple-300 hover:text-white"
                             title="Remove soft reserve"
                           >
@@ -1438,7 +1528,7 @@ export function NativeSoftResPanel({
                   const totalPicks = totalCountByItem.get(item.id) ?? 0;
                   const canReserveMore =
                     Boolean(activeChar) &&
-                    !isWeekEffectivelyLocked &&
+                    (!isWeekEffectivelyLocked || isReservingForOther || canEdit) &&
                     !isHr &&
                     myWeekReserves.length < activeWeek.maxReserves &&
                     (activeWeek.allowDoubleReserve || myPicks.length === 0);
@@ -1514,14 +1604,23 @@ export function NativeSoftResPanel({
                             if (!activeChar) return;
                             setActionError(null);
                             try {
-                              await onSubmitMyReserve({
+                              const payload = {
                                 bnetCharacterId: activeChar.bnet_character_id,
                                 raidId: item.raidId,
                                 bossName: item.bossName,
                                 itemId: item.id,
                                 itemName: item.name,
                                 slot: normalizeSlotCategory(item.slot),
-                              });
+                              };
+                              if (
+                                canEdit &&
+                                onOfficerSubmitReserve &&
+                                (isReservingForOther || isWeekEffectivelyLocked)
+                              ) {
+                                await onOfficerSubmitReserve(payload);
+                              } else {
+                                await onSubmitMyReserve(payload);
+                              }
                             } catch (err) {
                               setActionError(
                                 err instanceof Error ? err.message : 'Could not reserve item.',
@@ -1604,6 +1703,11 @@ export function NativeSoftResPanel({
                           </a>
                           <span className="text-[10px] text-[#949ba4]">· {r.bossName}</span>
                         </div>
+                        {r.note && (
+                          <div className="mt-0.5 text-[10px] italic text-amber-200/80">
+                            {r.note}
+                          </div>
+                        )}
                       </div>
 
                       {(canEdit || (isMine && !isWeekEffectivelyLocked)) && (

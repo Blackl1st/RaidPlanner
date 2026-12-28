@@ -34,6 +34,7 @@ import {
   rpcFinalizeSrWeekBlp,
   rpcOfficerDeleteSoftReserve,
   rpcOfficerImportSrWeekBaseline,
+  rpcOfficerSubmitSoftReserve,
   rpcRecordLootAwards,
   rpcSendSrDiscordReminder,
   rpcSetCharacterBlp,
@@ -618,6 +619,8 @@ export function LootSoftResTab({
           reservesResponse={reservesResponse}
           blpBalances={blpBalances}
           bnetStatus={bnetStatus}
+          raiders={allRaiders}
+          officerName={officerName}
           canEdit={canEdit}
           schemaMissing={srSchemaMissing}
           busy={srBusy}
@@ -716,6 +719,22 @@ export function LootSoftResTab({
               await rpcSubmitMySoftReserve({
                 guildId,
                 weekId: activeWeek.id,
+                ...params,
+              });
+              await refreshNativeData(activeWeek.id);
+            } finally {
+              setSrBusy(false);
+            }
+          }}
+          onOfficerSubmitReserve={async (params) => {
+            if (!activeWeek) return;
+            setSrBusy(true);
+            try {
+              await rpcOfficerSubmitSoftReserve({
+                guildId,
+                passcode: officerPasscode,
+                weekId: activeWeek.id,
+                officerName,
                 ...params,
               });
               await refreshNativeData(activeWeek.id);
