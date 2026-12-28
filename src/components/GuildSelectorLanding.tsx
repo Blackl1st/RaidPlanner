@@ -198,7 +198,12 @@ export function GuildSelectorLanding({ onSelectGuild }: GuildSelectorLandingProp
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <GuildEmblem size={32} className="shrink-0" />
+                        <GuildEmblem
+                          size={34}
+                          logoUrl={guild.logoUrl}
+                          alt={`${guild.name} logo`}
+                          className="shrink-0"
+                        />
                         <div>
                           <div className="text-sm font-bold text-[#f2f3f5] group-hover:text-white">
                             {guild.name}

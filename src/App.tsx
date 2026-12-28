@@ -2522,7 +2522,12 @@ function GuildPlannerWorkspace({
               <ArrowLeft size={12} />
               <span className="hidden sm:inline">Guilds</span>
             </button>
-            <GuildEmblem size={34} className="shrink-0" />
+            <GuildEmblem
+              size={34}
+              logoUrl={guildProfile.logoUrl}
+              alt={`${guildProfile.name} logo`}
+              className="shrink-0"
+            />
             <div className="flex items-baseline gap-2">
               <h1 className="text-base font-bold tracking-tight text-[#f2f3f5] sm:text-[17px]">
                 {guildProfile.name}
@@ -3331,6 +3336,10 @@ function GuildPlannerWorkspace({
         guildId={guildProfile.id}
         guildName={guildProfile.name}
         guildServerName={guildProfile.serverName}
+        guildLogoUrl={guildProfile.logoUrl}
+        guildDiscordInviteUrl={guildProfile.discordInviteUrl}
+        officerPasscode={officerPasscode}
+        onGuildLogoUpdated={() => applyCloudGuild(true)}
         hideDraftPublic={hideDraftPublic}
         enableSoftres={enableSoftres}
         officerName={effectiveOfficerName}

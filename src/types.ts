@@ -177,6 +177,8 @@ export interface GuildProfile {
   name: string;
   serverName: string;
   defaultPlanId: string;
+  discordInviteUrl?: string | null;
+  logoUrl?: string | null;
   hideDraftPublic?: boolean;
   enableSoftres?: boolean;
   authMode?: AuthMode;

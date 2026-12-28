@@ -20,7 +20,11 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { getGuildShareUrl, type OnlinePresence } from '../lib/supabaseSync';
+import {
+  getGuildShareUrl,
+  invokeFetchDiscordGuildIcon,
+  type OnlinePresence,
+} from '../lib/supabaseSync';
 import type { AuthMode, BnetGuildStatus, BnetRosterSyncResult } from '../types';
 
 type ModalTab = 'account' | 'sync' | 'guild' | 'integrations';
@@ -32,6 +36,10 @@ interface OfficerLockModalProps {
   guildId: string;
   guildName: string;
   guildServerName: string;
+  guildLogoUrl?: string | null;
+  guildDiscordInviteUrl?: string | null;
+  officerPasscode?: string;
+  onGuildLogoUpdated?: () => Promise<void> | void;
   hideDraftPublic: boolean;
   enableSoftres: boolean;
   officerName: string;
@@ -138,6 +146,10 @@ export function OfficerLockModal({
   guildId,
   guildName,
   guildServerName,
+  guildLogoUrl,
+  guildDiscordInviteUrl,
+  officerPasscode,
+  onGuildLogoUpdated,
   hideDraftPublic,
   enableSoftres,
   officerName,
@@ -212,6 +224,10 @@ export function OfficerLockModal({
   const [currentPass, setCurrentPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [pushing, setPushing] = useState(false);
+
+  // Guild logo (from Discord invite link) state
+  const [discordInviteInput, setDiscordInviteInput] = useState(guildDiscordInviteUrl ?? '');
+  const [fetchingGuildLogo, setFetchingGuildLogo] = useState(false);
 
   // Discord webhook state
   const [webhookInput, setWebhookInput] = useState('');
@@ -1199,6 +1215,102 @@ export function OfficerLockModal({
                   >
                     {savingGuildProfile ? 'Saving...' : 'Save Guild Settings'}
                   </button>
+
+                  {/* Guild Branding (Discord Server Icon from Invite Link) */}
+                  <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-[#f2f3f5]">
+                          Guild Logo (Discord Invite Link)
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#949ba4]">
+                          Paste a permanent Discord invite link (e.g.{' '}
+                          <code className="text-[#dbdee1]">https://discord.gg/abc123</code>) to
+                          automatically pull your server&apos;s icon.
+                        </p>
+                      </div>
+                      {guildLogoUrl && (
+                        <img
+                          src={guildLogoUrl}
+                          alt={`${guildName} icon`}
+                          className="h-10 w-10 shrink-0 rounded-lg border border-[#f7cf73]/40 bg-[#2b2d31] object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={discordInviteInput}
+                        onChange={(e) => setDiscordInviteInput(e.target.value)}
+                        placeholder="https://discord.gg/..."
+                        className="min-w-[200px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={fetchingGuildLogo || !discordInviteInput.trim()}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setStatusMessage(null);
+                          setFetchingGuildLogo(true);
+                          try {
+                            const res = await invokeFetchDiscordGuildIcon({
+                              guildId,
+                              passcode: officerPasscode,
+                              inviteUrl: discordInviteInput.trim(),
+                            });
+                            await onGuildLogoUpdated?.();
+                            setStatusMessage(
+                              `Updated guild logo from Discord server${
+                                res.discord_guild_name ? ` "${res.discord_guild_name}"` : ''
+                              }!`,
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to fetch Discord server icon.',
+                            );
+                          } finally {
+                            setFetchingGuildLogo(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded bg-[#23a559] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e8e4c] disabled:opacity-50"
+                      >
+                        <RefreshCw size={12} className={fetchingGuildLogo ? 'animate-spin' : ''} />
+                        {fetchingGuildLogo ? 'Fetching...' : 'Fetch Icon'}
+                      </button>
+                      {guildLogoUrl && (
+                        <button
+                          type="button"
+                          disabled={fetchingGuildLogo}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setFetchingGuildLogo(true);
+                            try {
+                              await invokeFetchDiscordGuildIcon({
+                                guildId,
+                                passcode: officerPasscode,
+                                clear: true,
+                              });
+                              setDiscordInviteInput('');
+                              await onGuildLogoUpdated?.();
+                              setStatusMessage('Reverted to default guild crest.');
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error ? err.message : 'Failed to clear guild logo.',
+                              );
+                            } finally {
+                              setFetchingGuildLogo(false);
+                            }
+                          }}
+                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:border-[#f23f42]/60 hover:text-[#fda4af] disabled:opacity-50"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </form>
               ) : (
                 <div className="space-y-4 text-xs">

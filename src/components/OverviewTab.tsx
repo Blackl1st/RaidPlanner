@@ -608,7 +608,7 @@ export function OverviewTab({
       <section className="rounded-xl border border-[#3f4147] bg-gradient-to-br from-[#2b2d31] via-[#2b2d31] to-[#232428] p-5 shadow-lg">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
-            <GuildEmblem size={52} />
+            <GuildEmblem size={52} logoUrl={guildProfile.logoUrl} alt={`${guildProfile.name} logo`} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold tracking-tight text-[#f2f3f5]">

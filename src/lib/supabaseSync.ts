@@ -111,6 +111,8 @@ interface DbGuildRow {
   name: string;
   server_name: string | null;
   default_plan_id: string | null;
+  discord_invite_url?: string | null;
+  logo_url?: string | null;
   hide_draft_public?: boolean | null;
   enable_softres?: boolean | null;
   auth_mode?: AuthMode | null;
@@ -316,7 +318,7 @@ export async function fetchAllGuilds(): Promise<GuildProfile[]> {
 
   const { data, error } = await client
     .from('guilds')
-    .select('id, name, server_name, default_plan_id')
+    .select('id, name, server_name, default_plan_id, discord_invite_url, logo_url')
     .order('name', { ascending: true });
 
   if (error || !data || data.length === 0) {
@@ -328,6 +330,8 @@ export async function fetchAllGuilds(): Promise<GuildProfile[]> {
     name: row.name,
     serverName: row.server_name?.trim() || 'WoW: Forever',
     defaultPlanId: row.default_plan_id?.trim() || 'default',
+    discordInviteUrl: row.discord_invite_url ?? null,
+    logoUrl: row.logo_url ?? null,
   }));
 }
 
@@ -419,6 +423,8 @@ export async function fetchCloudGuild(
     name: guildRow.name,
     serverName: guildRow.server_name?.trim() || 'WoW: Forever',
     defaultPlanId: guildRow.default_plan_id?.trim() || 'default',
+    discordInviteUrl: guildRow.discord_invite_url ?? null,
+    logoUrl: guildRow.logo_url ?? null,
     hideDraftPublic: Boolean(guildRow.hide_draft_public),
     enableSoftres: guildRow.enable_softres !== false,
     authMode:
@@ -1473,4 +1479,41 @@ export async function invokeWclSync(params: {
     throw new Error(String((data as { error: string }).error));
   }
   return data as { synced_reports: number; total_found?: number };
+}
+
+export async function invokeFetchDiscordGuildIcon(params: {
+  guildId: string;
+  passcode?: string;
+  inviteUrl?: string;
+  clear?: boolean;
+}): Promise<{
+  guild_id: string;
+  discord_invite_url: string | null;
+  logo_url: string | null;
+  discord_guild_name?: string | null;
+}> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('discord-guild-icon', {
+    body: {
+      guild_id: params.guildId,
+      passcode: params.passcode || undefined,
+      invite_url: params.inviteUrl || undefined,
+      clear: params.clear || undefined,
+    },
+  });
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to fetch Discord server icon.'),
+    );
+  }
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as {
+    guild_id: string;
+    discord_invite_url: string | null;
+    logo_url: string | null;
+    discord_guild_name?: string | null;
+  };
 }

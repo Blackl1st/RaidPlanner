@@ -1,9 +1,36 @@
+import { useState } from 'react';
+
 interface GuildEmblemProps {
   size?: number;
   className?: string;
+  logoUrl?: string | null;
+  alt?: string;
 }
 
-export function GuildEmblem({ size = 40, className = '' }: GuildEmblemProps) {
+export function GuildEmblem({
+  size = 40,
+  className = '',
+  logoUrl,
+  alt = 'Guild emblem',
+}: GuildEmblemProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const cleanUrl = logoUrl?.trim() || '';
+  const showImage = Boolean(cleanUrl) && failedUrl !== cleanUrl;
+
+  if (showImage) {
+    return (
+      <img
+        src={cleanUrl}
+        alt={alt}
+        width={size}
+        height={size}
+        onError={() => setFailedUrl(cleanUrl)}
+        style={{ width: size, height: size }}
+        className={`rounded-xl border border-[#f7cf73]/40 bg-[#1e1f22] object-cover shadow-md ${className}`}
+      />
+    );
+  }
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
