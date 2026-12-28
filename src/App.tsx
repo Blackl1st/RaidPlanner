@@ -70,6 +70,7 @@ import {
   rpcGetGuildBnetAccountGroups,
   rpcGetMyBnetGuildStatus,
   rpcGetMyBnetSyncTokenStatus,
+  rpcGetWclReports,
   rpcHasDiscordWebhook,
   rpcHasRaidHelperApiKey,
   rpcHasWclCredentials,
@@ -113,6 +114,7 @@ import type {
   RaidPreset,
   RaidSize,
   SoftResConfig,
+  WclCharacterParse,
 } from './types';
 import {
   autoBalanceDraft,
@@ -352,6 +354,8 @@ function GuildPlannerWorkspace({
   const [selectedPoolRaiderId, setSelectedPoolRaiderId] = useState<string | null>(
     null,
   );
+  const [wclCharacterParses, setWclCharacterParses] = useState<WclCharacterParse[]>([]);
+  const [autoBalanceUseWcl, setAutoBalanceUseWcl] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'logs'>(() => {
     if (typeof window === 'undefined') return 'overview';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
@@ -1282,6 +1286,48 @@ function GuildPlannerWorkspace({
     setDiscordLinks(updated);
   };
 
+  // Fetch WCL Best Perf. Avg for officers so Auto-Balance can distribute splits evenly
+  useEffect(() => {
+    if (!canEdit || !isSupabaseConfigured) return;
+    let cancelled = false;
+    void rpcGetWclReports(guildId, officerPasscode)
+      .then((resp) => {
+        if (!cancelled) {
+          setWclCharacterParses(Array.isArray(resp.characterParses) ? resp.characterParses : []);
+        }
+      })
+      .catch(() => {
+        // Leave existing parses untouched on transient failure
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canEdit, guildId, officerPasscode]);
+
+  const parseAvgByRaiderId = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!canEdit || wclCharacterParses.length === 0) return map;
+    const slugify = (raw: string): string =>
+      raw
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9-]/g, '');
+    const avgBySlug = new Map<string, number>();
+    for (const cp of wclCharacterParses) {
+      if (cp.bestPerfAvg === null || cp.bestPerfAvg <= 0 || cp.bossKills < 3) continue;
+      const s = (cp.characterSlug || slugify(cp.characterName)).trim().toLowerCase();
+      if (s) avgBySlug.set(s, cp.bestPerfAvg);
+    }
+    for (const r of raiders) {
+      const avg = avgBySlug.get(slugify(r.name));
+      if (typeof avg === 'number' && Number.isFinite(avg) && avg > 0) {
+        map.set(r.id, avg);
+      }
+    }
+    return map;
+  }, [canEdit, raiders, wclCharacterParses]);
+
   const signupStatusByRaiderId = useMemo(() => {
     const map = new Map<string, RaidHelperSignupStatus>();
     const signups = activePreset.raidHelperSignups?.signups;
@@ -1821,15 +1867,22 @@ function GuildPlannerWorkspace({
   const handleAutoBalance = () => {
     if (!canEdit) return;
     const usingSignups = signupStatusByRaiderId.size > 0;
+    const usingWcl = autoBalanceUseWcl && parseAvgByRaiderId.size > 0;
     const nextGroups = autoBalanceDraft(
       raiders,
       raidGroups,
       raidSize,
       benchIds,
       usingSignups ? signupStatusByRaiderId : undefined,
+      {
+        balanceByBuffs: true,
+        balanceByParses: usingWcl,
+        parseAvgByRaiderId: usingWcl ? parseAvgByRaiderId : undefined,
+      },
     );
     updateActivePreset((p) => ({ ...p, raidGroups: nextGroups }));
     setSelectedPoolRaiderId(null);
+    const modeLabel = usingWcl ? 'missing buffs & WCL Best Perf. Avg' : 'missing buffs';
     if (usingSignups) {
       let confirmed = 0;
       let late = 0;
@@ -1840,8 +1893,10 @@ function GuildPlannerWorkspace({
         else if (st === 'tentative') tentative += 1;
       }
       showAltWarning(
-        `Auto-Balanced from Raid-Helper signups (${confirmed} confirmed, ${late} late, ${tentative} tentative — skipped absent, bench, & no-response).`,
+        `Auto-Balanced by ${modeLabel} (${confirmed} confirmed, ${late} late, ${tentative} tentative — skipped absent, bench, & no-response).`,
       );
+    } else {
+      showAltWarning(`Auto-Balanced by ${modeLabel}.`);
     }
     void runCloudWrite(() =>
       rpcSaveRaidGroups(
@@ -2757,15 +2812,36 @@ function GuildPlannerWorkspace({
               )}
 
               {canEdit && (
-                <button
-                  type="button"
-                  onClick={handleAutoBalance}
-                  disabled={raiders.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-40"
-                >
-                  <Shuffle size={13} />
-                  Auto-Balance
-                </button>
+                <div className="inline-flex overflow-hidden rounded border border-[#3f4147] bg-[#2b2d31]">
+                  <button
+                    type="button"
+                    onClick={handleAutoBalance}
+                    disabled={raiders.length === 0}
+                    title={
+                      autoBalanceUseWcl && parseAvgByRaiderId.size > 0
+                        ? 'Balance splits by missing buffs and WCL Best Perf. Avg'
+                        : 'Balance splits by missing raid buffs'
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-40"
+                  >
+                    <Shuffle size={13} />
+                    Auto-Balance
+                  </button>
+                  {parseAvgByRaiderId.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAutoBalanceUseWcl((v) => !v)}
+                      title="Include WCL Best Perf. Avg when balancing within each role (on by default)"
+                      className={`border-l border-[#3f4147] px-2 py-1.5 text-[10px] font-semibold transition-colors ${
+                        autoBalanceUseWcl
+                          ? 'bg-[#5865f2]/20 text-[#c9cdfb] hover:bg-[#5865f2]/30'
+                          : 'text-[#949ba4] hover:bg-[#383a40] hover:text-[#dbdee1]'
+                      }`}
+                    >
+                      WCL {autoBalanceUseWcl ? '✓' : 'Off'}
+                    </button>
+                  )}
+                </div>
               )}
 
               {canEdit && isSupabaseConfigured && (

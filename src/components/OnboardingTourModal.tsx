@@ -124,7 +124,7 @@ const OFFICER_STEPS: TourStep[] = [
     points: [
       'Connect your Raid-Helper server API key in Integrations to auto-create drafts from upcoming events every 30 minutes.',
       'Open "Signups" to link each Discord user to a character once — matches are remembered permanently.',
-      'Auto-Balance prioritizes Confirmed → Late → Tentative signups (skipping Absent, Bench, No-Response, and Non-Raiders) and blocks alts from joining their main’s raid.',
+      'Auto-Balance prioritizes Confirmed → Late → Tentative signups (skipping Absent, Bench, No-Response, and Non-Raiders), balances missing buffs & WCL Best Perf. Avg within each role by default (toggle "WCL" next to the button), and blocks alts from joining their main’s raid.',
       'Rare tools (Hide Draft, History, Clear Draft, JSON, Reset Roster) live inside the "More" menu.',
     ],
     actionLabel: 'Go to Raid Draft',

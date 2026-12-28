@@ -610,18 +610,79 @@ const SIGNUP_PRIORITY: Record<RaidHelperSignupStatus, number> = {
   absent: 99,
 };
 
+export interface AutoBalanceOptions {
+  /** Optional map of raider.id -> WCL Best Perf. Avg (0-100) for balancing within each role. */
+  parseAvgByRaiderId?: Map<string, number>;
+  /** Balance by missing WOW_FOREVER_BUFFS coverage (default: true). */
+  balanceByBuffs?: boolean;
+  /** Balance by WCL Best Perf. Avg within each role when parseAvgByRaiderId is provided (default: true). */
+  balanceByParses?: boolean;
+}
+
+function medianValue(nums: number[]): number | null {
+  if (nums.length === 0) return null;
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function computeBuffCoverageScore(
+  members: Raider[],
+  raidSize: RaidSize,
+): number {
+  let score = 0;
+  for (const buff of WOW_FOREVER_BUFFS) {
+    const required = buff.recommendedCount ?? 1;
+    let count = 0;
+    for (const m of members) {
+      if (doesRaiderProvideBuff(m, buff, raidSize)) count += 1;
+    }
+    if (count >= required) score += 1;
+    else if (count > 0) score += 0.5;
+  }
+  return score;
+}
+
+function computeBuffGain(
+  existingMembers: Raider[],
+  candidate: Raider,
+  raidSize: RaidSize,
+): number {
+  let gain = 0;
+  for (const buff of WOW_FOREVER_BUFFS) {
+    if (!doesRaiderProvideBuff(candidate, buff, raidSize)) continue;
+    const required = buff.recommendedCount ?? 1;
+    let current = 0;
+    for (const m of existingMembers) {
+      if (doesRaiderProvideBuff(m, buff, raidSize)) current += 1;
+    }
+    if (current < required) {
+      gain += current === 0 ? 1 : 0.5;
+    }
+  }
+  return gain;
+}
+
 export function autoBalanceDraft(
   raiders: Raider[],
   groups: RaidGroup[],
   raidSize: RaidSize,
   benchIds: string[] = [],
   signupStatusByRaiderId?: Map<string, RaidHelperSignupStatus>,
+  options?: AutoBalanceOptions,
 ): RaidGroup[] {
   const fresh: RaidGroup[] = groups.map((g) => ({
     ...g,
     slots: Array<string | null>(raidSize).fill(null),
   }));
   if (fresh.length === 0 || raiders.length === 0) return fresh;
+
+  const balanceByBuffs = options?.balanceByBuffs !== false;
+  const parseMap = options?.parseAvgByRaiderId;
+  const balanceByParses =
+    options?.balanceByParses !== false && Boolean(parseMap && parseMap.size > 0);
 
   const hasSignups = Boolean(signupStatusByRaiderId && signupStatusByRaiderId.size > 0);
   const benchSet = new Set(benchIds);
@@ -658,7 +719,44 @@ export function autoBalanceDraft(
   }
   if (eligible.length === 0) return fresh;
 
+  // Build apples-to-apples fallback parse score per role (so missing/low-kill
+  // raiders default to their role median instead of 0).
   const roleOrder: RaidRole[] = ['tank', 'healer', 'melee', 'ranged'];
+  const effectiveScoreById = new Map<string, number>();
+  if (balanceByParses && parseMap) {
+    const globalScores: number[] = [];
+    for (const r of eligible) {
+      const v = parseMap.get(r.id);
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        globalScores.push(v);
+      }
+    }
+    const globalMedian = medianValue(globalScores) ?? 50;
+    for (const role of roleOrder) {
+      const roleScores: number[] = [];
+      for (const r of eligible) {
+        if (getRaiderRole(r, raidSize) !== role) continue;
+        const v = parseMap.get(r.id);
+        if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+          roleScores.push(v);
+        }
+      }
+      const fallback = roleScores.length >= 2 ? (medianValue(roleScores) ?? globalMedian) : globalMedian;
+      for (const r of eligible) {
+        if (getRaiderRole(r, raidSize) !== role) continue;
+        const v = parseMap.get(r.id);
+        effectiveScoreById.set(
+          r.id,
+          typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback,
+        );
+      }
+    }
+  }
+
+  const getScore = (id: string): number => effectiveScoreById.get(id) ?? 50;
+  const getTier = (id: string): number =>
+    hasSignups ? SIGNUP_PRIORITY[signupStatusByRaiderId!.get(id) ?? 'absent'] : 0;
+
   const orderedPool: Raider[] = [];
   const tiers: Array<number | null> = hasSignups ? [0, 1, 2] : [null];
   for (const tier of tiers) {
@@ -671,14 +769,27 @@ export function autoBalanceDraft(
     for (const role of roleOrder) {
       const groupOfRole = tierMembers
         .filter((r) => getRaiderRole(r, raidSize) === role)
-        .sort((a, b) => a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name));
+        .sort((a, b) => {
+          if (balanceByParses) {
+            const diff = getScore(b.id) - getScore(a.id);
+            if (Math.abs(diff) > 0.05) return diff;
+          }
+          return a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name);
+        });
       orderedPool.push(...groupOfRole);
     }
   }
 
-  // Round-robin assignment across raid groups, keeping same classes spread out
-  // and placing tanks/healers in earlier party slots cleanly.
-  const perClassCursor = new Map<WowClassId, number>();
+  // Pass 1: Greedy placement prioritizing:
+  //   1) Even total count & role balance across splits
+  //   2) Most missing WOW_FOREVER_BUFFS gained (when balanceByBuffs is on)
+  //   3) Lowest current role Best Perf. Avg sum (when balanceByParses is on)
+  //   4) Fewest same-class members already in that split
+  const groupMembers = (raidIdx: number): Raider[] =>
+    fresh[raidIdx].slots
+      .filter((id): id is string => id !== null)
+      .map((id) => raiderLookup.get(id))
+      .filter((r): r is Raider => Boolean(r));
 
   const tryPlaceInRaid = (raidIndex: number, raiderId: string): boolean => {
     const target = fresh[raidIndex];
@@ -689,23 +800,113 @@ export function autoBalanceDraft(
   };
 
   for (const raider of orderedPool) {
-    const classCount = perClassCursor.get(raider.classId) ?? 0;
-    const preferredStart = classCount % fresh.length;
-    perClassCursor.set(raider.classId, classCount + 1);
-
-    // Pick among raids with open slots starting from preferredStart, preferring the raid with fewer total members
+    const role = getRaiderRole(raider, raidSize);
     const candidates = fresh
-      .map((g, idx) => ({
-        idx,
-        count: g.slots.filter(Boolean).length,
-        hasOpen: g.slots.some((s) => s === null),
-        dist: (idx - preferredStart + fresh.length) % fresh.length,
-      }))
+      .map((g, idx) => {
+        const members = groupMembers(idx);
+        const roleMembers = members.filter((m) => getRaiderRole(m, raidSize) === role);
+        const roleParseSum = balanceByParses
+          ? roleMembers.reduce((acc, m) => acc + getScore(m.id), 0)
+          : 0;
+        const buffGain = balanceByBuffs ? computeBuffGain(members, raider, raidSize) : 0;
+        const sameClassCount = members.filter((m) => m.classId === raider.classId).length;
+        return {
+          idx,
+          totalCount: members.length,
+          roleCount: roleMembers.length,
+          buffGain,
+          roleParseSum,
+          sameClassCount,
+          hasOpen: g.slots.some((s) => s === null),
+        };
+      })
       .filter((c) => c.hasOpen)
-      .sort((a, b) => a.count - b.count || a.dist - b.dist);
+      .sort((a, b) => {
+        // Keep role counts even (and avoid stacking one raid far ahead in total count)
+        if (a.roleCount !== b.roleCount) return a.roleCount - b.roleCount;
+        if (a.totalCount !== b.totalCount) return a.totalCount - b.totalCount;
+        if (balanceByBuffs && b.buffGain !== a.buffGain) return b.buffGain - a.buffGain;
+        if (balanceByParses && Math.abs(a.roleParseSum - b.roleParseSum) > 0.05) {
+          return a.roleParseSum - b.roleParseSum;
+        }
+        if (a.sameClassCount !== b.sameClassCount) return a.sameClassCount - b.sameClassCount;
+        return a.idx - b.idx;
+      });
 
     if (candidates.length > 0) {
       tryPlaceInRaid(candidates[0].idx, raider.id);
+    }
+  }
+
+  // Pass 2: Deterministic same-role swap polish to tighten Best Perf. Avg balance
+  // across splits without losing total raid buff coverage.
+  if (fresh.length >= 2 && balanceByParses) {
+    const getRoleSum = (raidIdx: number, role: RaidRole): number =>
+      groupMembers(raidIdx)
+        .filter((m) => getRaiderRole(m, raidSize) === role)
+        .reduce((acc, m) => acc + getScore(m.id), 0);
+
+    for (let pass = 0; pass < 20; pass++) {
+      let improved = false;
+      for (let i = 0; i < fresh.length; i++) {
+        for (let j = i + 1; j < fresh.length; j++) {
+          for (const role of roleOrder) {
+            const membersI = groupMembers(i);
+            const membersJ = groupMembers(j);
+            const sumI = getRoleSum(i, role);
+            const sumJ = getRoleSum(j, role);
+            const currentGap = Math.abs(sumI - sumJ);
+            if (currentGap <= 1.0) continue;
+
+            const buffBefore = balanceByBuffs
+              ? computeBuffCoverageScore(membersI, raidSize) +
+                computeBuffCoverageScore(membersJ, raidSize)
+              : 0;
+
+            let bestSwap: { slotI: number; slotJ: number; newGap: number } | null = null;
+            for (let si = 0; si < fresh[i].slots.length; si++) {
+              const idA = fresh[i].slots[si];
+              if (!idA) continue;
+              const rA = raiderLookup.get(idA);
+              if (!rA || getRaiderRole(rA, raidSize) !== role) continue;
+
+              for (let sj = 0; sj < fresh[j].slots.length; sj++) {
+                const idB = fresh[j].slots[sj];
+                if (!idB) continue;
+                const rB = raiderLookup.get(idB);
+                if (!rB || getRaiderRole(rB, raidSize) !== role) continue;
+                if (getTier(idA) !== getTier(idB)) continue;
+
+                const sA = getScore(idA);
+                const sB = getScore(idB);
+                const newGap = Math.abs((sumI - sA + sB) - (sumJ - sB + sA));
+                if (newGap >= currentGap - 1.0) continue;
+
+                if (balanceByBuffs) {
+                  const nextI = membersI.map((m) => (m.id === idA ? rB : m));
+                  const nextJ = membersJ.map((m) => (m.id === idB ? rA : m));
+                  const buffAfter =
+                    computeBuffCoverageScore(nextI, raidSize) +
+                    computeBuffCoverageScore(nextJ, raidSize);
+                  if (buffAfter < buffBefore) continue;
+                }
+
+                if (!bestSwap || newGap < bestSwap.newGap) {
+                  bestSwap = { slotI: si, slotJ: sj, newGap };
+                }
+              }
+            }
+
+            if (bestSwap) {
+              const tmp = fresh[i].slots[bestSwap.slotI];
+              fresh[i].slots[bestSwap.slotI] = fresh[j].slots[bestSwap.slotJ];
+              fresh[j].slots[bestSwap.slotJ] = tmp;
+              improved = true;
+            }
+          }
+        }
+      }
+      if (!improved) break;
     }
   }
 
