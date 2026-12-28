@@ -402,47 +402,75 @@ export function CharacterProfileModal({
               </div>
 
               {expandedProfession && (
-                <div className="space-y-2 rounded-md border border-[#3f4147] bg-[#1e1f22] p-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#f2f3f5]">
-                      {expandedProfession.professionName} Recipes (
-                      {filteredExpandedRecipes.length}
-                      {recipeSearch.trim()
-                        ? ` of ${expandedProfession.knownRecipes.length}`
-                        : ''}
-                      )
-                    </span>
-                    <div className="relative min-w-[160px] flex-1 max-w-[240px]">
+                <div className="overflow-hidden rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3f4147] bg-[#232428] px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{
+                          backgroundColor: expandedProfession.isPrimary
+                            ? '#5865f2'
+                            : '#949ba4',
+                        }}
+                      />
+                      <span className="text-xs font-semibold text-[#f2f3f5]">
+                        {expandedProfession.professionName}
+                      </span>
+                      <span className="rounded-full bg-[#313338] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
+                        {filteredExpandedRecipes.length}
+                        {recipeSearch.trim()
+                          ? ` / ${expandedProfession.knownRecipes.length}`
+                          : ''}
+                      </span>
+                    </div>
+                    <div className="relative min-w-[160px] max-w-[230px] flex-1">
                       <Search
                         size={12}
-                        className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#949ba4]"
+                        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#949ba4]"
                       />
                       <input
                         type="text"
                         value={recipeSearch}
                         onChange={(e) => setRecipeSearch(e.target.value)}
-                        placeholder="Filter recipes..."
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] py-1 pl-7 pr-2 text-[11px] text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                        placeholder={`Filter ${expandedProfession.knownRecipes.length} recipes...`}
+                        className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] py-1 pl-7 pr-6 text-[11px] text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
+                      {recipeSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setRecipeSearch('')}
+                          aria-label="Clear recipe filter"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#949ba4] hover:text-white"
+                        >
+                          <X size={11} />
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {filteredExpandedRecipes.length === 0 ? (
-                    <div className="py-3 text-center text-[11px] text-[#949ba4]">
+                    <div className="py-6 text-center text-xs text-[#949ba4]">
                       {expandedProfession.knownRecipes.length === 0
                         ? 'No known recipes synced for this profession yet.'
                         : 'No recipes match your filter.'}
                     </div>
                   ) : (
-                    <div className="flex max-h-44 flex-wrap gap-1 overflow-y-auto pr-1">
-                      {filteredExpandedRecipes.map((recipe) => (
-                        <span
-                          key={`${expandedProfession.professionId}-${recipe.id}-${recipe.name}`}
-                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[11px] text-[#dbdee1]"
-                        >
-                          {recipe.name}
-                        </span>
-                      ))}
+                    <div className="max-h-56 overflow-y-auto">
+                      <ul className="grid grid-cols-1 divide-y divide-[#3f4147]/35 sm:grid-cols-2 sm:divide-y-0">
+                        {filteredExpandedRecipes.map((recipe, idx) => (
+                          <li
+                            key={`${expandedProfession.professionId}-${recipe.id}-${recipe.name}`}
+                            className={`flex items-center gap-2.5 px-3 py-1.5 text-xs text-[#dbdee1] transition-colors hover:bg-[#2b2d31]/80 ${
+                              idx >= 2 ? 'sm:border-t sm:border-[#3f4147]/35' : ''
+                            } ${
+                              idx % 2 === 1 ? 'sm:border-l sm:border-[#3f4147]/35' : ''
+                            }`}
+                          >
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5865f2]/65" />
+                            <span className="truncate">{recipe.name}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
                 </div>
