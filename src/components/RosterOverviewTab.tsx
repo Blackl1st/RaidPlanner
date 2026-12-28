@@ -47,6 +47,7 @@ import type {
   SrWeek,
   WowClassId,
 } from '../types';
+import { isCountedLootAward } from '../utils/lootFilters';
 import {
   dedupeAttendanceSnapshots,
   groupAttendanceByNight,
@@ -313,6 +314,7 @@ export function RosterOverviewTab({
     const slug = toSlug(r.name);
     return awards
       .filter((a) => {
+        if (!isCountedLootAward(a)) return false;
         if (
           r.bnetCharacterId !== undefined &&
           a.bnetCharacterId !== null &&

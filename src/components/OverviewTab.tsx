@@ -43,6 +43,7 @@ import type {
   WclReport,
   WowClassId,
 } from '../types';
+import { isCountedLootAward } from '../utils/lootFilters';
 import {
   dedupeAttendanceSnapshots,
   groupAttendanceByNight,
@@ -345,6 +346,7 @@ export function OverviewTab({
   const filteredAwards = useMemo(
     () =>
       awards.filter((a) => {
+        if (!isCountedLootAward(a)) return false;
         if (
           a.bnetCharacterId !== null &&
           nonRaiderLookup.bnetIds.has(Number(a.bnetCharacterId))

@@ -58,6 +58,7 @@ import type {
   SrWeek,
   SrWeekReservesResponse,
 } from '../types';
+import { filterCountedLootAwards } from '../utils/lootFilters';
 import { createId } from '../utils/raidHelpers';
 import {
   computeSoftResAnalysis,
@@ -155,6 +156,11 @@ export function LootSoftResTab({
   const [srSchemaMissing, setSrSchemaMissing] = useState(false);
   const [srBusy, setSrBusy] = useState(false);
   const [srError, setSrError] = useState<string | null>(null);
+
+  const countedLootAwards = useMemo(
+    () => filterCountedLootAwards(lootAwards),
+    [lootAwards],
+  );
 
   const activeWeek = useMemo(
     () => srWeeks.find((w) => w.id === activeWeekId) ?? srWeeks[0] ?? null,
@@ -581,9 +587,9 @@ export function LootSoftResTab({
             }`}
           >
             Loot History
-            {lootAwards.length > 0 && (
+            {countedLootAwards.length > 0 && (
               <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px]">
-                {lootAwards.length}
+                {countedLootAwards.length}
               </span>
             )}
           </button>

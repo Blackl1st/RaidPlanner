@@ -362,7 +362,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const charName = (item.character_name ?? '').trim();
         const itemName = (item.item_name ?? '').trim();
         // Skip Gargul special non-player awards (e.g. ||de|| disenchant, ||bank||)
-        if (!charName || !itemName || /^\|+.*\|+$/.test(charName)) {
+        // and excluded utility/bag items (Unsullied Owl Statue, Onyxia Hide Backpack)
+        const itemLower = itemName.toLowerCase();
+        const itemIdNum =
+          typeof item.item_id === 'number' && Number.isFinite(item.item_id)
+            ? Math.round(item.item_id)
+            : null;
+        if (
+          !charName ||
+          !itemName ||
+          /^\|+.*\|+$/.test(charName) ||
+          itemLower === 'unsullied owl statue' ||
+          itemLower === 'onyxia hide backpack' ||
+          itemIdNum === 17966
+        ) {
           skipped += 1;
           continue;
         }

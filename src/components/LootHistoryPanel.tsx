@@ -27,6 +27,7 @@ import type {
   SrWeek,
   WowClassId,
 } from '../types';
+import { isCountedLootAward } from '../utils/lootFilters';
 import { CharacterProfileModal } from './CharacterProfileModal';
 
 export interface LootHistoryPanelProps {
@@ -100,7 +101,7 @@ const CATEGORY_META: Record<
 
 const CATEGORY_ORDER: LootCategory[] = ['offspec', 'mainspec', 'soft_reserve'];
 
-const DEFAULT_INSTANCES = ['Hyjal Summit', 'Barrow Deeps', "Onyxia's Lair"];
+const DEFAULT_INSTANCES = ['Hyjal Summit'];
 
 const SLOT_SORT_ORDER = [
   'Head',
@@ -538,6 +539,7 @@ export function LootHistoryPanel({
   const instanceOptions = useMemo(() => {
     const set = new Set<string>(DEFAULT_INSTANCES);
     for (const a of awards) {
+      if (!isCountedLootAward(a)) continue;
       const name = a.instanceName?.trim() || findInstanceName(a.raidId);
       if (name) set.add(name);
     }
@@ -573,9 +575,12 @@ export function LootHistoryPanel({
     return normalizedSlug ? nonRaiderLookup.slugs.has(normalizedSlug) : false;
   };
 
-  // Awards filtered by Slot + Instance (and excluding Non-Raiders)
+  // Awards filtered to counted Hyjal Summit loot (excl. Owl Statue, Onyxia Backpack, & Non-Raiders)
   const slotInstanceFilteredAwards = useMemo(() => {
     return awards.filter((a) => {
+      if (!isCountedLootAward(a)) {
+        return false;
+      }
       if (isNonRaiderMatch(a.characterName, a.characterSlug, a.bnetCharacterId)) {
         return false;
       }
