@@ -355,6 +355,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return targetWeek?.id ?? null;
       };
 
+      // Preload tombstoned dedupe_keys so officer-deleted awards are never re-uploaded
+      const { data: tombstoneRows } = await serviceClient
+        .from('loot_award_tombstones')
+        .select('dedupe_key')
+        .eq('guild_id', guildId);
+      const tombstonedKeys = new Set<string>(
+        ((tombstoneRows ?? []) as Array<{ dedupe_key?: string }>)
+          .map((t) => (t.dedupe_key ?? '').trim())
+          .filter(Boolean),
+      );
+
       let inserted = 0;
       let skipped = 0;
 
@@ -411,6 +422,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
           (item.checksum && item.checksum.trim()) ||
           (item.dedupe_key && item.dedupe_key.trim()) ||
           `${charSlug}:${item.item_id ?? ''}:${awardedIso}`;
+
+        if (tombstonedKeys.has(dedupeKey)) {
+          skipped += 1;
+          continue;
+        }
 
         const row = {
           guild_id: guildId,
