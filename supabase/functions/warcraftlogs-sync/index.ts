@@ -148,9 +148,23 @@ const WCL_CLASS_ID_TO_NAME: Record<number, string> = {
   11: 'Warrior',
 };
 
+const HEALER_SPEC_NAMES = new Set([
+  'holy',
+  'discipline',
+  'restoration',
+  'mistweaver',
+  'preservation',
+]);
+
+function isHealerSpecName(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  return HEALER_SPEC_NAMES.has(raw.trim().toLowerCase());
+}
+
 interface CharacterParseCandidate {
   name: string;
   className?: string;
+  isHealer?: boolean;
 }
 
 interface ParsedCharacterZoneRankings {
@@ -876,19 +890,27 @@ async function collectCharacterParseCandidates(
   guildId: string,
 ): Promise<CharacterParseCandidate[]> {
   const nonRaiderSlugs = new Set<string>();
+  const healerSlugs = new Set<string>();
   const { data: raiderRows, error: raiderErr } = await serviceClient
     .from('raiders')
-    .select('name, is_non_raider')
-    .eq('guild_id', guildId)
-    .eq('is_non_raider', true);
+    .select('name, is_non_raider, spec_id')
+    .eq('guild_id', guildId);
 
   if (raiderErr) {
-    console.error('warcraftlogs-sync raiders non-raider lookup error:', raiderErr);
+    console.error('warcraftlogs-sync raiders lookup error:', raiderErr);
   } else {
-    for (const r of (raiderRows ?? []) as Array<{ name?: string; is_non_raider?: boolean }>) {
-      if (r.is_non_raider && typeof r.name === 'string') {
-        const slug = toSlug(r.name);
-        if (slug) nonRaiderSlugs.add(slug);
+    for (const r of (raiderRows ?? []) as Array<{
+      name?: string;
+      is_non_raider?: boolean;
+      spec_id?: string | null;
+    }>) {
+      if (typeof r.name !== 'string') continue;
+      const slug = toSlug(r.name);
+      if (!slug) continue;
+      if (r.is_non_raider) {
+        nonRaiderSlugs.add(slug);
+      } else if (isHealerSpecName(r.spec_id)) {
+        healerSlugs.add(slug);
       }
     }
   }
@@ -898,11 +920,15 @@ async function collectCharacterParseCandidates(
     const cleanName = name.trim();
     const slug = toSlug(cleanName);
     if (!cleanName || !slug || nonRaiderSlugs.has(slug)) return;
+    const isHealer = healerSlugs.has(slug);
     const existing = candidateMap.get(slug);
     if (!existing) {
-      candidateMap.set(slug, { name: cleanName, className: className.trim() });
-    } else if (!existing.className && className.trim()) {
-      existing.className = className.trim();
+      candidateMap.set(slug, { name: cleanName, className: className.trim(), isHealer });
+    } else {
+      if (!existing.className && className.trim()) {
+        existing.className = className.trim();
+      }
+      if (isHealer) existing.isHealer = true;
     }
   };
 
@@ -998,7 +1024,7 @@ async function syncCharacterBestPerfAvg(params: {
     const fields = batch
       .map(
         (_, idx) =>
-          `c${idx}: character(name: $n${idx}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID zoneRankings }`,
+          `c${idx}: character(name: $n${idx}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID dpsRankings: zoneRankings(metric: dps) hpsRankings: zoneRankings(metric: hps) }`,
       )
       .join('\n      ');
     const query = `
@@ -1020,7 +1046,12 @@ async function syncCharacterBestPerfAvg(params: {
       const resp = await wclGraphQL<{
         characterData?: Record<
           string,
-          { name?: string | null; classID?: number | null; zoneRankings?: unknown } | null
+          {
+            name?: string | null;
+            classID?: number | null;
+            dpsRankings?: unknown;
+            hpsRankings?: unknown;
+          } | null
         >;
       }>(host, token, query, variables);
 
@@ -1028,7 +1059,21 @@ async function syncCharacterBestPerfAvg(params: {
       batch.forEach((cand, idx) => {
         const ch = charData[`c${idx}`];
         if (!ch || typeof ch !== 'object') return;
-        const parsed = parseCharacterZoneRankings(ch.zoneRankings, zoneNameById);
+        const dpsParsed = parseCharacterZoneRankings(ch.dpsRankings, zoneNameById);
+        const hpsParsed = parseCharacterZoneRankings(ch.hpsRankings, zoneNameById);
+
+        let parsed: ParsedCharacterZoneRankings | null = null;
+        if (cand.isHealer) {
+          parsed = hpsParsed ?? dpsParsed;
+        } else if (
+          hpsParsed &&
+          isHealerSpecName(hpsParsed.spec) &&
+          (!dpsParsed || hpsParsed.bossKills > dpsParsed.bossKills)
+        ) {
+          parsed = hpsParsed;
+        } else {
+          parsed = dpsParsed ?? hpsParsed;
+        }
         if (!parsed) return;
 
         const charName = (typeof ch.name === 'string' && ch.name.trim()) || cand.name.trim();
