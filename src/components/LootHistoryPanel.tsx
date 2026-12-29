@@ -28,7 +28,7 @@ import type {
   WowClassId,
 } from '../types';
 import { isCountedLootAward } from '../utils/lootFilters';
-import { CharacterProfileModal } from './CharacterProfileModal';
+import { useCharacterProfile } from '../lib/characterProfileContext';
 
 export interface LootHistoryPanelProps {
   awards: LootAward[];
@@ -382,6 +382,7 @@ export function LootHistoryPanel({
   onSetCharacterBlp,
 }: LootHistoryPanelProps) {
   // Filter state
+  const { openCharacterProfile, invalidateCharacterCache } = useCharacterProfile();
   const [slotFilter, setSlotFilter] = useState<string>('all');
   const [instanceFilter, setInstanceFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -397,16 +398,6 @@ export function LootHistoryPanel({
 
   // Toast / status banner
   const [banner, setBanner] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-
-  // Character Loot History modal
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
-  const [modalShowAllLoot, setModalShowAllLoot] = useState<boolean>(false);
-  const [blpDraft, setBlpDraft] = useState<string>('0');
-  const [blpReasonDraft, setBlpReasonDraft] = useState<string>('');
-  const [savingBlp, setSavingBlp] = useState<boolean>(false);
-  const [deletingAwardId, setDeletingAwardId] = useState<string | null>(null);
-  const [modalError, setModalError] = useState<string | null>(null);
-  const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
   // Log Loot modal
   const [showLogModal, setShowLogModal] = useState<boolean>(false);
@@ -791,24 +782,6 @@ export function LootHistoryPanel({
 
   const hasActiveFilters = slotFilter !== 'all' || instanceFilter !== 'all';
 
-  const selectedCharacter = useMemo(() => {
-    if (!selectedSlug) return null;
-    return allCharacterSummaries.find((r) => r.slug === selectedSlug) ?? null;
-  }, [selectedSlug, allCharacterSummaries]);
-
-  const selectedCharacterAwards = useMemo(() => {
-    if (!selectedCharacter) return [];
-    if (!hasActiveFilters || modalShowAllLoot) return selectedCharacter.awards;
-    return selectedCharacter.awards.filter((a) => {
-      if (slotFilter !== 'all' && normalizeSlotCategory(a.slot) !== slotFilter) return false;
-      if (instanceFilter !== 'all') {
-        const inst = a.instanceName?.trim() || findInstanceName(a.raidId);
-        if (inst.toLowerCase() !== instanceFilter.toLowerCase()) return false;
-      }
-      return true;
-    });
-  }, [selectedCharacter, hasActiveFilters, modalShowAllLoot, slotFilter, instanceFilter]);
-
   const catalogSuggestions = useMemo(() => {
     const q = logItemSearch.trim().toLowerCase();
     if (!q) return ALL_CATALOG_ITEMS.slice(0, 12);
@@ -846,12 +819,20 @@ export function LootHistoryPanel({
   };
 
   const openCharacterModal = (row: CharacterSummary) => {
-    setSelectedSlug(row.slug);
-    setModalShowAllLoot(false);
-    setBlpDraft(String(row.bonusRoll));
-    setBlpReasonDraft('');
-    setModalError(null);
-    setModalSuccess(null);
+    openCharacterProfile({
+      name: row.name,
+      bnetCharacterId: row.bnetCharacterId ?? null,
+      classId: row.classId,
+      onOpenLogLoot: (charName) => openLogLootModal(charName),
+      onSaveBlp: async (params) => {
+        await onSetCharacterBlp(params);
+        invalidateCharacterCache();
+      },
+      onDeleteAward: async (award) => {
+        await onDeleteAward(award.id);
+        invalidateCharacterCache();
+      },
+    });
   };
 
   const openLogLootModal = (prefillCharName?: string) => {
@@ -941,54 +922,6 @@ export function LootHistoryPanel({
       setLogError(err instanceof Error ? err.message : 'Failed to log loot award.');
     } finally {
       setLogBusy(false);
-    }
-  };
-
-  const handleSaveBlp = async () => {
-    if (!selectedCharacter) return;
-    if (!selectedCharacter.bnetCharacterId) {
-      setModalError('This character is not linked to Battle.net yet.');
-      return;
-    }
-    const numeric = Number(blpDraft);
-    if (!Number.isFinite(numeric) || numeric < 0) {
-      setModalError('Bonus roll must be a non-negative number.');
-      return;
-    }
-    setSavingBlp(true);
-    setModalError(null);
-    setModalSuccess(null);
-    try {
-      await onSetCharacterBlp({
-        bnetCharacterId: selectedCharacter.bnetCharacterId,
-        characterName: selectedCharacter.name,
-        characterSlug: selectedCharacter.slug,
-        bonusRoll: Math.trunc(numeric),
-        reason: blpReasonDraft.trim() || 'Manual officer adjustment',
-      });
-      setBlpReasonDraft('');
-      setModalSuccess(`Updated Bonus Roll to +${Math.trunc(numeric)}.`);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Failed to update Bonus Roll.');
-    } finally {
-      setSavingBlp(false);
-    }
-  };
-
-  const handleDeleteAwardClick = async (award: LootAward) => {
-    if (!window.confirm(`Delete "${award.itemName}" from ${award.characterName}'s history?`)) {
-      return;
-    }
-    setDeletingAwardId(award.id);
-    setModalError(null);
-    setModalSuccess(null);
-    try {
-      await onDeleteAward(award.id);
-      setModalSuccess(`Removed "${award.itemName}".`);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Failed to delete award.');
-    } finally {
-      setDeletingAwardId(null);
     }
   };
 
@@ -1640,41 +1573,6 @@ export function LootHistoryPanel({
           </table>
         </div>
       </div>
-
-      {/* Character Loot History Modal */}
-      {selectedCharacter && (
-        <CharacterProfileModal
-          character={{
-            name: selectedCharacter.name,
-            slug: selectedCharacter.slug,
-            classId: selectedCharacter.classId,
-            bnetCharacterId: selectedCharacter.bnetCharacterId,
-            bonusRoll: selectedCharacter.bonusRoll,
-            blpReason: selectedCharacter.blpReason,
-            totalAwardsCount: selectedCharacter.awards.length,
-          }}
-          awards={selectedCharacterAwards}
-          canEdit={canEdit}
-          blpDraft={blpDraft}
-          blpReasonDraft={blpReasonDraft}
-          savingBlp={savingBlp}
-          deletingAwardId={deletingAwardId}
-          modalError={modalError}
-          modalSuccess={modalSuccess}
-          hasActiveFilters={hasActiveFilters}
-          modalShowAllLoot={modalShowAllLoot}
-          onToggleShowAllLoot={() => setModalShowAllLoot((v) => !v)}
-          onBlpDraftChange={setBlpDraft}
-          onBlpReasonDraftChange={setBlpReasonDraft}
-          onSaveBlp={handleSaveBlp}
-          onDeleteAward={handleDeleteAwardClick}
-          onOpenLogLoot={(name) => {
-            setSelectedSlug(null);
-            openLogLootModal(name);
-          }}
-          onClose={() => setSelectedSlug(null)}
-        />
-      )}
 
       {/* + Log Loot Modal */}
       {showLogModal && canEdit && (

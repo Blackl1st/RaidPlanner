@@ -33,11 +33,8 @@ import {
 } from '../lib/professionsApi';
 import {
   fetchBlpBalances,
-  fetchLootAwards,
   fetchRaidAttendance,
   fetchSrWeeks,
-  rpcDeleteLootAward,
-  rpcSetCharacterBlp,
 } from '../lib/softresApi';
 import type {
   BlpBalance,
@@ -45,7 +42,6 @@ import type {
   BnetGuildStatus,
   CharacterAudit,
   CharacterProfession,
-  LootAward,
   RaidAbsence,
   RaidAttendanceSnapshot,
   Raider,
@@ -54,14 +50,13 @@ import type {
   SrWeek,
   WowClassId,
 } from '../types';
-import { isCountedLootAward } from '../utils/lootFilters';
 import {
   dedupeAttendanceSnapshots,
   groupAttendanceByNight,
   is20ManAttendance,
 } from '../utils/raidAttendance';
 import { parseBulkRaiders } from '../utils/raidHelpers';
-import { CharacterProfileModal } from './CharacterProfileModal';
+import { useCharacterProfile } from '../lib/characterProfileContext';
 import { RaidAbsencesPanel } from './RaidAbsencesPanel';
 import { RaidAttendancePanel } from './RaidAttendancePanel';
 import { RaidAuditPanel } from './RaidAuditPanel';
@@ -141,6 +136,7 @@ export function RosterOverviewTab({
   onDeleteRaider,
   onSwitchToDraft,
 }: RosterOverviewTabProps) {
+  const { openCharacterProfile: openSharedProfile } = useCharacterProfile();
   const [subTab, setSubTab] = useState<'members' | 'attendance' | 'audit'>(() => {
     if (typeof window === 'undefined') return 'members';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
@@ -149,7 +145,6 @@ export function RosterOverviewTab({
     return 'members';
   });
   const [search, setSearch] = useState('');
-  const [awards, setAwards] = useState<LootAward[]>([]);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [attendanceSnapshots, setAttendanceSnapshots] = useState<RaidAttendanceSnapshot[]>([]);
   const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
@@ -159,13 +154,6 @@ export function RosterOverviewTab({
   const [syncingAudits, setSyncingAudits] = useState(false);
   const [auditSyncMessage, setAuditSyncMessage] = useState<string | null>(null);
   const [auditSyncError, setAuditSyncError] = useState<string | null>(null);
-  const [selectedProfileRaider, setSelectedProfileRaider] = useState<Raider | null>(null);
-  const [blpDraft, setBlpDraft] = useState('0');
-  const [blpReasonDraft, setBlpReasonDraft] = useState('');
-  const [savingBlp, setSavingBlp] = useState(false);
-  const [deletingAwardId, setDeletingAwardId] = useState<string | null>(null);
-  const [profileError, setProfileError] = useState<string | null>(null);
-  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -191,7 +179,6 @@ export function RosterOverviewTab({
     if (!guildId || !isSupabaseConfigured) return;
     let cancelled = false;
     void Promise.all([
-      fetchLootAwards(guildId),
       fetchBlpBalances(guildId),
       fetchRaidAttendance(guildId),
       fetchSrWeeks(guildId).catch(() => ({ weeks: [] as SrWeek[], schemaMissing: false })),
@@ -201,7 +188,6 @@ export function RosterOverviewTab({
     ])
       .then(
         ([
-          nextAwards,
           nextBlp,
           nextAttendance,
           nextWeeks,
@@ -210,7 +196,6 @@ export function RosterOverviewTab({
           nextAbsences,
         ]) => {
           if (cancelled) return;
-          setAwards(nextAwards);
           setBlpBalances(nextBlp);
           setAttendanceSnapshots(nextAttendance);
           setSrWeeks(nextWeeks.weeks);
@@ -245,20 +230,6 @@ export function RosterOverviewTab({
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   }, [professions]);
 
-  const getAuditForRaider = (r: Raider): CharacterAudit | null => {
-    const slug = toSlug(r.name);
-    const hasCharId = r.bnetCharacterId !== undefined && Number(r.bnetCharacterId) > 0;
-    return (
-      audits.find((a) => {
-        if (hasCharId && a.bnetCharacterId > 0 && Number(a.bnetCharacterId) === Number(r.bnetCharacterId)) {
-          return true;
-        }
-        const aSlug = a.characterSlug ? toSlug(a.characterSlug) : toSlug(a.characterName);
-        return aSlug === slug;
-      }) ?? null
-    );
-  };
-
   const handleSyncAudits = async () => {
     if (!guildId) return;
     setSyncingAudits(true);
@@ -282,27 +253,6 @@ export function RosterOverviewTab({
     () => audits.filter((a) => a.missingEnchants.length > 0).length,
     [audits],
   );
-
-  const getProfessionsForRaider = (r: Raider): CharacterProfession[] => {
-    const slug = toSlug(r.name);
-    const hasCharId = r.bnetCharacterId !== undefined && Number(r.bnetCharacterId) > 0;
-    return professions
-      .filter((p) => {
-        if (
-          hasCharId &&
-          p.bnetCharacterId > 0 &&
-          Number(p.bnetCharacterId) === Number(r.bnetCharacterId)
-        ) {
-          return true;
-        }
-        const pSlug = p.characterSlug ? toSlug(p.characterSlug) : toSlug(p.characterName);
-        return pSlug === slug;
-      })
-      .sort((a, b) => {
-        if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
-        return a.professionName.localeCompare(b.professionName);
-      });
-  };
 
   const professionsByRaiderId = useMemo(() => {
     const map = new Map<string, CharacterProfession[]>();
@@ -344,104 +294,12 @@ export function RosterOverviewTab({
     return map;
   }, [professions, raiders]);
 
-  const getAwardsForRaider = (r: Raider): LootAward[] => {
-    const slug = toSlug(r.name);
-    return awards
-      .filter((a) => {
-        if (!isCountedLootAward(a)) return false;
-        if (
-          r.bnetCharacterId !== undefined &&
-          a.bnetCharacterId !== null &&
-          Number(a.bnetCharacterId) === Number(r.bnetCharacterId)
-        ) {
-          return true;
-        }
-        const awardSlug = a.characterSlug ? toSlug(a.characterSlug) : toSlug(a.characterName);
-        return awardSlug === slug;
-      })
-      .sort((a, b) => b.awardedAt.localeCompare(a.awardedAt));
-  };
-
-  const getBlpForRaider = (r: Raider): BlpBalance | null => {
-    const slug = toSlug(r.name);
-    return (
-      blpBalances.find((b) => {
-        if (
-          r.bnetCharacterId !== undefined &&
-          Number(b.bnetCharacterId) === Number(r.bnetCharacterId)
-        ) {
-          return true;
-        }
-        const bSlug = b.characterSlug ? toSlug(b.characterSlug) : toSlug(b.characterName);
-        return bSlug === slug;
-      }) ?? null
-    );
-  };
-
   const openCharacterProfile = (r: Raider) => {
-    const blp = getBlpForRaider(r);
-    setSelectedProfileRaider(r);
-    setBlpDraft(String(blp?.bonusRoll ?? 0));
-    setBlpReasonDraft('');
-    setProfileError(null);
-    setProfileSuccess(null);
-  };
-
-  const handleSaveProfileBlp = async () => {
-    if (!selectedProfileRaider || !guildId) return;
-    const blp = getBlpForRaider(selectedProfileRaider);
-    const charId = selectedProfileRaider.bnetCharacterId ?? blp?.bnetCharacterId ?? null;
-    if (!charId) {
-      setProfileError('Character must be linked to Battle.net to adjust BLP.');
-      return;
-    }
-    const parsed = Number(blpDraft);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      setProfileError('Enter a valid non-negative number for BLP.');
-      return;
-    }
-    setProfileError(null);
-    setProfileSuccess(null);
-    setSavingBlp(true);
-    try {
-      const slug = toSlug(selectedProfileRaider.name);
-      await rpcSetCharacterBlp({
-        guildId,
-        passcode: officerPasscode,
-        bnetCharacterId: charId,
-        characterName: selectedProfileRaider.name,
-        characterSlug: slug,
-        bonusRoll: Math.round(parsed),
-        reason: blpReasonDraft.trim() || 'Manual officer adjustment',
-      });
-      const refreshed = await fetchBlpBalances(guildId);
-      setBlpBalances(refreshed);
-      setBlpReasonDraft('');
-      setProfileSuccess(`Saved +${Math.round(parsed)} BLP.`);
-    } catch (err) {
-      setProfileError(err instanceof Error ? err.message : 'Failed to save BLP.');
-    } finally {
-      setSavingBlp(false);
-    }
-  };
-
-  const handleDeleteProfileAward = async (award: LootAward) => {
-    if (!guildId) return;
-    if (!window.confirm(`Delete "${award.itemName}" from ${award.characterName}'s loot history?`)) {
-      return;
-    }
-    setProfileError(null);
-    setProfileSuccess(null);
-    setDeletingAwardId(award.id);
-    try {
-      await rpcDeleteLootAward(guildId, officerPasscode, award.id);
-      setAwards((prev) => prev.filter((a) => a.id !== award.id));
-      setProfileSuccess(`Removed "${award.itemName}".`);
-    } catch (err) {
-      setProfileError(err instanceof Error ? err.message : 'Failed to delete award.');
-    } finally {
-      setDeletingAwardId(null);
-    }
+    openSharedProfile({
+      name: r.name,
+      bnetCharacterId: r.bnetCharacterId ?? null,
+      classId: r.classId,
+    });
   };
   const [roleFilter, setRoleFilter] = useState<RaidRole | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -1464,43 +1322,6 @@ export function RosterOverviewTab({
       </div>
       </>
       )}
-
-      {selectedProfileRaider &&
-        (() => {
-          const profileAwards = getAwardsForRaider(selectedProfileRaider);
-          const profileBlp = getBlpForRaider(selectedProfileRaider);
-          return (
-            <CharacterProfileModal
-              character={{
-                name: selectedProfileRaider.name,
-                slug: toSlug(selectedProfileRaider.name),
-                classId: selectedProfileRaider.classId,
-                bnetCharacterId:
-                  selectedProfileRaider.bnetCharacterId ??
-                  profileBlp?.bnetCharacterId ??
-                  null,
-                bonusRoll: profileBlp?.bonusRoll ?? 0,
-                blpReason: profileBlp?.lastReason ?? null,
-                totalAwardsCount: profileAwards.length,
-              }}
-              awards={profileAwards}
-              professions={getProfessionsForRaider(selectedProfileRaider)}
-              avatarUrl={getAuditForRaider(selectedProfileRaider)?.avatarUrl ?? null}
-              canEdit={!readOnly}
-              blpDraft={blpDraft}
-              blpReasonDraft={blpReasonDraft}
-              savingBlp={savingBlp}
-              deletingAwardId={deletingAwardId}
-              modalError={profileError}
-              modalSuccess={profileSuccess}
-              onBlpDraftChange={setBlpDraft}
-              onBlpReasonDraftChange={setBlpReasonDraft}
-              onSaveBlp={handleSaveProfileBlp}
-              onDeleteAward={handleDeleteProfileAward}
-              onClose={() => setSelectedProfileRaider(null)}
-            />
-          );
-        })()}
     </div>
   );
 }

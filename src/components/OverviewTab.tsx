@@ -49,6 +49,7 @@ import {
   groupAttendanceByNight,
   is20ManAttendance,
 } from '../utils/raidAttendance';
+import { useCharacterProfile } from '../lib/characterProfileContext';
 import { GuildEmblem } from './GuildEmblem';
 import { RoleIcon } from './RoleIcon';
 
@@ -196,6 +197,7 @@ export function OverviewTab({
   onGoToAttendance,
   onGoToLogs,
 }: OverviewTabProps) {
+  const { openCharacterProfile } = useCharacterProfile();
   const [weeks, setWeeks] = useState<SrWeek[]>([]);
   const [weekReserves, setWeekReserves] = useState<NativeSoftReserve[]>([]);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
@@ -876,16 +878,24 @@ export function OverviewTab({
               ) : (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {srProgress.missing.slice(0, 18).map(({ raider, count }) => (
-                    <span
+                    <button
                       key={raider.id}
-                      className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[11px] font-medium"
+                      type="button"
+                      onClick={() =>
+                        openCharacterProfile({
+                          name: raider.name,
+                          bnetCharacterId: raider.bnetCharacterId ?? null,
+                          classId: raider.classId,
+                        })
+                      }
+                      className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-[#5865f2]/60 hover:underline"
                       style={{ color: WOW_CLASSES[raider.classId].color }}
                     >
                       {raider.name}{' '}
                       <span className="text-[#949ba4]">
                         ({count}/{srProgress.targetMax})
                       </span>
-                    </span>
+                    </button>
                   ))}
                   {srProgress.missing.length > 18 && (
                     <span className="rounded bg-[#2b2d31] px-2 py-0.5 text-[11px] text-[#949ba4]">
@@ -1025,9 +1035,20 @@ export function OverviewTab({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold" style={{ color: clsColor }}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openCharacterProfile({
+                              name: award.characterName,
+                              bnetCharacterId: award.bnetCharacterId ?? null,
+                              classId: award.classId ?? null,
+                            })
+                          }
+                          className="font-semibold hover:underline"
+                          style={{ color: clsColor }}
+                        >
                           {award.characterName}
-                        </span>
+                        </button>
                         <span
                           className={`rounded border px-1 py-0.5 text-[9px] font-bold ${badge.className}`}
                         >
@@ -1266,9 +1287,14 @@ export function OverviewTab({
                           <span className="w-4 shrink-0 text-[10px] font-semibold tabular-nums text-[#7c828d]">
                             {idx + 1}.
                           </span>
-                          <span className="truncate font-semibold" style={{ color: clsColor }}>
+                          <button
+                            type="button"
+                            onClick={() => openCharacterProfile({ name: entry.name })}
+                            className="truncate font-semibold hover:underline"
+                            style={{ color: clsColor }}
+                          >
                             {entry.name}
-                          </span>
+                          </button>
                           <span className="shrink-0 text-[10px] tabular-nums text-[#7c828d]">
                             {entry.pulls}p
                           </span>
@@ -1316,14 +1342,21 @@ export function OverviewTab({
                   key={entry.name}
                   className="flex items-center justify-between rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
                 >
-                  <span
-                    className="truncate font-semibold"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openCharacterProfile({
+                        name: entry.name,
+                        classId: entry.classId ?? null,
+                      })
+                    }
+                    className="truncate text-left font-semibold hover:underline"
                     style={{
                       color: entry.classId ? WOW_CLASSES[entry.classId].color : '#f2f3f5',
                     }}
                   >
                     {entry.name}
-                  </span>
+                  </button>
                   <span className="shrink-0 rounded-full border border-[#a855f7]/45 bg-[#a855f7]/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#d8b4fe]">
                     +{entry.bonusRoll}
                   </span>
@@ -1348,14 +1381,21 @@ export function OverviewTab({
                   key={entry.name}
                   className="flex items-center justify-between rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
                 >
-                  <span
-                    className="truncate font-semibold"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openCharacterProfile({
+                        name: entry.name,
+                        classId: entry.classId ?? null,
+                      })
+                    }
+                    className="truncate text-left font-semibold hover:underline"
                     style={{
                       color: entry.classId ? WOW_CLASSES[entry.classId].color : '#f2f3f5',
                     }}
                   >
                     {entry.name}
-                  </span>
+                  </button>
                   <span className="shrink-0 tabular-nums text-[11px] text-[#6ee7a0]">
                     {entry.count}/{attendanceLeaders.totalNights} ({entry.pct}%)
                   </span>

@@ -32,6 +32,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminSupportModal } from './components/AdminSupportModal';
 import { BenchPanel } from './components/BenchPanel';
+import { CharacterProfileProvider } from './components/CharacterProfileContext';
 import { CraftingTab } from './components/CraftingTab';
 import { GuildAuditLogModal } from './components/GuildAuditLogModal';
 import { GuildEmblem } from './components/GuildEmblem';
@@ -2516,6 +2517,13 @@ function GuildPlannerWorkspace({
   }
 
   return (
+    <CharacterProfileProvider
+      guildId={guildProfile.id}
+      officerPasscode={officerPasscode}
+      isSupabaseConfigured={isSupabaseConfigured}
+      raiders={raiders}
+      canEdit={canEdit}
+    >
     <div className="flex min-h-screen flex-col bg-[#1e1f22] text-[#f2f3f5]">
       {/* Top Command Bar */}
       <header className="border-b border-[#3f4147] bg-[#2b2d31]">
@@ -3553,6 +3561,7 @@ function GuildPlannerWorkspace({
         {guildProfile.serverName} · Guild Raid Planner
       </footer>
     </div>
+    </CharacterProfileProvider>
   );
 }
 
