@@ -24,6 +24,7 @@ import {
   rpcHasAbsenceDiscordWebhook,
   rpcHasCraftDiscordWebhook,
   rpcSetAbsenceDiscordWebhook,
+  rpcSetCraftDiscordChannel,
   rpcSetCraftDiscordWebhook,
   rpcTestChannelDiscordWebhook,
   rpcUpdateGuildBranding,
@@ -53,6 +54,7 @@ interface OfficerLockModalProps {
   guildServerName: string;
   guildLogoUrl?: string | null;
   guildDiscordInviteUrl?: string | null;
+  guildCraftDiscordChannelId?: string | null;
   guildAccentColor?: string | null;
   guildRaidSchedule?: string | null;
   guildRecruitmentStatus?: 'open' | 'selective' | 'closed' | null;
@@ -171,6 +173,7 @@ export function OfficerLockModal({
   guildServerName,
   guildLogoUrl,
   guildDiscordInviteUrl,
+  guildCraftDiscordChannelId,
   guildAccentColor,
   guildRaidSchedule,
   guildRecruitmentStatus,
@@ -266,6 +269,8 @@ export function OfficerLockModal({
 
   // Craft Requests Discord webhook state
   const [craftWebhookInput, setCraftWebhookInput] = useState('');
+  const [craftChannelInput, setCraftChannelInput] = useState(guildCraftDiscordChannelId ?? '');
+  const [savingCraftChannel, setSavingCraftChannel] = useState(false);
   const [savingCraftWebhook, setSavingCraftWebhook] = useState(false);
   const [testingCraftWebhook, setTestingCraftWebhook] = useState(false);
   const [craftWebhookStatus, setCraftWebhookStatus] = useState<{
@@ -405,6 +410,7 @@ export function OfficerLockModal({
       setGuildServerInput(guildServerName);
       setGuildHideDraftInput(hideDraftPublic);
       setGuildLootModeInput(lootMode ?? (enableSoftres ? 'softres' : 'history_only'));
+      setCraftChannelInput(guildCraftDiscordChannelId ?? '');
       setAccentColorInput(guildAccentColor || '#5865f2');
       setRaidScheduleInput(guildRaidSchedule || '');
       setRecruitmentStatusInput(guildRecruitmentStatus || '');
@@ -1913,6 +1919,72 @@ export function OfficerLockModal({
                               </button>
                             </>
                           )}
+                        </div>
+                      </div>
+
+                      {/* Row 2b: Interactive Discord Bot Channel ID (Claim / Done / Reopen buttons) */}
+                      <div className="space-y-2 border-t border-[#2d2f36]/60 bg-[#18191d] p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-[#f2f3f5]">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#5865f2]" />
+                              Craft Channel ID (Interactive Buttons)
+                            </div>
+                            <p className="mt-0.5 text-[10px] text-[#949ba4]">
+                              Posts Claim / Mark Done / Reopen buttons via the RaidPlanner bot (Cancel stays web-only). Replaces the plain webhook above when set.
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              guildCraftDiscordChannelId
+                                ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                                : 'bg-[#25272d] text-[#949ba4]'
+                            }`}
+                          >
+                            {guildCraftDiscordChannelId ? 'Active' : 'Optional'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={craftChannelInput}
+                            onChange={(e) => setCraftChannelInput(e.target.value)}
+                            placeholder="Right-click channel → Copy Channel ID"
+                            className="min-w-[180px] flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-mono text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingCraftChannel}
+                            onClick={async () => {
+                              setSavingCraftChannel(true);
+                              setAuthError(null);
+                              setStatusMessage(null);
+                              try {
+                                await rpcSetCraftDiscordChannel(
+                                  guildId,
+                                  officerPasscode ?? '',
+                                  craftChannelInput.trim(),
+                                );
+                                if (onGuildLogoUpdated) await onGuildLogoUpdated();
+                                setStatusMessage(
+                                  craftChannelInput.trim()
+                                    ? 'Craft Channel ID saved — new requests will post interactive buttons.'
+                                    : 'Craft Channel ID cleared (falling back to webhook).',
+                                );
+                              } catch (err) {
+                                setAuthError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to save Craft Channel ID.',
+                                );
+                              } finally {
+                                setSavingCraftChannel(false);
+                              }
+                            }}
+                            className="rounded bg-[#5865f2] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                          >
+                            {savingCraftChannel ? 'Saving...' : 'Save'}
+                          </button>
                         </div>
                       </div>
 

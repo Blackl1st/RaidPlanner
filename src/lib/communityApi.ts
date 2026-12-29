@@ -127,6 +127,41 @@ export async function fetchCraftRequests(guildId: string): Promise<CraftRequest[
   }));
 }
 
+export async function rpcSetCraftDiscordChannel(
+  guildId: string,
+  passcode: string,
+  channelId: string,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('set_craft_discord_channel', {
+    p_guild_id: guildId,
+    p_passcode: passcode || '',
+    p_channel_id: channelId,
+  });
+  if (error) throw new Error(error.message || 'Failed to save craft Discord channel ID.');
+}
+
+export async function invokeCraftDiscordPost(params: {
+  action: 'post' | 'sync_message';
+  requestId: string;
+  mentionDiscordIds?: string[];
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    await client.functions.invoke('craft-discord-post', {
+      body: {
+        action: params.action,
+        request_id: params.requestId,
+        mention_discord_ids: params.mentionDiscordIds,
+      },
+    });
+  } catch {
+    // Non-fatal: DB row is already saved; bot post is skipped if token/channel isn't set
+  }
+}
+
 export async function rpcSubmitCraftRequest(params: {
   guildId: string;
   recipeName: string;

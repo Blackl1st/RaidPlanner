@@ -181,6 +181,7 @@ export interface GuildProfile {
   serverName: string;
   defaultPlanId: string;
   discordInviteUrl?: string | null;
+  craftDiscordChannelId?: string | null;
   logoUrl?: string | null;
   accentColor?: string | null;
   raidSchedule?: string | null;

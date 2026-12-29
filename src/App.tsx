@@ -3427,6 +3427,7 @@ function GuildPlannerWorkspace({
         guildServerName={guildProfile.serverName}
         guildLogoUrl={guildProfile.logoUrl}
         guildDiscordInviteUrl={guildProfile.discordInviteUrl}
+        guildCraftDiscordChannelId={guildProfile.craftDiscordChannelId}
         guildAccentColor={guildProfile.accentColor}
         guildRaidSchedule={guildProfile.raidSchedule}
         guildRecruitmentStatus={guildProfile.recruitmentStatus}

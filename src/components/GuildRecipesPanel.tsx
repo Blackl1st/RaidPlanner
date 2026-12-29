@@ -19,6 +19,7 @@ import {
 import { useMemo, useState } from 'react';
 import { WOW_CLASSES } from '../data/wowForever';
 import {
+  invokeCraftDiscordPost,
   rpcSubmitCraftRequest,
   rpcUpdateCraftRequestStatus,
 } from '../lib/communityApi';
@@ -496,7 +497,7 @@ export function GuildRecipesPanel({
     setQueueError(null);
 
     try {
-      await rpcSubmitCraftRequest({
+      const newRequestId = await rpcSubmitCraftRequest({
         guildId,
         recipeId:
           requestModalRecipe.recipeId > 0
@@ -512,6 +513,14 @@ export function GuildRecipesPanel({
         mentionDiscordIds:
           selectedMentionIds.length > 0 ? selectedMentionIds : undefined,
       });
+      if (newRequestId) {
+        void invokeCraftDiscordPost({
+          action: 'post',
+          requestId: newRequestId,
+          mentionDiscordIds:
+            selectedMentionIds.length > 0 ? selectedMentionIds : undefined,
+        });
+      }
       await onCraftRequestsUpdated?.();
       setQueueMessage(
         `Craft request submitted for ${requestModalRecipe.recipeName}.`,
@@ -546,6 +555,10 @@ export function GuildRecipesPanel({
         status,
         actorName:
           defaultBnetChar?.display_name ?? bnetStatus?.battletag ?? undefined,
+      });
+      void invokeCraftDiscordPost({
+        action: 'sync_message',
+        requestId: request.id,
       });
       await onCraftRequestsUpdated?.();
     } catch (err) {
@@ -1711,17 +1724,23 @@ export function GuildRecipesPanel({
                               Reopen
                             </button>
                           )}
-                          {(req.status === 'open' || req.status === 'claimed') && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleUpdateRequestStatus(req, 'cancelled')}
-                              className="ml-auto inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-1.5 py-0.5 text-[10.5px] font-medium text-[#fda4af] hover:border-[#f23f42]/50 hover:bg-[#f23f42]/10 disabled:opacity-50"
-                              title="Cancel request"
-                            >
-                              <XCircle size={10} />
-                            </button>
-                          )}
+                          {(req.status === 'open' || req.status === 'claimed') &&
+                            (canEdit ||
+                              bnetChars.some(
+                                (c) =>
+                                  c.display_name.toLowerCase() ===
+                                  req.requesterName.toLowerCase(),
+                              )) && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleUpdateRequestStatus(req, 'cancelled')}
+                                className="ml-auto inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-1.5 py-0.5 text-[10.5px] font-medium text-[#fda4af] hover:border-[#f23f42]/50 hover:bg-[#f23f42]/10 disabled:opacity-50"
+                                title="Cancel request (requester or officer only)"
+                              >
+                                <XCircle size={10} />
+                              </button>
+                            )}
                         </div>
                       )}
                     </div>

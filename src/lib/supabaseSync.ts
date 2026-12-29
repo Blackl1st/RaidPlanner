@@ -112,6 +112,7 @@ interface DbGuildRow {
   server_name: string | null;
   default_plan_id: string | null;
   discord_invite_url?: string | null;
+  craft_discord_channel_id?: string | null;
   logo_url?: string | null;
   accent_color?: string | null;
   raid_schedule?: string | null;
@@ -444,6 +445,7 @@ export async function fetchCloudGuild(
     serverName: guildRow.server_name?.trim() || 'WoW: Forever',
     defaultPlanId: guildRow.default_plan_id?.trim() || 'default',
     discordInviteUrl: guildRow.discord_invite_url ?? null,
+    craftDiscordChannelId: guildRow.craft_discord_channel_id ?? null,
     logoUrl: guildRow.logo_url ?? null,
     accentColor: guildRow.accent_color ?? '#5865f2',
     raidSchedule: guildRow.raid_schedule ?? null,

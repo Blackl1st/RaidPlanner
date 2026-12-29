@@ -8,7 +8,7 @@ import {
   fetchCharacterProfessions,
   invokeSyncGuildProfessions,
 } from '../lib/professionsApi';
-import { rpcGetDiscordUserLinks } from '../lib/supabaseSync';
+import { rpcGetDiscordUserLinks, getSupabaseClient } from '../lib/supabaseSync';
 import type {
   BnetGuildStatus,
   CharacterProfession,
@@ -63,8 +63,32 @@ export function CraftingTab({
       setDiscordLinks(nextDiscordLinks);
       setPinnedRecipes(nextPins);
     });
+    const client = getSupabaseClient();
+    const channel = client
+      ? client
+          .channel(`craft-requests-${guildId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'craft_requests',
+              filter: `guild_id=eq.${guildId}`,
+            },
+            () => {
+              void fetchCraftRequests(guildId)
+                .then((next) => {
+                  if (!cancelled) setCraftRequests(next);
+                })
+                .catch(() => {});
+            },
+          )
+          .subscribe()
+      : null;
+
     return () => {
       cancelled = true;
+      if (client && channel) void client.removeChannel(channel);
     };
   }, [guildId, isSupabaseConfigured, bnetStatus?.linked]);
 
