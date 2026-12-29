@@ -484,7 +484,7 @@ export function GuildRecipesPanel({
 
   const handleSubmitCraftRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!guildId || !requestModalRecipe || !bnetStatus?.linked) return;
+    if (!guildId || !requestModalRecipe || !bnetStatus?.linked || bnetChars.length === 0) return;
 
     const chosenChar =
       bnetChars.find((c) => String(c.bnet_character_id) === reqCharId) ??
@@ -1814,6 +1814,10 @@ export function GuildRecipesPanel({
                 <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
                   Please sign in with Battle.net (via Settings &amp; Sync) to submit a guild craft request so crafters know who to message in-game.
                 </div>
+              ) : bnetChars.length === 0 ? (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
+                  Only verified members of this guild can submit craft requests. None of your linked Battle.net characters were found in this guild&apos;s active roster.
+                </div>
               ) : (
                 <>
                   {bnetChars.length > 0 && (
@@ -1982,7 +1986,7 @@ export function GuildRecipesPanel({
                 </button>
                 <button
                   type="submit"
-                  disabled={!bnetStatus?.linked || reqSubmitting || !guildId}
+                  disabled={!bnetStatus?.linked || bnetChars.length === 0 || reqSubmitting || !guildId}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#5865f2] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Sparkles size={12} />

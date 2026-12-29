@@ -87,6 +87,7 @@ export function LogsPanel({
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [selectedBossFightId, setSelectedBossFightId] = useState<number | null>(null);
   const [selectedConsumeFightId, setSelectedConsumeFightId] = useState<number | null>(null);
+  const [selectedAnalysisFightId, setSelectedAnalysisFightId] = useState<number | null>(null);
   const [missingConsumesOnly, setMissingConsumesOnly] = useState(false);
   const [reportTab, setReportTab] = useState<'boss' | 'consumables' | 'analysis'>('boss');
   const [reportUrlInput, setReportUrlInput] = useState('');
@@ -200,7 +201,12 @@ export function LogsPanel({
     }
   };
 
-  const handleAnalyzeReport = async (code: string, force = false) => {
+  const handleAnalyzeReport = async (
+    code: string,
+    force = false,
+    fightId: number | null = null,
+    fightLabel?: string,
+  ) => {
     setError(null);
     setNotice(null);
     setAnalyzingCode(code);
@@ -209,6 +215,7 @@ export function LogsPanel({
         guildId: guildProfile.id,
         passcode: officerPasscode || undefined,
         reportCode: code,
+        fightId,
         force,
       });
       setData((prev) => ({
@@ -217,10 +224,14 @@ export function LogsPanel({
           r.code === code ? { ...r, analysis: res.analysis } : r,
         ),
       }));
+      const slice =
+        fightId !== null ? res.analysis.byFight?.[String(fightId)] : res.analysis;
       setNotice(
         res.cached
-          ? 'Loaded cached analysis (no WCL API call needed).'
-          : `Analyzed ${res.analysis.fightsAnalyzed} encounter${res.analysis.fightsAnalyzed === 1 ? '' : 's'} — cached for all officers.`,
+          ? `Loaded cached ${fightLabel ? `${fightLabel} ` : ''}analysis (no WCL API call needed).`
+          : fightLabel
+            ? `Analyzed ${fightLabel} — cached for all officers.`
+            : `Analyzed ${slice?.fightsAnalyzed ?? res.analysis.fightsAnalyzed} encounter${(slice?.fightsAnalyzed ?? res.analysis.fightsAnalyzed) === 1 ? '' : 's'} — cached for all officers.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to analyze report.');
@@ -458,6 +469,7 @@ export function LogsPanel({
                     setSelectedCode(r.code);
                     setSelectedBossFightId(null);
                     setSelectedConsumeFightId(null);
+                    setSelectedAnalysisFightId(null);
                   }}
                   className={`w-full rounded-xl border p-3 text-left transition-colors ${
                     isActive
@@ -589,9 +601,11 @@ export function LogsPanel({
                   >
                     <Sparkles size={13} />
                     Analysis
-                    {activeReport.analysis && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#6ee7a0]" />
-                    )}
+                    {activeReport.analysis &&
+                      (Array.isArray(activeReport.analysis.deaths) ||
+                        Object.keys(activeReport.analysis.byFight ?? {}).length > 0) && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#6ee7a0]" />
+                      )}
                   </button>
                 )}
               </div>
@@ -897,205 +911,259 @@ export function LogsPanel({
                 );
               })()}
 
-              {/* TIER 1 ON-DEMAND REPORT ANALYSIS */}
-              {reportTab === 'analysis' && canEdit && (
-                <div className="space-y-3">
-                  {!activeReport.analysis ? (
-                    <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#141517] p-8 text-center">
-                      <Sparkles size={26} className="mx-auto mb-2 text-[#5865f2]" />
-                      <h4 className="text-sm font-bold text-[#f2f3f5]">
-                        Tier 1 Report Analysis
-                      </h4>
-                      <p className="mx-auto mt-1 max-w-md text-xs text-[#949ba4]">
-                        Pulls compact boss-encounter summaries from WarcraftLogs (Deaths &amp;
-                        killing blows, Interrupts, Dispels, Key Raid Debuffs, and survival/utility
-                        casts). Cached in Postgres so every officer views it instantly.
-                      </p>
+              {/* TIER 1 ON-DEMAND REPORT ANALYSIS (ALL ENCOUNTERS + PER-BOSS / ATTEMPT) */}
+              {reportTab === 'analysis' && canEdit && (() => {
+                const wipeCounter = new Map<string, number>();
+                const fightOptions = activeReport.fights.map((f) => {
+                  let label = f.name;
+                  if (!f.kill) {
+                    const key = f.name.trim().toLowerCase();
+                    const n = (wipeCounter.get(key) ?? 0) + 1;
+                    wipeCounter.set(key, n);
+                    const pct = f.bossPercentage !== null ? ` ${f.bossPercentage}%` : '';
+                    label = `${f.name} · W${n}${pct}`;
+                  }
+                  return { fight: f, label };
+                });
+
+                const hasAllCached = Boolean(
+                  activeReport.analysis && Array.isArray(activeReport.analysis.deaths),
+                );
+                const selectedFightOption =
+                  selectedAnalysisFightId !== null
+                    ? fightOptions.find((o) => o.fight.id === selectedAnalysisFightId) ?? null
+                    : null;
+                const currentSlice =
+                  selectedAnalysisFightId === null
+                    ? hasAllCached
+                      ? activeReport.analysis!
+                      : null
+                    : (activeReport.analysis?.byFight?.[String(selectedAnalysisFightId)] ?? null);
+                const targetLabel = selectedFightOption?.label ?? 'All Encounters';
+
+                return (
+                  <div className="space-y-3">
+                    {/* Boss / Attempt Selector Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={analyzingCode === activeReport.code || !hasWclCredentials}
-                        onClick={() => void handleAnalyzeReport(activeReport.code)}
-                        className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5865f2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                        onClick={() => setSelectedAnalysisFightId(null)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          selectedAnalysisFightId === null
+                            ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                            : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-white'
+                        }`}
                       >
-                        <RefreshCw
-                          size={13}
-                          className={analyzingCode === activeReport.code ? 'animate-spin' : ''}
-                        />
-                        {analyzingCode === activeReport.code ? 'Analyzing...' : 'Analyze Report'}
+                        {hasAllCached && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#6ee7a0]" title="Cached" />
+                        )}
+                        All Encounters
                       </button>
+                      {fightOptions.map(({ fight, label }) => {
+                        const isSelected = selectedAnalysisFightId === fight.id;
+                        const isCached = Boolean(
+                          activeReport.analysis?.byFight?.[String(fight.id)],
+                        );
+                        return (
+                          <button
+                            key={fight.id}
+                            type="button"
+                            onClick={() => setSelectedAnalysisFightId(fight.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                              isSelected
+                                ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                                : fight.kill
+                                  ? 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-white'
+                                  : 'border-[#f23f42]/30 bg-[#f23f42]/5 text-[#fda4af]/90 hover:border-[#f23f42]/55 hover:text-[#fda4af]'
+                            }`}
+                          >
+                            {isCached && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#6ee7a0]" title="Cached" />
+                            )}
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ) : (
-                    (() => {
-                      const a = activeReport.analysis;
-                      return (
-                        <div className="space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3.5 py-2 text-[11px] text-[#949ba4]">
-                            <span>
-                              Analyzed <strong className="text-[#f2f3f5]">{a.fightsAnalyzed}</strong>{' '}
-                              encounter{a.fightsAnalyzed === 1 ? '' : 's'} ·{' '}
-                              <strong className="text-[#fda4af]">{a.totalDeaths}</strong> total death
-                              {a.totalDeaths === 1 ? '' : 's'} ·{' '}
-                              {new Date(a.analyzedAt).toLocaleString()}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={analyzingCode === activeReport.code || !hasWclCredentials}
-                              onClick={() => void handleAnalyzeReport(activeReport.code, true)}
-                              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
-                            >
-                              <RefreshCw
-                                size={11}
-                                className={analyzingCode === activeReport.code ? 'animate-spin' : ''}
-                              />
-                              {analyzingCode === activeReport.code ? 'Analyzing...' : 'Re-analyze'}
-                            </button>
-                          </div>
 
-                          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                            {/* Deaths */}
-                            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
-                              <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
-                                <Skull size={13} className="text-[#fda4af]" />
-                                Deaths &amp; Killing Blows ({a.totalDeaths})
-                              </h4>
-                              {a.deaths.length === 0 ? (
-                                <p className="text-xs text-[#6ee7a0]">Zero encounter deaths recorded!</p>
-                              ) : (
-                                <div className="space-y-1.5">
-                                  {a.deaths.map((d) => (
-                                    <div
-                                      key={d.name}
-                                      className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
-                                    >
-                                      <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => openCharacterProfile({ name: d.name })}
-                                            className="truncate font-semibold hover:underline"
-                                            style={{ color: getClassColor(d.className) }}
-                                          >
-                                            {d.name}
-                                          </button>
-                                          {d.count > 1 && (
-                                            <span className="rounded bg-[#f23f42]/20 px-1.5 py-0 text-[10px] font-bold text-[#fda4af] tabular-nums">
-                                              {d.count}x
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="truncate text-[10px] text-[#949ba4]">
-                                          {d.ability}
-                                          {d.fightName ? ` · ${d.fightName}` : ''}
-                                        </div>
-                                      </div>
-                                      {d.damage > 0 && (
-                                        <span className="shrink-0 text-[10px] tabular-nums text-[#fda4af]">
-                                          {d.damage.toLocaleString()}
-                                        </span>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
+                    {!currentSlice ? (
+                      <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#141517] p-8 text-center">
+                        <Sparkles size={26} className="mx-auto mb-2 text-[#5865f2]" />
+                        <h4 className="text-sm font-bold text-[#f2f3f5]">
+                          Analyze {targetLabel}
+                        </h4>
+                        <p className="mx-auto mt-1 max-w-md text-xs text-[#949ba4]">
+                          Pulls compact WCL summary tables (Deaths &amp; killing blows, Interrupts,
+                          Dispels, Key Raid Debuffs, and survival/utility casts)
+                          {selectedFightOption
+                            ? ` for this single ${selectedFightOption.fight.kill ? 'kill' : 'wipe attempt'}.`
+                            : ' across all boss encounters in this report.'}{' '}
+                          Cached in Postgres so every officer views it instantly.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={analyzingCode === activeReport.code || !hasWclCredentials}
+                          onClick={() =>
+                            void handleAnalyzeReport(
+                              activeReport.code,
+                              false,
+                              selectedAnalysisFightId,
+                              selectedFightOption?.label,
+                            )
+                          }
+                          className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5865f2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            size={13}
+                            className={analyzingCode === activeReport.code ? 'animate-spin' : ''}
+                          />
+                          {analyzingCode === activeReport.code
+                            ? 'Analyzing...'
+                            : `Analyze ${targetLabel}`}
+                        </button>
+                      </div>
+                    ) : (
+                      (() => {
+                        const a = currentSlice;
+                        return (
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3.5 py-2 text-[11px] text-[#949ba4]">
+                              <span>
+                                <strong className="text-[#f2f3f5]">{targetLabel}</strong> · Analyzed{' '}
+                                <strong className="text-[#f2f3f5]">{a.fightsAnalyzed}</strong>{' '}
+                                encounter{a.fightsAnalyzed === 1 ? '' : 's'} ·{' '}
+                                <strong className="text-[#fda4af]">{a.totalDeaths}</strong> total
+                                death{a.totalDeaths === 1 ? '' : 's'} ·{' '}
+                                {new Date(a.analyzedAt).toLocaleString()}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={analyzingCode === activeReport.code || !hasWclCredentials}
+                                onClick={() =>
+                                  void handleAnalyzeReport(
+                                    activeReport.code,
+                                    true,
+                                    selectedAnalysisFightId,
+                                    selectedFightOption?.label,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
+                              >
+                                <RefreshCw
+                                  size={11}
+                                  className={analyzingCode === activeReport.code ? 'animate-spin' : ''}
+                                />
+                                {analyzingCode === activeReport.code ? 'Analyzing...' : 'Re-analyze'}
+                              </button>
                             </div>
 
-                            {/* Key Raid Debuff Uptimes */}
-                            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
-                              <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
-                                <Shield size={13} className="text-amber-300" />
-                                Key Raid Debuff Uptimes
-                              </h4>
-                              {a.debuffs.length === 0 ? (
-                                <p className="text-xs text-[#949ba4]">
-                                  No tracked raid debuffs detected on bosses.
-                                </p>
-                              ) : (
-                                <div className="space-y-2">
-                                  {a.debuffs.map((db) => {
-                                    const color =
-                                      db.uptimePct >= 85
-                                        ? '#23a559'
-                                        : db.uptimePct >= 60
-                                          ? '#f59e0b'
-                                          : '#f23f42';
-                                    return (
-                                      <div key={db.name} className="space-y-0.5 text-xs">
-                                        <div className="flex items-center justify-between gap-2">
-                                          <span className="truncate text-[#dbdee1]">{db.name}</span>
-                                          <span
-                                            className="shrink-0 font-bold tabular-nums"
-                                            style={{ color }}
-                                          >
-                                            {db.uptimePct}%
-                                          </span>
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                              {/* Deaths */}
+                              <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
+                                <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
+                                  <Skull size={13} className="text-[#fda4af]" />
+                                  Deaths &amp; Killing Blows ({a.totalDeaths})
+                                </h4>
+                                {a.deaths.length === 0 ? (
+                                  <p className="text-xs text-[#6ee7a0]">Zero encounter deaths recorded!</p>
+                                ) : (
+                                  <div className="space-y-1.5">
+                                    {a.deaths.map((d) => (
+                                      <div
+                                        key={`${d.name}-${d.ability}-${d.fightName}`}
+                                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => openCharacterProfile({ name: d.name })}
+                                              className="truncate font-semibold hover:underline"
+                                              style={{ color: getClassColor(d.className) }}
+                                            >
+                                              {d.name}
+                                            </button>
+                                            {d.count > 1 && (
+                                              <span className="rounded bg-[#f23f42]/20 px-1.5 py-0 text-[10px] font-bold text-[#fda4af] tabular-nums">
+                                                {d.count}x
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="truncate text-[10px] text-[#949ba4]">
+                                            {d.ability}
+                                            {d.fightName && selectedAnalysisFightId === null
+                                              ? ` · ${d.fightName}`
+                                              : ''}
+                                          </div>
                                         </div>
-                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1e1f22]">
-                                          <div
-                                            className="h-full rounded-full"
-                                            style={{
-                                              width: `${db.uptimePct}%`,
-                                              backgroundColor: color,
-                                            }}
-                                          />
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Interrupts */}
-                            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
-                              <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
-                                <Activity size={13} className="text-[#38bdf8]" />
-                                Interrupts
-                              </h4>
-                              {a.interrupts.length === 0 ? (
-                                <p className="text-xs text-[#949ba4]">No interrupts logged.</p>
-                              ) : (
-                                <div className="space-y-1">
-                                  {a.interrupts.map((u) => (
-                                    <div
-                                      key={u.name}
-                                      className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/60 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
-                                    >
-                                      <div className="min-w-0">
-                                        <button
-                                          type="button"
-                                          onClick={() => openCharacterProfile({ name: u.name })}
-                                          className="truncate font-semibold hover:underline"
-                                          style={{ color: getClassColor(u.className) }}
-                                        >
-                                          {u.name}
-                                        </button>
-                                        {u.topAbility && (
-                                          <span className="ml-1.5 text-[10px] text-[#949ba4]">
-                                            {u.topAbility}
+                                        {d.damage > 0 && (
+                                          <span className="shrink-0 text-[10px] tabular-nums text-[#fda4af]">
+                                            {d.damage.toLocaleString()}
                                           </span>
                                         )}
                                       </div>
-                                      <span className="shrink-0 font-bold tabular-nums text-[#38bdf8]">
-                                        {u.total}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
 
-                            {/* Dispels & Survival Casts */}
-                            <div className="space-y-3">
+                              {/* Key Raid Debuff Uptimes */}
                               <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
                                 <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
-                                  <Sparkles size={13} className="text-purple-300" />
-                                  Dispels
+                                  <Shield size={13} className="text-amber-300" />
+                                  Key Raid Debuff Uptimes
                                 </h4>
-                                {a.dispels.length === 0 ? (
-                                  <p className="text-xs text-[#949ba4]">No dispels logged.</p>
+                                {a.debuffs.length === 0 ? (
+                                  <p className="text-xs text-[#949ba4]">
+                                    No tracked raid debuffs detected on bosses.
+                                  </p>
+                                ) : (
+                                  <div className="space-y-2">
+                                    {a.debuffs.map((db) => {
+                                      const color =
+                                        db.uptimePct >= 85
+                                          ? '#23a559'
+                                          : db.uptimePct >= 60
+                                            ? '#f59e0b'
+                                            : '#f23f42';
+                                      return (
+                                        <div key={db.name} className="space-y-0.5 text-xs">
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="truncate text-[#dbdee1]">{db.name}</span>
+                                            <span
+                                              className="shrink-0 font-bold tabular-nums"
+                                              style={{ color }}
+                                            >
+                                              {db.uptimePct}%
+                                            </span>
+                                          </div>
+                                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1e1f22]">
+                                            <div
+                                              className="h-full rounded-full"
+                                              style={{
+                                                width: `${db.uptimePct}%`,
+                                                backgroundColor: color,
+                                              }}
+                                            />
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Interrupts */}
+                              <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
+                                <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
+                                  <Activity size={13} className="text-[#38bdf8]" />
+                                  Interrupts
+                                </h4>
+                                {a.interrupts.length === 0 ? (
+                                  <p className="text-xs text-[#949ba4]">No interrupts logged.</p>
                                 ) : (
                                   <div className="space-y-1">
-                                    {a.dispels.map((u) => (
+                                    {a.interrupts.map((u) => (
                                       <div
                                         key={u.name}
                                         className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/60 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
@@ -1115,7 +1183,7 @@ export function LogsPanel({
                                             </span>
                                           )}
                                         </div>
-                                        <span className="shrink-0 font-bold tabular-nums text-purple-300">
+                                        <span className="shrink-0 font-bold tabular-nums text-[#38bdf8]">
                                           {u.total}
                                         </span>
                                       </div>
@@ -1124,53 +1192,94 @@ export function LogsPanel({
                                 )}
                               </div>
 
-                              <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
-                                <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
-                                  <HeartPulse size={13} className="text-[#6ee7a0]" />
-                                  Survival &amp; Utility Casts
-                                </h4>
-                                {a.survivalCasts.length === 0 ? (
-                                  <p className="text-xs text-[#949ba4]">
-                                    No Healthstone / Potion / Rebirth / CD casts logged.
-                                  </p>
-                                ) : (
-                                  <div className="space-y-1">
-                                    {a.survivalCasts.map((u) => (
-                                      <div
-                                        key={u.name}
-                                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/60 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
-                                      >
-                                        <div className="min-w-0">
-                                          <button
-                                            type="button"
-                                            onClick={() => openCharacterProfile({ name: u.name })}
-                                            className="truncate font-semibold hover:underline"
-                                            style={{ color: getClassColor(u.className) }}
-                                          >
-                                            {u.name}
-                                          </button>
-                                          {u.topAbility && (
-                                            <span className="ml-1.5 text-[10px] text-[#949ba4]">
-                                              {u.topAbility}
-                                            </span>
-                                          )}
+                              {/* Dispels & Survival Casts */}
+                              <div className="space-y-3">
+                                <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
+                                  <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
+                                    <Sparkles size={13} className="text-purple-300" />
+                                    Dispels
+                                  </h4>
+                                  {a.dispels.length === 0 ? (
+                                    <p className="text-xs text-[#949ba4]">No dispels logged.</p>
+                                  ) : (
+                                    <div className="space-y-1">
+                                      {a.dispels.map((u) => (
+                                        <div
+                                          key={u.name}
+                                          className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/60 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                                        >
+                                          <div className="min-w-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => openCharacterProfile({ name: u.name })}
+                                              className="truncate font-semibold hover:underline"
+                                              style={{ color: getClassColor(u.className) }}
+                                            >
+                                              {u.name}
+                                            </button>
+                                            {u.topAbility && (
+                                              <span className="ml-1.5 text-[10px] text-[#949ba4]">
+                                                {u.topAbility}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="shrink-0 font-bold tabular-nums text-purple-300">
+                                            {u.total}
+                                          </span>
                                         </div>
-                                        <span className="shrink-0 font-bold tabular-nums text-[#6ee7a0]">
-                                          {u.total}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
+                                  <h4 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#b5bac1]">
+                                    <HeartPulse size={13} className="text-[#6ee7a0]" />
+                                    Survival &amp; Utility Casts
+                                  </h4>
+                                  {a.survivalCasts.length === 0 ? (
+                                    <p className="text-xs text-[#949ba4]">
+                                      No Healthstone / Potion / Rebirth / CD casts logged.
+                                    </p>
+                                  ) : (
+                                    <div className="space-y-1">
+                                      {a.survivalCasts.map((u) => (
+                                        <div
+                                          key={u.name}
+                                          className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/60 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                                        >
+                                          <div className="min-w-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => openCharacterProfile({ name: u.name })}
+                                              className="truncate font-semibold hover:underline"
+                                              style={{ color: getClassColor(u.className) }}
+                                            >
+                                              {u.name}
+                                            </button>
+                                            {u.topAbility && (
+                                              <span className="ml-1.5 text-[10px] text-[#949ba4]">
+                                                {u.topAbility}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="shrink-0 font-bold tabular-nums text-[#6ee7a0]">
+                                            {u.total}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })()
-                  )}
-                </div>
-              )}
+                        );
+                      })()
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

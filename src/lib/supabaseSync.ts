@@ -1531,6 +1531,7 @@ export async function invokeWclAnalyzeReport(params: {
   guildId: string;
   passcode?: string;
   reportCode: string;
+  fightId?: number | null;
   force?: boolean;
 }): Promise<{
   code: string;
@@ -1544,6 +1545,7 @@ export async function invokeWclAnalyzeReport(params: {
       guild_id: params.guildId,
       passcode: params.passcode || undefined,
       analyze_report_code: params.reportCode,
+      fight_id: typeof params.fightId === 'number' ? params.fightId : undefined,
       force: params.force === true ? true : undefined,
     },
   });

@@ -1357,20 +1357,34 @@ async function analyzeSingleReport(params: {
   endpointHost: string;
   token: string;
   code: string;
+  fightId?: number | null;
   force?: boolean;
 }): Promise<{ analysis: Record<string, unknown>; cached: boolean }> {
-  const { serviceClient, guildId, endpointHost, token, code, force = false } = params;
+  const { serviceClient, guildId, endpointHost, token, code, fightId = null, force = false } = params;
+  const fightKey = typeof fightId === 'number' && Number.isInteger(fightId) && fightId > 0 ? String(fightId) : null;
 
-  // Return cached DB analysis immediately so multiple officers never re-hit WCL for the same log
+  // Always load existing analysis row so we preserve byFight cache & serve cached results immediately
+  const { data: existingRow } = await serviceClient
+    .from('wcl_reports')
+    .select('analysis')
+    .eq('guild_id', guildId)
+    .eq('code', code)
+    .maybeSingle<{ analysis?: Record<string, unknown> | null }>();
+  const existingAnalysis =
+    existingRow?.analysis && typeof existingRow.analysis === 'object'
+      ? (existingRow.analysis as Record<string, unknown>)
+      : null;
+  const existingByFight =
+    existingAnalysis?.byFight && typeof existingAnalysis.byFight === 'object'
+      ? ({ ...(existingAnalysis.byFight as Record<string, unknown>) })
+      : {};
+
   if (!force) {
-    const { data: existingRow } = await serviceClient
-      .from('wcl_reports')
-      .select('analysis')
-      .eq('guild_id', guildId)
-      .eq('code', code)
-      .maybeSingle<{ analysis?: Record<string, unknown> | null }>();
-    if (existingRow?.analysis && typeof existingRow.analysis === 'object') {
-      return { analysis: existingRow.analysis, cached: true };
+    if (fightKey && existingByFight[fightKey]) {
+      return { analysis: existingAnalysis!, cached: true };
+    }
+    if (!fightKey && existingAnalysis && Array.isArray(existingAnalysis.deaths)) {
+      return { analysis: existingAnalysis, cached: true };
     }
   }
 
@@ -1395,7 +1409,8 @@ async function analyzeSingleReport(params: {
     };
   }>(host, token, metaQuery, { code });
 
-  const fights = metaResp.reportData?.report?.fights ?? [];
+  const allFights = metaResp.reportData?.report?.fights ?? [];
+  const fights = fightKey ? allFights.filter((f) => String(f.id) === fightKey) : allFights;
   const fightNameById = new Map<number, string>();
   let minStart = Number.POSITIVE_INFINITY;
   let maxEnd = 0;
@@ -1409,15 +1424,16 @@ async function analyzeSingleReport(params: {
   const endArg = maxEnd > startArg ? maxEnd : 999999999;
 
   // Single lightweight query using WCL pre-aggregated summary tables (NO raw event streams)
+  const fightFilter = fightKey ? `, fightIDs: [${fightKey}]` : '';
   const tableQuery = `
     query ReportTier1Analysis($code: String!, $start: Float!, $end: Float!) {
       reportData {
         report(code: $code) {
-          deaths: table(dataType: Deaths, killType: Encounters, startTime: $start, endTime: $end)
-          interrupts: table(dataType: Interrupts, killType: Encounters, startTime: $start, endTime: $end)
-          dispels: table(dataType: Dispels, killType: Encounters, startTime: $start, endTime: $end)
-          debuffs: table(dataType: Debuffs, killType: Encounters, startTime: $start, endTime: $end, hostilityType: Enemies)
-          casts: table(dataType: Casts, killType: Encounters, startTime: $start, endTime: $end)
+          deaths: table(dataType: Deaths, killType: Encounters, startTime: $start, endTime: $end${fightFilter})
+          interrupts: table(dataType: Interrupts, killType: Encounters, startTime: $start, endTime: $end${fightFilter})
+          dispels: table(dataType: Dispels, killType: Encounters, startTime: $start, endTime: $end${fightFilter})
+          debuffs: table(dataType: Debuffs, killType: Encounters, startTime: $start, endTime: $end, hostilityType: Enemies${fightFilter})
+          casts: table(dataType: Casts, killType: Encounters, startTime: $start, endTime: $end${fightFilter})
         }
       }
     }
@@ -1590,7 +1606,7 @@ async function analyzeSingleReport(params: {
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
     .slice(0, 15);
 
-  const analysis = {
+  const sliceAnalysis = {
     analyzedAt: new Date().toISOString(),
     fightsAnalyzed: fights.length,
     totalDeaths: rawDeaths.length,
@@ -1601,9 +1617,19 @@ async function analyzeSingleReport(params: {
     survivalCasts,
   };
 
+  let mergedAnalysis: Record<string, unknown>;
+  if (fightKey) {
+    existingByFight[fightKey] = sliceAnalysis;
+    mergedAnalysis = existingAnalysis
+      ? { ...existingAnalysis, byFight: existingByFight }
+      : { byFight: existingByFight };
+  } else {
+    mergedAnalysis = { ...sliceAnalysis, byFight: existingByFight };
+  }
+
   const { error: updErr } = await serviceClient
     .from('wcl_reports')
-    .update({ analysis })
+    .update({ analysis: mergedAnalysis })
     .eq('guild_id', guildId)
     .eq('code', code);
 
@@ -1611,7 +1637,7 @@ async function analyzeSingleReport(params: {
     throw new Error(`Failed to save analysis (${updErr.message}).`);
   }
 
-  return { analysis, cached: false };
+  return { analysis: mergedAnalysis, cached: false };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -1710,12 +1736,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     if (analyzeCode) {
       const force = body.force === true;
+      const fightIdRaw =
+        body.fight_id !== undefined && body.fight_id !== null && body.fight_id !== ''
+          ? Number(body.fight_id)
+          : null;
+      const fightId =
+        fightIdRaw !== null && Number.isInteger(fightIdRaw) && fightIdRaw > 0
+          ? fightIdRaw
+          : null;
       const { analysis, cached } = await analyzeSingleReport({
         serviceClient,
         guildId,
         endpointHost,
         token,
         code: analyzeCode,
+        fightId,
         force,
       });
       return jsonResponse({ code: analyzeCode, analysis, cached });

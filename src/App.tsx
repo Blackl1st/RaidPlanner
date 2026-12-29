@@ -37,6 +37,7 @@ import { CraftingTab } from './components/CraftingTab';
 import { GuildAuditLogModal } from './components/GuildAuditLogModal';
 import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
+import { HelpCenterTab, type HelpNavigateTab } from './components/HelpCenterTab';
 import { LogsPanel } from './components/LogsPanel';
 import { LootSoftResTab } from './components/LootSoftResTab';
 import { OfficerLockModal } from './components/OfficerLockModal';
@@ -362,7 +363,7 @@ function GuildPlannerWorkspace({
   );
   const [wclCharacterParses, setWclCharacterParses] = useState<WclCharacterParse[]>([]);
   const [autoBalanceUseWcl, setAutoBalanceUseWcl] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'crafting' | 'logs'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'crafting' | 'logs' | 'help'>(() => {
     if (typeof window === 'undefined') return 'overview';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (
@@ -378,6 +379,7 @@ function GuildPlannerWorkspace({
     if (tab === 'roster' || tab === 'attendance' || tab === 'audit') return 'roster';
     if (tab === 'draft') return 'draft';
     if (tab === 'logs') return 'logs';
+    if (tab === 'help' || tab === 'faq') return 'help';
     return 'overview';
   });
 
@@ -405,6 +407,9 @@ function GuildPlannerWorkspace({
       url.searchParams.delete('week');
     } else if (activeTab === 'logs') {
       url.searchParams.set('tab', 'logs');
+      url.searchParams.delete('week');
+    } else if (activeTab === 'help') {
+      url.searchParams.set('tab', 'help');
       url.searchParams.delete('week');
     } else if (
       currentTab !== 'sr' &&
@@ -2584,12 +2589,16 @@ function GuildPlannerWorkspace({
 
             <button
               type="button"
-              onClick={() => setShowTourModal(true)}
-              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#25272d] hover:text-[#f2f3f5]"
-              title="Open Quick-Start Guide"
+              onClick={() => setActiveTab('help')}
+              className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                effectiveActiveTab === 'help'
+                  ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                  : 'border-[#2d2f36] bg-[#141517] text-[#b5bac1] hover:bg-[#25272d] hover:text-[#f2f3f5]'
+              }`}
+              title="Help Center, FAQ & What's New"
             >
               <HelpCircle size={13} className="text-[#5865f2]" />
-              <span className="hidden sm:inline">Guide</span>
+              <span className="hidden sm:inline">Help</span>
             </button>
 
             <button
@@ -3160,6 +3169,22 @@ function GuildPlannerWorkspace({
             raiders={raiders}
             canEdit={canEdit}
             bnetStatus={bnetStatus}
+          />
+        </div>
+      ) : effectiveActiveTab === 'help' ? (
+        <div className="flex-1">
+          <HelpCenterTab
+            guildName={guildProfile.name}
+            canEdit={canEdit}
+            enableSoftres={enableSoftres}
+            onLaunchTour={() => setShowTourModal(true)}
+            onNavigateTab={(tab: HelpNavigateTab) => {
+              if (tab === 'settings') {
+                setShowOfficerModal(true);
+                return;
+              }
+              setActiveTab(tab);
+            }}
           />
         </div>
       ) : effectiveActiveTab === 'logs' ? (

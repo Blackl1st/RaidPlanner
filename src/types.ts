@@ -299,6 +299,7 @@ export interface WclReportAnalysis {
   dispels: WclUtilityEntry[];
   debuffs: WclDebuffEntry[];
   survivalCasts: WclUtilityEntry[];
+  byFight?: Record<string, Omit<WclReportAnalysis, 'byFight'>>;
 }
 
 export interface WclBossPlayerRanking {
