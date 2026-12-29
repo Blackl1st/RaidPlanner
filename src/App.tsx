@@ -2731,6 +2731,9 @@ function GuildPlannerWorkspace({
               >
                 <ScrollText size={13} />
                 Logs
+                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0 text-[9px] font-bold uppercase tracking-wide text-amber-200">
+                  Beta
+                </span>
               </button>
             )}
           </div>

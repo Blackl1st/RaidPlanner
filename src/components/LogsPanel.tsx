@@ -305,6 +305,13 @@ export function LogsPanel({
             )}
           </div>
 
+          <span
+            title="Logs is actively being improved — features and sync behavior may change."
+            className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200"
+          >
+            Beta
+          </span>
+
           {guildProfile.wclLastSyncedAt && (
             <span className="hidden text-[11px] text-[#949ba4] md:inline">
               Last sync {new Date(guildProfile.wclLastSyncedAt).toLocaleString()}
