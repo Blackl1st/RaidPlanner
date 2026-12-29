@@ -11,11 +11,23 @@ import type { DragPayload, Raider, RaidSize } from '../types';
 import type { RaiderBenchStats } from '../utils/raidHelpers';
 import { RoleIcon } from './RoleIcon';
 
+function getParseColor(pct: number): string {
+  if (pct >= 100) return '#e5cc80';
+  if (pct >= 99) return '#e268a8';
+  if (pct >= 95) return '#ff8000';
+  if (pct >= 75) return '#a335ee';
+  if (pct >= 50) return '#0070ff';
+  if (pct >= 25) return '#1eff00';
+  return '#9d9d9d';
+}
+
 interface BenchPanelProps {
   benchIds: string[];
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
   benchStats?: Map<string, RaiderBenchStats>;
+  parseAvgByRaiderId?: Map<string, number>;
+  showParses?: boolean;
   selectedPoolRaiderId: string | null;
   readOnly?: boolean;
   onDropOnBench: (payload: DragPayload) => void;
@@ -31,6 +43,8 @@ export function BenchPanel({
   raidSize,
   raiderMap,
   benchStats,
+  parseAvgByRaiderId,
+  showParses = false,
   selectedPoolRaiderId,
   readOnly = false,
   onDropOnBench,
@@ -200,6 +214,15 @@ export function BenchPanel({
                   <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
                     {spec.shortLabel}
                   </span>
+                  {showParses && parseAvgByRaiderId?.has(raider.id) && (
+                    <span
+                      className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                      style={{ color: getParseColor(parseAvgByRaiderId.get(raider.id)!) }}
+                      title="WCL Best Perf. Avg (officers only)"
+                    >
+                      {parseAvgByRaiderId.get(raider.id)!.toFixed(1)}
+                    </span>
+                  )}
                   {!readOnly && (
                     <button
                       type="button"

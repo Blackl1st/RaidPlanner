@@ -3411,6 +3411,8 @@ function GuildPlannerWorkspace({
                   raidSize={raidSize}
                   raiderMap={raiderMap}
                   benchStats={benchStats}
+                  parseAvgByRaiderId={canEdit ? displayParseByRaiderId : undefined}
+                  showParses={canEdit && showDraftParses}
                   selectedPoolRaiderId={selectedPoolRaiderId}
                   readOnly={!canEdit}
                   onDropOnBench={handleDropOnBench}
