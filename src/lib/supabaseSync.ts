@@ -1482,7 +1482,12 @@ export async function invokeWclSync(params: {
   reportUrl?: string;
   syncAttendance?: boolean;
   limit?: number;
-}): Promise<{ synced_reports: number; total_found?: number }> {
+  parsesOnly?: boolean;
+}): Promise<{
+  synced_reports: number;
+  total_found?: number;
+  character_parses_synced?: number;
+}> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
   const { data, error } = await client.functions.invoke('warcraftlogs-sync', {
@@ -1492,6 +1497,7 @@ export async function invokeWclSync(params: {
       report_url: params.reportUrl || undefined,
       sync_attendance: params.syncAttendance !== false,
       limit: params.limit,
+      parses_only: params.parsesOnly === true ? true : undefined,
     },
   });
   if (error) {

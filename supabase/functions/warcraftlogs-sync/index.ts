@@ -1247,6 +1247,36 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const rawUrl = typeof body.report_url === 'string' ? body.report_url.trim() : '';
     const specificCode = extractReportCode(rawUrl);
+    const parsesOnly = body.parses_only === true;
+
+    if (parsesOnly) {
+      if (!serverSlug) {
+        return jsonResponse(
+          { error: 'Enter your WCL Server Slug in Settings → Integrations first.' },
+          400,
+        );
+      }
+      const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
+      const characterParsesSynced = await syncCharacterBestPerfAvg({
+        serviceClient,
+        guildId,
+        endpointHost,
+        token,
+        serverSlug,
+        serverRegion,
+        candidates,
+      });
+      await serviceClient
+        .from('guilds')
+        .update({ wcl_last_synced_at: new Date().toISOString() })
+        .eq('id', guildId);
+      return jsonResponse({
+        synced_reports: 0,
+        total_found: 0,
+        character_parses_synced: characterParsesSynced,
+        results: [],
+      });
+    }
 
     if (specificCode) {
       const result = await syncSingleReport({
@@ -1312,6 +1342,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
     `;
 
+    // 1. Refresh character Best Perf. Avg FIRST (fast ~2-4s) so parses never wait on 20 full reports
+    let characterParsesSynced = 0;
+    if (serverSlug) {
+      const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
+      characterParsesSynced = await syncCharacterBestPerfAvg({
+        serviceClient,
+        guildId,
+        endpointHost,
+        token,
+        serverSlug,
+        serverRegion,
+        candidates,
+      });
+    }
+
     const listResp = await wclGraphQL<{
       reportData?: { reports?: { data?: Array<{ code: string; title: string; startTime: number }> } };
     }>(endpointHost, token, listQuery, {
@@ -1338,20 +1383,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       } catch (err) {
         console.error(`warcraftlogs-sync report ${r.code} error:`, err);
       }
-    }
-
-    let characterParsesSynced = 0;
-    if (serverSlug) {
-      const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
-      characterParsesSynced = await syncCharacterBestPerfAvg({
-        serviceClient,
-        guildId,
-        endpointHost,
-        token,
-        serverSlug,
-        serverRegion,
-        candidates,
-      });
     }
 
     await serviceClient

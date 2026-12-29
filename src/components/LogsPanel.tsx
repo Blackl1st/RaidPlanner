@@ -127,7 +127,7 @@ export function LogsPanel({
   const canSeeParses = canEdit || data.canSeeParses;
   const canSeeConsumables = canEdit || data.canSeeConsumables;
 
-  const handleSync = async (specificUrl?: string) => {
+  const handleSync = async (specificUrl?: string, parsesOnly = false) => {
     setError(null);
     setNotice(null);
     setSyncing(true);
@@ -135,16 +135,23 @@ export function LogsPanel({
       const res = await invokeWclSync({
         guildId: guildProfile.id,
         passcode: officerPasscode || undefined,
-        reportUrl: specificUrl?.trim() || undefined,
-        syncAttendance: true,
-        limit: 20,
+        reportUrl: parsesOnly ? undefined : specificUrl?.trim() || undefined,
+        syncAttendance: !parsesOnly,
+        limit: parsesOnly ? undefined : 20,
+        parsesOnly,
       });
       await Promise.all([loadReports(), onGuildProfileUpdated()]);
-      setReportUrlInput('');
+      if (!parsesOnly) setReportUrlInput('');
       setNotice(
-        typeof res.total_found === 'number'
-          ? `Synced ${res.synced_reports} of ${res.total_found} report${res.total_found === 1 ? '' : 's'} (including backup boss-kill attendance).`
-          : `Synced ${res.synced_reports} report${res.synced_reports === 1 ? '' : 's'} (including backup boss-kill attendance).`,
+        parsesOnly
+          ? `Refreshed ${res.character_parses_synced ?? 0} character parse${res.character_parses_synced === 1 ? '' : 's'} (DPS & healer HPS).`
+          : typeof res.total_found === 'number'
+            ? `Synced ${res.synced_reports} of ${res.total_found} report${res.total_found === 1 ? '' : 's'}${
+                typeof res.character_parses_synced === 'number'
+                  ? ` and ${res.character_parses_synced} parses`
+                  : ''
+              }.`
+            : `Synced ${res.synced_reports} report${res.synced_reports === 1 ? '' : 's'}.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to sync WarcraftLogs.');
@@ -195,6 +202,16 @@ export function LogsPanel({
               placeholder="Paste WCL report URL or code..."
               className="w-60 rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
             />
+            <button
+              type="button"
+              disabled={syncing || !hasWclCredentials}
+              onClick={() => void handleSync(undefined, true)}
+              title="Quickly refresh Best Perf. Avg (DPS & healer HPS) without re-downloading reports"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#5865f2]/50 bg-[#5865f2]/15 px-3 py-1.5 text-xs font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/25 disabled:opacity-50"
+            >
+              <Trophy size={13} />
+              Refresh Parses
+            </button>
             <button
               type="button"
               disabled={syncing || !hasWclCredentials}
