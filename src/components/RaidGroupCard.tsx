@@ -34,12 +34,24 @@ import {
 import { BuffCoveragePanel } from './BuffCoveragePanel';
 import { RoleIcon } from './RoleIcon';
 
+function getParseColor(pct: number): string {
+  if (pct >= 100) return '#e5cc80';
+  if (pct >= 99) return '#e268a8';
+  if (pct >= 95) return '#ff8000';
+  if (pct >= 75) return '#a335ee';
+  if (pct >= 50) return '#0070ff';
+  if (pct >= 25) return '#1eff00';
+  return '#9d9d9d';
+}
+
 interface RaidGroupCardProps {
   raid: RaidGroup;
   raidSize: RaidSize;
   raiderMap: Map<string, Raider>;
   altConflicts?: Map<string, Raider[]>;
   playerSrMap?: Map<string, SoftResEntry[]>;
+  parseAvgByRaiderId?: Map<string, number>;
+  showParses?: boolean;
   softresUrl?: string;
   isActiveTarget: boolean;
   selectedPoolRaiderId: string | null;
@@ -64,6 +76,8 @@ export function RaidGroupCard({
   raiderMap,
   altConflicts,
   playerSrMap,
+  parseAvgByRaiderId,
+  showParses = false,
   softresUrl,
   isActiveTarget,
   selectedPoolRaiderId,
@@ -88,6 +102,17 @@ export function RaidGroupCard({
   const [postedDiscord, setPostedDiscord] = useState(false);
 
   const metrics = evaluateRaidGroup(raid, raiderMap, raidSize);
+  const splitAvgParse = useMemo(() => {
+    if (!showParses || !parseAvgByRaiderId || parseAvgByRaiderId.size === 0) return null;
+    const vals: number[] = [];
+    for (const id of raid.slots) {
+      if (!id) continue;
+      const v = parseAvgByRaiderId.get(id);
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) vals.push(v);
+    }
+    if (vals.length === 0) return null;
+    return vals.reduce((a, b) => a + b, 0) / vals.length;
+  }, [parseAvgByRaiderId, raid.slots, showParses]);
   const swapHints = useMemo(
     () => computePartySwapHints(raid, raiderMap, raidSize),
     [raid, raiderMap, raidSize],
@@ -184,6 +209,15 @@ export function RaidGroupCard({
               {!readOnly && isActiveTarget && (
                 <span className="rounded bg-[#5865f2]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#c9cdfb]">
                   Active
+                </span>
+              )}
+              {showParses && splitAvgParse !== null && (
+                <span
+                  className="rounded border border-[#2d2f36] bg-[#141517] px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                  style={{ color: getParseColor(splitAvgParse) }}
+                  title="Average WCL Best Perf. Avg across drafted raiders (officers only)"
+                >
+                  Avg {splitAvgParse.toFixed(1)}
                 </span>
               )}
             </div>
@@ -527,6 +561,15 @@ export function RaidGroupCard({
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
+                        {showParses && parseAvgByRaiderId?.has(raider.id) && (
+                          <span
+                            className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                            style={{ color: getParseColor(parseAvgByRaiderId.get(raider.id)!) }}
+                            title="WCL Best Perf. Avg (officers only)"
+                          >
+                            {parseAvgByRaiderId.get(raider.id)!.toFixed(1)}
+                          </span>
+                        )}
                         {hasFlexSpec && !readOnly ? (
                           <button
                             type="button"

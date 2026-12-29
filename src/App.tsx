@@ -363,6 +363,13 @@ function GuildPlannerWorkspace({
   );
   const [wclCharacterParses, setWclCharacterParses] = useState<WclCharacterParse[]>([]);
   const [autoBalanceUseWcl, setAutoBalanceUseWcl] = useState(true);
+  const [showDraftParses, setShowDraftParses] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('raidplanner_draft_show_parses_v1') !== '0';
+    } catch {
+      return true;
+    }
+  });
   const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'crafting' | 'logs' | 'help'>(() => {
     if (typeof window === 'undefined') return 'overview';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
@@ -1345,6 +1352,30 @@ function GuildPlannerWorkspace({
       cancelled = true;
     };
   }, [canEdit, guildId, officerPasscode]);
+
+  const displayParseByRaiderId = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!canEdit || wclCharacterParses.length === 0) return map;
+    const slugify = (raw: string): string =>
+      raw
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9-]/g, '');
+    const avgBySlug = new Map<string, number>();
+    for (const cp of wclCharacterParses) {
+      if (cp.bestPerfAvg === null || cp.bestPerfAvg <= 0) continue;
+      const s = (cp.characterSlug || slugify(cp.characterName)).trim().toLowerCase();
+      if (s) avgBySlug.set(s, cp.bestPerfAvg);
+    }
+    for (const r of raiders) {
+      const avg = avgBySlug.get(slugify(r.name));
+      if (typeof avg === 'number' && Number.isFinite(avg) && avg > 0) {
+        map.set(r.id, avg);
+      }
+    }
+    return map;
+  }, [canEdit, raiders, wclCharacterParses]);
 
   const parseAvgByRaiderId = useMemo(() => {
     const map = new Map<string, number>();
@@ -2947,6 +2978,32 @@ function GuildPlannerWorkspace({
                 </div>
               )}
 
+              {canEdit && displayParseByRaiderId.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDraftParses((prev) => {
+                      const next = !prev;
+                      try {
+                        localStorage.setItem('raidplanner_draft_show_parses_v1', next ? '1' : '0');
+                      } catch {
+                        // ignore
+                      }
+                      return next;
+                    });
+                  }}
+                  title="Show or hide Best Perf. Avg numbers on the draft (officers only — hide for clean Discord screenshots)"
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    showDraftParses
+                      ? 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb] hover:bg-[#5865f2]/25'
+                      : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:bg-[#25272d] hover:text-[#dbdee1]'
+                  }`}
+                >
+                  {showDraftParses ? <Eye size={13} /> : <EyeOff size={13} />}
+                  <span className="hidden sm:inline">Parses</span>
+                </button>
+              )}
+
               {canEdit && isSupabaseConfigured && (
                 <button
                   type="button"
@@ -3237,6 +3294,8 @@ function GuildPlannerWorkspace({
             hideDraftAssignments={draftHiddenForViewer}
             assignedRaiderToRaidName={assignedRaiderToRaidName}
             benchedRaiderIds={benchIdSet}
+            parseAvgByRaiderId={canEdit ? displayParseByRaiderId : undefined}
+            showParses={canEdit && showDraftParses}
             benchStats={benchStats}
             altConflicts={nightAltConflicts}
             signupStatusByRaiderId={signupStatusByRaiderId}
@@ -3362,6 +3421,8 @@ function GuildPlannerWorkspace({
                       raiderMap={raiderMap}
                       altConflicts={nightAltConflicts}
                       playerSrMap={enableSoftres ? softresAnalysis.playerSrMap : undefined}
+                      parseAvgByRaiderId={canEdit ? displayParseByRaiderId : undefined}
+                      showParses={canEdit && showDraftParses}
                       softresUrl={
                         enableSoftres
                           ? softresConfig.raidUrls?.[raid.id] || softresConfig.softresUrl

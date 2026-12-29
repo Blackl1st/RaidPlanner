@@ -31,6 +31,16 @@ import { RoleIcon } from './RoleIcon';
 
 const RAID_SIZES: RaidSize[] = [10, 20, 40];
 
+function getParseColor(pct: number): string {
+  if (pct >= 100) return '#e5cc80';
+  if (pct >= 99) return '#e268a8';
+  if (pct >= 95) return '#ff8000';
+  if (pct >= 75) return '#a335ee';
+  if (pct >= 50) return '#0070ff';
+  if (pct >= 25) return '#1eff00';
+  return '#9d9d9d';
+}
+
 interface RosterSidebarProps {
   raiders: Raider[];
   raidSize: RaidSize;
@@ -41,6 +51,8 @@ interface RosterSidebarProps {
   benchStats?: Map<string, RaiderBenchStats>;
   altConflicts?: Map<string, Raider[]>;
   signupStatusByRaiderId?: Map<string, RaidHelperSignupStatus>;
+  parseAvgByRaiderId?: Map<string, number>;
+  showParses?: boolean;
   selectedPoolRaiderId: string | null;
   activeRaidName: string;
   onSelectPoolRaider: (raiderId: string | null) => void;
@@ -72,6 +84,8 @@ export function RosterSidebar({
   benchStats,
   altConflicts,
   signupStatusByRaiderId,
+  parseAvgByRaiderId,
+  showParses = false,
   selectedPoolRaiderId,
   activeRaidName,
   onSelectPoolRaider,
@@ -651,6 +665,15 @@ export function RosterSidebar({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
+                    {showParses && parseAvgByRaiderId?.has(raider.id) && (
+                      <span
+                        className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                        style={{ color: getParseColor(parseAvgByRaiderId.get(raider.id)!) }}
+                        title="WCL Best Perf. Avg (officers only)"
+                      >
+                        {parseAvgByRaiderId.get(raider.id)!.toFixed(1)}
+                      </span>
+                    )}
                     {flexingNow && (
                       <span
                         className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-300"
