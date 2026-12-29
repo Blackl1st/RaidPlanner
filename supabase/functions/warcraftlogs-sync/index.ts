@@ -357,30 +357,45 @@ function classifyConsumableBuff(name: string): 'flask' | 'elixir' | 'food' | 'wo
   }
   if (
     lower.includes('elixir') ||
+    lower.includes('flask') ||
     lower.includes('mongoose') ||
     lower.includes('mageblood') ||
+    lower.includes('mana regeneration') ||
     lower.includes('phalanx') ||
     lower.includes('firepower') ||
+    lower.includes('fire power') ||
+    lower.includes('holy power') ||
     lower.includes('shadow power') ||
     lower.includes('frost power') ||
     lower.includes('nature power') ||
     lower.includes('spell power') ||
+    lower.includes('healing power') ||
     lower.includes('spellblasting') ||
+    lower.includes('greater arcane') ||
+    lower.includes('minor force') ||
+    lower.includes('greater force') ||
     lower.includes('brute force') ||
+    lower.includes('mighty force') ||
     lower.includes('greater agility') ||
     lower.includes('greater strength') ||
     lower.includes('greater intellect') ||
     lower.includes('greater armor') ||
+    lower.includes('increased armor') ||
     lower.includes('superior defense') ||
     lower.includes('greater defense') ||
     lower.includes('increased strength') ||
     lower.includes('increased agility') ||
     lower.includes('increased stamina') ||
     lower.includes('increased intellect') ||
+    lower.includes('increased spirit') ||
+    lower.includes('health ii') ||
+    lower.includes('health iii') ||
+    lower.includes('elixir of fortitude') ||
     lower.includes('gift of arthas') ||
     lower.includes('stoneshield') ||
     lower.includes("troll's blood") ||
     lower.includes('demonslaying') ||
+    lower.includes('demon slaying') ||
     lower.includes('giant growth') ||
     lower.includes('firewater') ||
     lower.includes('juju') ||
@@ -397,7 +412,16 @@ function classifyConsumableBuff(name: string): 'flask' | 'elixir' | 'food' | 'wo
     lower.includes('crystal force') ||
     lower.includes('crystal ward') ||
     lower.includes('crystal spire') ||
-    lower.includes('crystal yield')
+    lower.includes('crystal yield') ||
+    lower.includes('mighty rage') ||
+    lower.includes('great rage') ||
+    lower.includes('of the owl') ||
+    lower.includes('of the grizzly') ||
+    lower.includes('of the sages') ||
+    lower.includes('of the mongoose') ||
+    lower.includes('draught') ||
+    lower.includes('tincture') ||
+    lower.includes('concoction')
   ) {
     return 'elixir';
   }
