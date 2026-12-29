@@ -1016,16 +1016,80 @@ async function syncCharacterBestPerfAvg(params: {
 
   const syncedAt = new Date().toISOString();
   const upsertBySlug = new Map<string, Record<string, unknown>>();
-  const BATCH_SIZE = 10;
+  const PURE_DPS_TANK_CLASSES = new Set(['warrior', 'rogue', 'hunter', 'mage', 'warlock', 'deathknight', 'death knight']);
+  const BATCH_SIZE = 4;
 
-  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
-    const batch = candidates.slice(i, i + BATCH_SIZE);
-    const varDefs = batch.map((_, idx) => `$n${idx}: String!`).join(', ');
-    const fields = batch
-      .map(
-        (_, idx) =>
-          `c${idx}: character(name: $n${idx}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID dpsRankings: zoneRankings(metric: dps) hpsRankings: zoneRankings(metric: hps) }`,
-      )
+  const buildCharacterField = (cand: CharacterParseCandidate, alias: string, varName: string) => {
+    const classKey = (cand.className ?? '').trim().toLowerCase();
+    if (cand.isHealer) {
+      return `${alias}: character(name: $${varName}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID hpsRankings: zoneRankings(metric: hps) }`;
+    }
+    if (PURE_DPS_TANK_CLASSES.has(classKey)) {
+      return `${alias}: character(name: $${varName}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID dpsRankings: zoneRankings(metric: dps) }`;
+    }
+    return `${alias}: character(name: $${varName}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID dpsRankings: zoneRankings(metric: dps) hpsRankings: zoneRankings(metric: hps) }`;
+  };
+
+  const applyCharacterResult = (
+    cand: CharacterParseCandidate,
+    ch: {
+      name?: string | null;
+      classID?: number | null;
+      dpsRankings?: unknown;
+      hpsRankings?: unknown;
+    } | null | undefined,
+  ) => {
+    if (!ch || typeof ch !== 'object') return;
+    const dpsParsed = ch.dpsRankings ? parseCharacterZoneRankings(ch.dpsRankings, zoneNameById) : null;
+    const hpsParsed = ch.hpsRankings ? parseCharacterZoneRankings(ch.hpsRankings, zoneNameById) : null;
+
+    let parsed: ParsedCharacterZoneRankings | null = null;
+    if (cand.isHealer) {
+      parsed = hpsParsed ?? dpsParsed;
+    } else if (
+      hpsParsed &&
+      isHealerSpecName(hpsParsed.spec) &&
+      (!dpsParsed || hpsParsed.bossKills > dpsParsed.bossKills)
+    ) {
+      parsed = hpsParsed;
+    } else {
+      parsed = dpsParsed ?? hpsParsed;
+    }
+    if (!parsed) return;
+
+    const charName = (typeof ch.name === 'string' && ch.name.trim()) || cand.name.trim();
+    const characterSlug = toSlug(charName);
+    if (!characterSlug) return;
+
+    const className =
+      (typeof ch.classID === 'number' ? WCL_CLASS_ID_TO_NAME[ch.classID] ?? '' : '') ||
+      cand.className?.trim() ||
+      '';
+    const wclUrl = `https://${host}/character/${cleanRegion}/${cleanServerSlug}/${encodeURIComponent(charName)}`;
+
+    upsertBySlug.set(characterSlug, {
+      guild_id: guildId,
+      character_name: charName,
+      character_slug: characterSlug,
+      class_name: className,
+      spec: parsed.spec,
+      zone_id: parsed.zoneId,
+      zone_name: parsed.zoneName,
+      best_perf_avg: parsed.bestPerfAvg,
+      median_perf_avg: parsed.medianPerfAvg,
+      boss_kills: parsed.bossKills,
+      endpoint_host: host,
+      server_slug: cleanServerSlug,
+      server_region: cleanRegion,
+      wcl_url: wclUrl,
+      synced_at: syncedAt,
+    });
+  };
+
+  const fetchBatch = async (subBatch: CharacterParseCandidate[]) => {
+    const varDefs = subBatch.map((_, idx) => `$n${idx}: String!`).join(', ');
+    const fields = subBatch
+      .map((cand, idx) => buildCharacterField(cand, `c${idx}`, `n${idx}`))
       .join('\n      ');
     const query = `
       query BatchCharParses($serverSlug: String!, $serverRegion: String!, ${varDefs}) {
@@ -1038,74 +1102,45 @@ async function syncCharacterBestPerfAvg(params: {
       serverSlug: cleanServerSlug,
       serverRegion: cleanRegion,
     };
-    batch.forEach((cand, idx) => {
+    subBatch.forEach((cand, idx) => {
       variables[`n${idx}`] = cand.name;
     });
 
+    const resp = await wclGraphQL<{
+      characterData?: Record<
+        string,
+        {
+          name?: string | null;
+          classID?: number | null;
+          dpsRankings?: unknown;
+          hpsRankings?: unknown;
+        } | null
+      >;
+    }>(host, token, query, variables);
+
+    const charData = resp.characterData ?? {};
+    subBatch.forEach((cand, idx) => {
+      applyCharacterResult(cand, charData[`c${idx}`]);
+    });
+  };
+
+  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    const batch = candidates.slice(i, i + BATCH_SIZE);
     try {
-      const resp = await wclGraphQL<{
-        characterData?: Record<
-          string,
-          {
-            name?: string | null;
-            classID?: number | null;
-            dpsRankings?: unknown;
-            hpsRankings?: unknown;
-          } | null
-        >;
-      }>(host, token, query, variables);
-
-      const charData = resp.characterData ?? {};
-      batch.forEach((cand, idx) => {
-        const ch = charData[`c${idx}`];
-        if (!ch || typeof ch !== 'object') return;
-        const dpsParsed = parseCharacterZoneRankings(ch.dpsRankings, zoneNameById);
-        const hpsParsed = parseCharacterZoneRankings(ch.hpsRankings, zoneNameById);
-
-        let parsed: ParsedCharacterZoneRankings | null = null;
-        if (cand.isHealer) {
-          parsed = hpsParsed ?? dpsParsed;
-        } else if (
-          hpsParsed &&
-          isHealerSpecName(hpsParsed.spec) &&
-          (!dpsParsed || hpsParsed.bossKills > dpsParsed.bossKills)
-        ) {
-          parsed = hpsParsed;
-        } else {
-          parsed = dpsParsed ?? hpsParsed;
-        }
-        if (!parsed) return;
-
-        const charName = (typeof ch.name === 'string' && ch.name.trim()) || cand.name.trim();
-        const characterSlug = toSlug(charName);
-        if (!characterSlug) return;
-
-        const className =
-          (typeof ch.classID === 'number' ? WCL_CLASS_ID_TO_NAME[ch.classID] ?? '' : '') ||
-          cand.className?.trim() ||
-          '';
-        const wclUrl = `https://${host}/character/${cleanRegion}/${cleanServerSlug}/${encodeURIComponent(charName)}`;
-
-        upsertBySlug.set(characterSlug, {
-          guild_id: guildId,
-          character_name: charName,
-          character_slug: characterSlug,
-          class_name: className,
-          spec: parsed.spec,
-          zone_id: parsed.zoneId,
-          zone_name: parsed.zoneName,
-          best_perf_avg: parsed.bestPerfAvg,
-          median_perf_avg: parsed.medianPerfAvg,
-          boss_kills: parsed.bossKills,
-          endpoint_host: host,
-          server_slug: cleanServerSlug,
-          server_region: cleanRegion,
-          wcl_url: wclUrl,
-          synced_at: syncedAt,
-        });
-      });
+      await fetchBatch(batch);
     } catch (err) {
-      console.error(`warcraftlogs-sync character batch ${Math.floor(i / BATCH_SIZE) + 1} error:`, err);
+      console.error(
+        `warcraftlogs-sync character batch ${Math.floor(i / BATCH_SIZE) + 1} failed, retrying individually:`,
+        err,
+      );
+      await new Promise((r) => setTimeout(r, 400));
+      for (const single of batch) {
+        try {
+          await fetchBatch([single]);
+        } catch (singleErr) {
+          console.error(`warcraftlogs-sync character "${single.name}" error:`, singleErr);
+        }
+      }
     }
   }
 
