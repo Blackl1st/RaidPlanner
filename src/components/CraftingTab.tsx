@@ -115,9 +115,13 @@ export function CraftingTab({
         currentLocalPins: pinnedRecipes,
       });
       setPinnedRecipes(updated);
-    } catch {
-      // revert on error
+      setProfSyncError(null);
+    } catch (err) {
+      // revert on error and show why it failed
       setPinnedRecipes(pinnedRecipes);
+      setProfSyncError(
+        err instanceof Error ? `Could not update pin: ${err.message}` : 'Could not update pin.',
+      );
     }
   };
 

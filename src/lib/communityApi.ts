@@ -452,17 +452,14 @@ export async function toggleUserPinnedRecipe(params: {
       .eq('recipe_key', params.recipe.recipeKey);
     if (error) throw new Error(error.message);
   } else {
-    const { error } = await client.from('user_pinned_recipes').upsert(
-      {
-        user_id: userData.user.id,
-        guild_id: params.guildId,
-        recipe_key: params.recipe.recipeKey,
-        recipe_name: params.recipe.recipeName,
-        profession_name: params.recipe.professionName,
-      },
-      { onConflict: 'user_id,guild_id,recipe_key' },
-    );
-    if (error) throw new Error(error.message);
+    const { error } = await client.from('user_pinned_recipes').insert({
+      user_id: userData.user.id,
+      guild_id: params.guildId,
+      recipe_key: params.recipe.recipeKey,
+      recipe_name: params.recipe.recipeName,
+      profession_name: params.recipe.professionName,
+    });
+    if (error && error.code !== '23505') throw new Error(error.message);
   }
   return nextLocal;
 }
