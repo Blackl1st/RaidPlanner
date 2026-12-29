@@ -820,11 +820,9 @@ export function LogsPanel({
                   </div>
                 );
               })()}
-            </div>
-          )}
 
           {/* Tier 1 On-Demand Report Analysis View */}
-          {view === 'analysis' && canEdit && (
+          {view === 'analysis' && canEdit && activeReport && (
             <div className="space-y-3">
               {!activeReport.analysis ? (
                 <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#141517] p-8 text-center">
@@ -1095,6 +1093,8 @@ export function LogsPanel({
                   );
                 })()
               )}
+            </div>
+          )}
             </div>
           )}
         </div>
