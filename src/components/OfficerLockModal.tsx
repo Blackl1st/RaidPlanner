@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  rpcHasAbsenceDiscordWebhook,
   rpcHasCraftDiscordWebhook,
+  rpcSetAbsenceDiscordWebhook,
   rpcSetCraftDiscordWebhook,
   rpcUpdateGuildBranding,
 } from '../lib/communityApi';
@@ -255,6 +257,14 @@ export function OfficerLockModal({
     configured: boolean;
   } | null>(null);
 
+  // Planned Absences Discord webhook state
+  const [absenceWebhookInput, setAbsenceWebhookInput] = useState('');
+  const [savingAbsenceWebhook, setSavingAbsenceWebhook] = useState(false);
+  const [absenceWebhookStatus, setAbsenceWebhookStatus] = useState<{
+    guildId: string;
+    configured: boolean;
+  } | null>(null);
+
   useEffect(() => {
     if (!isOpen || !isUnlocked || activeTab !== 'integrations' || !guildId) {
       return;
@@ -271,6 +281,17 @@ export function OfficerLockModal({
           setCraftWebhookStatus({ guildId, configured: false });
         }
       });
+    rpcHasAbsenceDiscordWebhook(guildId)
+      .then((configured) => {
+        if (!cancelled) {
+          setAbsenceWebhookStatus({ guildId, configured });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAbsenceWebhookStatus({ guildId, configured: false });
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -279,6 +300,11 @@ export function OfficerLockModal({
   const hasCraftDiscordWebhook =
     craftWebhookStatus?.guildId === guildId
       ? craftWebhookStatus.configured
+      : null;
+
+  const hasAbsenceDiscordWebhook =
+    absenceWebhookStatus?.guildId === guildId
+      ? absenceWebhookStatus.configured
       : null;
 
   // Raid-Helper API key & auto-event sync state
@@ -1756,6 +1782,114 @@ export function OfficerLockModal({
                               );
                             } finally {
                               setSavingCraftWebhook(false);
+                            }
+                          }}
+                          className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Planned Absences Discord Webhook */}
+                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Webhook size={14} className="text-sky-400" />
+                        <span className="font-semibold text-[#f2f3f5]">
+                          Planned Absences Discord Webhook
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          hasAbsenceDiscordWebhook
+                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                            : 'bg-[#313338] text-[#949ba4]'
+                        }`}
+                      >
+                        {hasAbsenceDiscordWebhook === null
+                          ? 'Checking...'
+                          : hasAbsenceDiscordWebhook
+                            ? 'Configured'
+                            : 'Not set'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#949ba4]">
+                      Separate channel webhook for planned absence / vacation posts (does not use your main raid webhook).
+                    </p>
+                    <input
+                      type="password"
+                      value={absenceWebhookInput}
+                      onChange={(e) => setAbsenceWebhookInput(e.target.value)}
+                      placeholder={
+                        hasAbsenceDiscordWebhook
+                          ? 'Paste new URL to replace'
+                          : 'https://discord.com/api/webhooks/...'
+                      }
+                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingAbsenceWebhook || !absenceWebhookInput.trim()}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setStatusMessage(null);
+                          setSavingAbsenceWebhook(true);
+                          try {
+                            const saved = await rpcSetAbsenceDiscordWebhook(
+                              guildId,
+                              officerPasscode ?? '',
+                              absenceWebhookInput.trim(),
+                            );
+                            setAbsenceWebhookInput('');
+                            setAbsenceWebhookStatus({ guildId, configured: saved });
+                            setStatusMessage(
+                              saved
+                                ? 'Planned Absences Discord webhook saved privately.'
+                                : 'Planned Absences Discord webhook cleared.',
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to save absence Discord webhook.',
+                            );
+                          } finally {
+                            setSavingAbsenceWebhook(false);
+                          }
+                        }}
+                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                      >
+                        {savingAbsenceWebhook ? 'Saving...' : 'Save Absence Webhook'}
+                      </button>
+
+                      {hasAbsenceDiscordWebhook && (
+                        <button
+                          type="button"
+                          disabled={savingAbsenceWebhook}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSavingAbsenceWebhook(true);
+                            try {
+                              await rpcSetAbsenceDiscordWebhook(
+                                guildId,
+                                officerPasscode ?? '',
+                                '',
+                              );
+                              setAbsenceWebhookInput('');
+                              setAbsenceWebhookStatus({ guildId, configured: false });
+                              setStatusMessage('Planned Absences Discord webhook cleared.');
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to clear absence Discord webhook.',
+                              );
+                            } finally {
+                              setSavingAbsenceWebhook(false);
                             }
                           }}
                           className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"

@@ -2,8 +2,68 @@
 -- and Per-Guild Branding Accent / Raid Schedule / Recruitment (#10).
 
 -- ============================================================================
--- 1. Planned Absences / Vacation Calendar (#4)
+-- 1. Planned Absences / Vacation Calendar (#4) + Dedicated Discord Webhook
 -- ============================================================================
+ALTER TABLE public.guild_secrets
+  ADD COLUMN IF NOT EXISTS absence_discord_webhook_url TEXT;
+
+CREATE OR REPLACE FUNCTION public.has_absence_discord_webhook(
+  p_guild_id TEXT DEFAULT 'smilers'
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+DECLARE
+  v_guild_id TEXT := COALESCE(NULLIF(lower(trim(p_guild_id)), ''), 'smilers');
+  v_url TEXT;
+BEGIN
+  SELECT absence_discord_webhook_url INTO v_url
+  FROM public.guild_secrets
+  WHERE guild_id = v_guild_id
+  LIMIT 1;
+  RETURN COALESCE(length(trim(v_url)) > 0, FALSE);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_absence_discord_webhook(
+  p_guild_id TEXT,
+  p_passcode TEXT,
+  p_webhook_url TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_guild_id TEXT := COALESCE(NULLIF(lower(trim(p_guild_id)), ''), 'smilers');
+  v_clean TEXT := NULLIF(trim(COALESCE(p_webhook_url, '')), '');
+BEGIN
+  PERFORM public._assert_officer_passcode(v_guild_id, COALESCE(p_passcode, ''));
+
+  IF v_clean IS NOT NULL AND v_clean !~ '^https://(discord|discordapp)\.com/api/webhooks/' THEN
+    RAISE EXCEPTION 'Please enter a valid Discord webhook URL.';
+  END IF;
+
+  UPDATE public.guild_secrets
+  SET absence_discord_webhook_url = v_clean,
+      updated_at = NOW()
+  WHERE guild_id = v_guild_id;
+
+  PERFORM public._log_guild_audit(
+    v_guild_id,
+    'absence_webhook_updated',
+    '',
+    jsonb_build_object('configured', v_clean IS NOT NULL)
+  );
+
+  RETURN v_clean IS NOT NULL;
+END;
+$$;
+
 CREATE TABLE IF NOT EXISTS public.raid_absences (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   guild_id TEXT NOT NULL REFERENCES public.guilds(id) ON DELETE CASCADE,
@@ -52,7 +112,7 @@ DECLARE
   v_guild_name TEXT;
   v_date_label TEXT;
 BEGIN
-  SELECT gs.discord_webhook_url, g.name
+  SELECT gs.absence_discord_webhook_url, g.name
   INTO v_webhook, v_guild_name
   FROM public.guilds g
   LEFT JOIN public.guild_secrets gs ON gs.guild_id = g.id
@@ -333,6 +393,10 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.has_absence_discord_webhook(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_absence_discord_webhook(TEXT) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.set_absence_discord_webhook(TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_absence_discord_webhook(TEXT, TEXT, TEXT) TO anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public._post_absence_discord(TEXT, TEXT, DATE, DATE, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.submit_raid_absence(TEXT, DATE, DATE, TEXT, BIGINT, TEXT, BOOLEAN) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.submit_raid_absence(TEXT, DATE, DATE, TEXT, BIGINT, TEXT, BOOLEAN) TO authenticated, service_role;

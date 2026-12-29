@@ -263,6 +263,32 @@ export async function fetchRaidAbsences(guildId: string): Promise<RaidAbsence[]>
   }));
 }
 
+export async function rpcHasAbsenceDiscordWebhook(guildId: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data, error } = await client.rpc('has_absence_discord_webhook', {
+    p_guild_id: guildId,
+  });
+  if (error) return false;
+  return data === true;
+}
+
+export async function rpcSetAbsenceDiscordWebhook(
+  guildId: string,
+  passcode: string,
+  webhookUrl: string,
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('set_absence_discord_webhook', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_webhook_url: webhookUrl,
+  });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
 export async function rpcSubmitRaidAbsence(params: {
   guildId: string;
   startDate: string;
