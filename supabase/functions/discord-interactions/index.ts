@@ -126,17 +126,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return ephemeral('This craft request was cancelled on the website.');
   }
 
-  // Resolve actor name from discord_user_links if linked in this guild
+  // Resolve actor name from discord_user_links (raider_id -> raiders.name) if linked in this guild
   let actorName = fallbackName;
   if (discordUserId) {
     const { data: linkRow } = await serviceClient
       .from('discord_user_links')
-      .select('raider_name')
+      .select('raider_id')
       .eq('guild_id', reqRow.guild_id)
       .eq('discord_user_id', discordUserId)
-      .maybeSingle<{ raider_name?: string | null }>();
-    if (linkRow?.raider_name && linkRow.raider_name.trim()) {
-      actorName = linkRow.raider_name.trim();
+      .maybeSingle<{ raider_id?: string | null }>();
+    if (linkRow?.raider_id) {
+      const { data: raiderRow } = await serviceClient
+        .from('raiders')
+        .select('name')
+        .eq('id', linkRow.raider_id)
+        .eq('guild_id', reqRow.guild_id)
+        .maybeSingle<{ name?: string | null }>();
+      if (raiderRow?.name && raiderRow.name.trim()) {
+        actorName = raiderRow.name.trim();
+      }
     }
   }
 
