@@ -35,6 +35,8 @@ jobs:
       - name: Build Windows installer (NSIS)
         working-directory: desktop-companion
         run: npm run build:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Package WoW Companion Addon zip
         shell: pwsh
