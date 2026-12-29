@@ -431,6 +431,22 @@
     </section>
   </div>
 
+  <section class="card" style="gap: 8px;">
+    <div class="card-title">
+      <span>Updates &amp; Companion Addon</span>
+      <span id="appVersionBadge" class="hint">v1.0.0</span>
+    </div>
+    <div class="row" style="justify-content: space-between; font-size: 12px;">
+      <span id="appUpdateText" class="hint" style="flex: 1;">Desktop app update check pending...</span>
+      <button id="checkAppUpdateBtn" class="btn-sm" type="button">Check Updates</button>
+      <button id="restartUpdateBtn" class="btn-success btn-sm" type="button" style="display: none;">Restart &amp; Update</button>
+    </div>
+    <div class="row" style="justify-content: space-between; font-size: 12px; border-top: 1px solid #3f4147; padding-top: 8px;">
+      <span id="addonStatusText" class="hint" style="flex: 1;">Checking RaidPlannerSync addon...</span>
+      <button id="installAddonBtn" class="btn-primary btn-sm" type="button">Install / Update Addon</button>
+    </div>
+  </section>
+
   <section class="card log-card">
     <div class="card-title">
       <span>Activity Log</span>
@@ -464,7 +480,14 @@
       logList: document.getElementById('logList'),
       statusPill: document.getElementById('statusPill'),
       guildLabel: document.getElementById('guildLabel'),
+      appVersionBadge: document.getElementById('appVersionBadge'),
+      appUpdateText: document.getElementById('appUpdateText'),
+      checkAppUpdateBtn: document.getElementById('checkAppUpdateBtn'),
+      restartUpdateBtn: document.getElementById('restartUpdateBtn'),
+      addonStatusText: document.getElementById('addonStatusText'),
+      installAddonBtn: document.getElementById('installAddonBtn'),
     };
+    let latestAddonZipUrl = '';
 
     let currentWeeks = [];
 
@@ -670,6 +693,72 @@
       }
     });
 
+    function renderAppUpdateStatus(state) {
+      if (!state) return;
+      if (state.currentVersion) {
+        els.appVersionBadge.textContent = `v${state.currentVersion}`;
+      }
+      if (state.message) {
+        els.appUpdateText.textContent = state.message;
+      }
+      els.restartUpdateBtn.style.display = state.status === 'downloaded' ? 'inline-block' : 'none';
+      els.checkAppUpdateBtn.style.display = state.status === 'downloaded' ? 'none' : 'inline-block';
+    }
+
+    async function refreshAddonStatus() {
+      const res = await api.checkAddonStatus();
+      if (!res || !res.ok) {
+        els.addonStatusText.textContent = 'Could not check addon status.';
+        return;
+      }
+      latestAddonZipUrl = res.addonZipUrl || '';
+      if (!res.installed) {
+        els.addonStatusText.textContent = res.latestVersion
+          ? `Addon not installed (latest v${res.latestVersion})`
+          : 'Addon not installed';
+        els.installAddonBtn.textContent = 'Install Addon';
+      } else if (res.updateAvailable && res.latestVersion) {
+        els.addonStatusText.textContent = `Addon v${res.installedVersion} → v${res.latestVersion} available`;
+        els.installAddonBtn.textContent = `Update to v${res.latestVersion}`;
+      } else {
+        els.addonStatusText.textContent = `RaidPlannerSync v${res.installedVersion} (up to date)`;
+        els.installAddonBtn.textContent = 'Reinstall Addon';
+      }
+    }
+
+    els.checkAppUpdateBtn.addEventListener('click', async () => {
+      els.checkAppUpdateBtn.disabled = true;
+      try {
+        const res = await api.checkAppUpdate();
+        if (res && res.message) renderAppUpdateStatus(res);
+        await refreshAddonStatus();
+      } finally {
+        els.checkAppUpdateBtn.disabled = false;
+      }
+    });
+
+    els.restartUpdateBtn.addEventListener('click', () => {
+      api.installAppUpdate();
+    });
+
+    els.installAddonBtn.addEventListener('click', async () => {
+      els.installAddonBtn.disabled = true;
+      const prevLabel = els.installAddonBtn.textContent;
+      els.installAddonBtn.textContent = 'Installing...';
+      try {
+        const res = await api.installAddon(latestAddonZipUrl);
+        if (res && res.ok) {
+          await refreshAddonStatus();
+        }
+      } finally {
+        els.installAddonBtn.disabled = false;
+        if (els.installAddonBtn.textContent === 'Installing...') {
+          els.installAddonBtn.textContent = prevLabel;
+        }
+      }
+    });
+
+    api.onUpdateStatus((state) => renderAppUpdateStatus(state));
     api.onLogUpdated((entry) => renderLogEntry(entry, true));
     api.onLocalCountUpdated(({ count }) => {
       els.localCount.textContent = String(count);
@@ -702,6 +791,8 @@
       }
 
       await scanLocal();
+      renderAppUpdateStatus(await api.getUpdateStatus());
+      refreshAddonStatus();
       if (cfg.syncToken) {
         pullSr(false);
       }

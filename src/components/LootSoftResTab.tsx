@@ -67,7 +67,9 @@ import {
   normalizeSoftresUrl,
   parseSoftResInput,
 } from '../utils/softresHelpers';
+import { LootCouncilPanel } from './LootCouncilPanel';
 import { LootHistoryPanel } from './LootHistoryPanel';
+import { MsOsPlusOnePanel } from './MsOsPlusOnePanel';
 import { NativeSoftResPanel } from './NativeSoftResPanel';
 
 interface LootSoftResTabProps {
@@ -111,13 +113,40 @@ export function LootSoftResTab({
   onUpdateConfig,
   onPingMissingDiscord,
 }: LootSoftResTabProps) {
-  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external'>(() => {
-    if (typeof window === 'undefined') return 'weekly';
+  const lootMode =
+    guildProfile?.lootMode ??
+    (guildProfile?.enableSoftres === false ? 'history_only' : 'softres');
+
+  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external' | 'lc' | 'msos'>(() => {
+    if (typeof window === 'undefined') {
+      if (lootMode === 'loot_council') return 'lc';
+      if (lootMode === 'ms_os_plus1') return 'msos';
+      if (lootMode === 'history_only') return 'history';
+      return 'weekly';
+    }
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (tab === 'history') return 'history';
-    if (tab === 'external') return 'external';
+    if (tab === 'external' && lootMode === 'softres') return 'external';
+    if (lootMode === 'loot_council') return 'lc';
+    if (lootMode === 'ms_os_plus1') return 'msos';
+    if (lootMode === 'history_only') return 'history';
     return 'weekly';
   });
+
+  const effectiveSubTab =
+    lootMode === 'history_only'
+      ? 'history'
+      : lootMode === 'loot_council'
+        ? subTab === 'history'
+          ? 'history'
+          : 'lc'
+        : lootMode === 'ms_os_plus1'
+          ? subTab === 'history'
+            ? 'history'
+            : 'msos'
+          : subTab === 'history' || subTab === 'external'
+            ? subTab
+            : 'weekly';
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -564,25 +593,53 @@ export function LootSoftResTab({
 
   return (
     <div className="mx-auto max-w-[1720px] space-y-4 p-3 sm:p-6">
-      {/* Sub-navigation: Weekly Soft-Res / Loot History / External Softres.it */}
+      {/* Sub-navigation adapts cleanly to the guild's chosen loot_mode */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-1.5">
         <div className="flex w-full items-center gap-1 overflow-x-auto sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setSubTab('weekly')}
-            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              subTab === 'weekly'
-                ? 'bg-purple-600 text-white'
-                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
-            }`}
-          >
-            Weekly Soft-Res
-          </button>
+          {lootMode === 'softres' && (
+            <button
+              type="button"
+              onClick={() => setSubTab('weekly')}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                effectiveSubTab === 'weekly'
+                  ? 'bg-purple-600 text-white'
+                  : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
+              }`}
+            >
+              Weekly Soft-Res
+            </button>
+          )}
+          {lootMode === 'loot_council' && (
+            <button
+              type="button"
+              onClick={() => setSubTab('lc')}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                effectiveSubTab === 'lc'
+                  ? 'bg-[#5865f2] text-white'
+                  : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
+              }`}
+            >
+              Loot Council
+            </button>
+          )}
+          {lootMode === 'ms_os_plus1' && (
+            <button
+              type="button"
+              onClick={() => setSubTab('msos')}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                effectiveSubTab === 'msos'
+                  ? 'bg-[#5865f2] text-white'
+                  : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
+              }`}
+            >
+              MS &gt; OS (+1)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSubTab('history')}
             className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              subTab === 'history'
+              effectiveSubTab === 'history'
                 ? 'bg-purple-600 text-white'
                 : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
@@ -594,21 +651,45 @@ export function LootSoftResTab({
               </span>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('external')}
-            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              subTab === 'external'
-                ? 'bg-[#5865f2] text-white'
-                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
-            }`}
-          >
-            Softres.it / External
-          </button>
+          {lootMode === 'softres' && (
+            <button
+              type="button"
+              onClick={() => setSubTab('external')}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                effectiveSubTab === 'external'
+                  ? 'bg-[#5865f2] text-white'
+                  : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
+              }`}
+            >
+              Softres.it / External
+            </button>
+          )}
         </div>
       </div>
 
-      {subTab === 'weekly' ? (
+      {effectiveSubTab === 'lc' ? (
+        <LootCouncilPanel
+          guildId={guildId}
+          officerName={officerName}
+          officerPasscode={officerPasscode}
+          canEdit={canEdit}
+          bnetStatus={bnetStatus}
+          raiders={allRaiders}
+          awards={lootAwards}
+          onRefreshAwards={() => refreshNativeData(activeWeek?.id)}
+        />
+      ) : effectiveSubTab === 'msos' ? (
+        <MsOsPlusOnePanel
+          guildId={guildId}
+          guildProfile={guildProfile}
+          officerPasscode={officerPasscode}
+          canEdit={canEdit}
+          raiders={allRaiders}
+          awards={lootAwards}
+          onRefreshAwards={() => refreshNativeData(activeWeek?.id)}
+          onGuildProfileUpdated={onGuildProfileUpdated}
+        />
+      ) : effectiveSubTab === 'weekly' ? (
         <NativeSoftResPanel
           guildId={guildId}
           guildName={guildName}
@@ -785,7 +866,7 @@ export function LootSoftResTab({
             }
           }}
         />
-      ) : subTab === 'history' ? (
+      ) : effectiveSubTab === 'history' ? (
         <LootHistoryPanel
           awards={lootAwards}
           blpBalances={blpBalances}

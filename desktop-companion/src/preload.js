@@ -12,6 +12,17 @@ contextBridge.exposeInMainWorld('raidPlannerApi', {
   pullSrToClipboard: (options) => ipcRenderer.invoke('pull-sr-to-clipboard', options),
   finalizeWeek: (weekId) => ipcRenderer.invoke('finalize-week', weekId),
   getLog: () => ipcRenderer.invoke('get-log'),
+  getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
+  checkAppUpdate: () => ipcRenderer.invoke('check-app-update'),
+  installAppUpdate: () => ipcRenderer.invoke('install-app-update'),
+  checkAddonStatus: () => ipcRenderer.invoke('check-addon-status'),
+  installAddon: (zipUrl) => ipcRenderer.invoke('install-addon', zipUrl),
+  onUpdateStatus: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('update-status', listener);
+    return () => ipcRenderer.removeListener('update-status', listener);
+  },
   onLogUpdated: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, entry) => callback(entry);

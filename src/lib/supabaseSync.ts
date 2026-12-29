@@ -119,6 +119,9 @@ interface DbGuildRow {
   recruitment_note?: string | null;
   hide_draft_public?: boolean | null;
   enable_softres?: boolean | null;
+  loot_mode?: import('../types').GuildLootMode | null;
+  plus_one_reset_mode?: import('../types').PlusOneResetMode | null;
+  plus_one_os_counts?: boolean | null;
   auth_mode?: AuthMode | null;
   bnet_region?: string | null;
   bnet_namespace?: string | null;
@@ -452,6 +455,21 @@ export async function fetchCloudGuild(
     recruitmentNote: guildRow.recruitment_note ?? null,
     hideDraftPublic: Boolean(guildRow.hide_draft_public),
     enableSoftres: guildRow.enable_softres !== false,
+    lootMode:
+      guildRow.loot_mode === 'loot_council' ||
+      guildRow.loot_mode === 'ms_os_plus1' ||
+      guildRow.loot_mode === 'history_only' ||
+      guildRow.loot_mode === 'softres'
+        ? guildRow.loot_mode
+        : guildRow.enable_softres === false
+          ? 'history_only'
+          : 'softres',
+    plusOneResetMode:
+      guildRow.plus_one_reset_mode === 'per_raid' ||
+      guildRow.plus_one_reset_mode === 'manual'
+        ? guildRow.plus_one_reset_mode
+        : 'weekly',
+    plusOneOsCounts: Boolean(guildRow.plus_one_os_counts),
     authMode:
       guildRow.auth_mode === 'hybrid' || guildRow.auth_mode === 'bnet'
         ? guildRow.auth_mode

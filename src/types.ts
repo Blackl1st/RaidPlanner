@@ -172,6 +172,9 @@ export interface BnetRosterSyncResult {
   rank_counts: Record<string, number>;
 }
 
+export type GuildLootMode = 'softres' | 'loot_council' | 'ms_os_plus1' | 'history_only';
+export type PlusOneResetMode = 'weekly' | 'per_raid' | 'manual';
+
 export interface GuildProfile {
   id: string;
   name: string;
@@ -185,6 +188,9 @@ export interface GuildProfile {
   recruitmentNote?: string | null;
   hideDraftPublic?: boolean;
   enableSoftres?: boolean;
+  lootMode?: GuildLootMode;
+  plusOneResetMode?: PlusOneResetMode;
+  plusOneOsCounts?: boolean;
   authMode?: AuthMode;
   bnetRegion?: string | null;
   bnetNamespace?: string | null;
@@ -519,6 +525,47 @@ export interface LootAward {
   category: LootCategory;
   awardedAt: string;
   source: string;
+  rclcResponse?: string | null;
+  awardNote?: string | null;
+  countsForPlusOne?: boolean;
+}
+
+export interface LcWishlistEntry {
+  id: string;
+  guildId: string;
+  userId: string | null;
+  bnetCharacterId: number | null;
+  characterName: string;
+  characterSlug: string;
+  raidId: string;
+  bossName: string;
+  itemId: number | null;
+  itemName: string;
+  priorityRank: number;
+  note: string | null;
+  updatedAt: string;
+}
+
+export interface LcVoteEntry {
+  id: string;
+  itemKey: string;
+  itemName: string;
+  bossName: string;
+  candidateName: string;
+  candidateSlug: string;
+  voterName: string;
+  voteValue: 'up' | 'maybe' | 'down';
+  updatedAt: string;
+}
+
+export interface PlusOneBalance {
+  guildId: string;
+  characterSlug: string;
+  characterName: string;
+  bonusCount: number;
+  lastReason: string | null;
+  resetAt: string | null;
+  updatedAt: string;
 }
 
 export interface AttendanceMember {

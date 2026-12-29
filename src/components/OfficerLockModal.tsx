@@ -33,7 +33,13 @@ import {
   invokeFetchDiscordGuildIcon,
   type OnlinePresence,
 } from '../lib/supabaseSync';
-import type { AuthMode, BnetGuildStatus, BnetRosterSyncResult } from '../types';
+import { rpcSetGuildLootMode } from '../lib/lootModesApi';
+import type {
+  AuthMode,
+  BnetGuildStatus,
+  BnetRosterSyncResult,
+  GuildLootMode,
+} from '../types';
 
 type ModalTab = 'account' | 'sync' | 'guild' | 'integrations';
 type IntegrationsSubTab = 'discord' | 'raidhelper' | 'wcl' | 'gargul';
@@ -55,6 +61,7 @@ interface OfficerLockModalProps {
   onGuildLogoUpdated?: () => Promise<void> | void;
   hideDraftPublic: boolean;
   enableSoftres: boolean;
+  lootMode?: GuildLootMode;
   officerName: string;
   presence: OnlinePresence;
   syncStatus: 'local' | 'connecting' | 'synced' | 'saving' | 'error';
@@ -171,6 +178,7 @@ export function OfficerLockModal({
   onGuildLogoUpdated,
   hideDraftPublic,
   enableSoftres,
+  lootMode = 'softres',
   officerName,
   presence,
   syncStatus,
@@ -351,7 +359,9 @@ export function OfficerLockModal({
   const [guildNameInput, setGuildNameInput] = useState(guildName);
   const [guildServerInput, setGuildServerInput] = useState(guildServerName);
   const [guildHideDraftInput, setGuildHideDraftInput] = useState(hideDraftPublic);
-  const [guildEnableSoftresInput, setGuildEnableSoftresInput] = useState(enableSoftres);
+  const [guildLootModeInput, setGuildLootModeInput] = useState<GuildLootMode>(
+    lootMode ?? (enableSoftres ? 'softres' : 'history_only'),
+  );
   const [savingGuildProfile, setSavingGuildProfile] = useState(false);
 
   // Per-guild accent color, raid schedule & recruitment badge (#10)
@@ -393,7 +403,7 @@ export function OfficerLockModal({
       setGuildNameInput(guildName);
       setGuildServerInput(guildServerName);
       setGuildHideDraftInput(hideDraftPublic);
-      setGuildEnableSoftresInput(enableSoftres);
+      setGuildLootModeInput(lootMode ?? (enableSoftres ? 'softres' : 'history_only'));
       setAccentColorInput(guildAccentColor || '#5865f2');
       setRaidScheduleInput(guildRaidSchedule || '');
       setRecruitmentStatusInput(guildRecruitmentStatus || '');
@@ -1233,9 +1243,15 @@ export function OfficerLockModal({
                         guildServerInput.trim() || guildServerName,
                         {
                           hideDraftPublic: guildHideDraftInput,
-                          enableSoftres: guildEnableSoftresInput,
+                          enableSoftres: guildLootModeInput === 'softres',
                         },
                       );
+                      await rpcSetGuildLootMode({
+                        guildId,
+                        passcode: officerPasscode ?? '',
+                        lootMode: guildLootModeInput,
+                      });
+                      if (onGuildLogoUpdated) await onGuildLogoUpdated();
                       setStatusMessage('Guild settings updated.');
                     } catch (err) {
                       setAuthError(
@@ -1295,15 +1311,37 @@ export function OfficerLockModal({
                       />
                       <span>Hide Raid Draft splits &amp; bench from Read-Only viewers</span>
                     </label>
-                    <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
-                      <input
-                        type="checkbox"
-                        checked={guildEnableSoftresInput}
-                        onChange={(e) => setGuildEnableSoftresInput(e.target.checked)}
-                        className="rounded border-[#2d2f36] bg-[#1e1f22]"
-                      />
-                      <span>Enable Loot &amp; Soft-Res tab</span>
-                    </label>
+                    <div className="pt-2">
+                      <label className="mb-1.5 block text-[11px] font-medium text-[#b5bac1]">
+                        Guild Loot System Mode
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            ['softres', 'Soft-Res + BLP'],
+                            ['loot_council', 'Loot Council (RCLC)'],
+                            ['ms_os_plus1', 'MS > OS (+1)'],
+                            ['history_only', 'History Only'],
+                          ] as const
+                        ).map(([modeKey, label]) => (
+                          <button
+                            key={modeKey}
+                            type="button"
+                            onClick={() => setGuildLootModeInput(modeKey)}
+                            className={`rounded-md border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                              guildLootModeInput === modeKey
+                                ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                                : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4] hover:text-white'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1 text-[10px] text-[#949ba4]">
+                        Loot History stays accessible in every mode — switching never deletes data.
+                      </p>
+                    </div>
                   </div>
 
                   <button

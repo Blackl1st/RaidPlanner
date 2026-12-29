@@ -20,6 +20,7 @@ const zlib = require('zlib');
 const { parseGargulFile } = require('./gargulParser');
 const { parseAttendanceFile } = require('./attendanceParser');
 const { encodeGargulPayload } = require('./gargulExporter');
+const { checkAddonStatus, installOrUpdateAddon } = require('./updater');
 
 const DEFAULT_CONFIG = {
   supabaseUrl: 'https://hskoqnufzjysevkwvkpd.supabase.co',
@@ -51,6 +52,97 @@ let activityLog = [];
 let config = { ...DEFAULT_CONFIG };
 let isQuitting = false;
 let isUploading = false;
+let autoUpdater = null;
+let lastAppUpdateState = {
+  status: 'idle',
+  currentVersion: app.getVersion(),
+  availableVersion: null,
+  percent: 0,
+  message: '',
+};
+
+function sendUpdateStatus(partial) {
+  lastAppUpdateState = { ...lastAppUpdateState, ...partial };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update-status', lastAppUpdateState);
+  }
+}
+
+function resolveAddonDir() {
+  return (
+    (config.addonPath || '').trim() ||
+    detectAddonPathFromGargul(config.gargulPath) ||
+    'C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns\\RaidPlannerSync'
+  );
+}
+
+function initAutoUpdater() {
+  if (!app.isPackaged) {
+    sendUpdateStatus({
+      status: 'dev',
+      currentVersion: app.getVersion(),
+      message: 'Dev build (auto-update runs in installed app).',
+    });
+    return;
+  }
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('checking-for-update', () => {
+      sendUpdateStatus({ status: 'checking', message: 'Checking for app updates...' });
+    });
+    autoUpdater.on('update-available', (info) => {
+      const ver = info && info.version ? info.version : 'new version';
+      pushLog('info', `App update v${ver} available — downloading in background...`);
+      sendUpdateStatus({
+        status: 'downloading',
+        availableVersion: ver,
+        percent: 0,
+        message: `Downloading v${ver}...`,
+      });
+    });
+    autoUpdater.on('download-progress', (prog) => {
+      const pct = Math.round(prog && prog.percent ? prog.percent : 0);
+      sendUpdateStatus({
+        status: 'downloading',
+        percent: pct,
+        message: `Downloading v${lastAppUpdateState.availableVersion || ''} (${pct}%)...`,
+      });
+    });
+    autoUpdater.on('update-not-available', () => {
+      sendUpdateStatus({
+        status: 'up-to-date',
+        availableVersion: null,
+        message: `App is up to date (v${app.getVersion()}).`,
+      });
+    });
+    autoUpdater.on('update-downloaded', (info) => {
+      const ver = info && info.version ? info.version : 'latest';
+      pushLog('success', `App update v${ver} ready! Click Restart & Update to install.`);
+      sendUpdateStatus({
+        status: 'downloaded',
+        availableVersion: ver,
+        percent: 100,
+        message: `v${ver} ready to install.`,
+      });
+      showNotification(
+        'RaidPlanner Update Ready',
+        `Version ${ver} downloaded. Restart the app to finish updating.`,
+      );
+    });
+    autoUpdater.on('error', (err) => {
+      const msg = err && err.message ? err.message : String(err);
+      pushLog('warn', `App update check failed: ${msg}`);
+      sendUpdateStatus({ status: 'error', message: msg });
+    });
+
+    autoUpdater.checkForUpdates().catch(() => {});
+  } catch (err) {
+    pushLog('warn', `Auto-updater unavailable: ${err.message}`);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Tiny pure-Node PNG generator for crisp inline tray/window icon (no binary assets)
@@ -871,6 +963,56 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-log', () => activityLog.slice());
+
+  ipcMain.handle('get-update-status', () => ({ ...lastAppUpdateState }));
+
+  ipcMain.handle('check-app-update', async () => {
+    if (!app.isPackaged || !autoUpdater) {
+      return {
+        ok: false,
+        dev: true,
+        status: 'dev',
+        currentVersion: app.getVersion(),
+        message: 'Dev build — auto-update runs in the installed Windows app.',
+      };
+    }
+    try {
+      await autoUpdater.checkForUpdates();
+      return { ok: true, ...lastAppUpdateState };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('install-app-update', () => {
+    if (autoUpdater) {
+      isQuitting = true;
+      autoUpdater.quitAndInstall();
+      return { ok: true };
+    }
+    return { ok: false, error: 'Updater not initialized.' };
+  });
+
+  ipcMain.handle('check-addon-status', async () => {
+    try {
+      return { ok: true, ...(await checkAddonStatus(resolveAddonDir())) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('install-addon', async (_event, zipUrl) => {
+    try {
+      const addonDir = resolveAddonDir();
+      pushLog('info', `Installing/updating RaidPlannerSync addon to ${addonDir}...`);
+      const res = await installOrUpdateAddon(addonDir, zipUrl);
+      pushLog('success', `RaidPlannerSync addon v${res.installedVersion} installed (SyncData.lua preserved).`);
+      return res;
+    } catch (err) {
+      pushLog('error', `Addon install/update failed: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -896,6 +1038,7 @@ if (!gotSingleInstanceLock) {
     startFileWatcher();
 
     pushLog('info', 'RaidPlanner Gargul Sync ready.');
+    initAutoUpdater();
 
     if (config.pullOnLaunch && config.syncToken.trim()) {
       try {

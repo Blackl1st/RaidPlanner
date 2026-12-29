@@ -58,6 +58,9 @@ interface DbLootAwardRow {
   category: LootCategory;
   awarded_at: string;
   source: string;
+  rclc_response?: string | null;
+  award_note?: string | null;
+  counts_for_plus_one?: boolean | null;
 }
 
 function mapWeek(r: DbSrWeekRow): SrWeek {
@@ -202,6 +205,9 @@ export async function fetchLootAwards(guildId: string): Promise<LootAward[]> {
     category: r.category,
     awardedAt: r.awarded_at,
     source: r.source ?? 'manual',
+    rclcResponse: r.rclc_response ?? null,
+    awardNote: r.award_note ?? null,
+    countsForPlusOne: r.counts_for_plus_one !== false,
   }));
 }
 

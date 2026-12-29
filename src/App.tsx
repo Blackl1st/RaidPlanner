@@ -2478,12 +2478,20 @@ function GuildPlannerWorkspace({
     raidGroups.find((g) => g.id === effectiveActiveRaidId)?.name ?? 'Raid 1';
 
   const hideDraftPublic = Boolean(guildProfile.hideDraftPublic);
-  const enableSoftres = guildProfile.enableSoftres !== false;
+  const lootMode =
+    guildProfile.lootMode ??
+    (guildProfile.enableSoftres === false ? 'history_only' : 'softres');
+  const enableSoftres = lootMode === 'softres';
+  const lootTabLabel =
+    lootMode === 'loot_council'
+      ? 'Loot Council'
+      : lootMode === 'ms_os_plus1'
+        ? 'Loot & +1'
+        : lootMode === 'history_only'
+          ? 'Loot History'
+          : 'Loot & Soft-Res';
   const draftHiddenForViewer = !canEdit && hideDraftPublic;
-  const effectiveActiveTab =
-    (!enableSoftres && activeTab === 'loot') || (!canEdit && activeTab === 'logs')
-      ? 'overview'
-      : activeTab;
+  const effectiveActiveTab = !canEdit && activeTab === 'logs' ? 'overview' : activeTab;
 
   const activeFlexCount = raiders.filter((r) => isFlexActive(r, raidSize)).length;
 
@@ -2693,20 +2701,18 @@ function GuildPlannerWorkspace({
                 {raiders.length}
               </span>
             </button>
-            {enableSoftres && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('loot')}
-                className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
-                  effectiveActiveTab === 'loot'
-                    ? 'border-[#5865f2] text-[#f2f3f5]'
-                    : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
-                }`}
-              >
-                <Gavel size={13} />
-                Loot &amp; Soft-Res
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('loot')}
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+                effectiveActiveTab === 'loot'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              <Gavel size={13} />
+              {lootTabLabel}
+            </button>
             <button
               type="button"
               onClick={() => setActiveTab('crafting')}
@@ -3429,6 +3435,7 @@ function GuildPlannerWorkspace({
         onGuildLogoUpdated={() => applyCloudGuild(true)}
         hideDraftPublic={hideDraftPublic}
         enableSoftres={enableSoftres}
+        lootMode={lootMode}
         officerName={effectiveOfficerName}
         presence={presence}
         syncStatus={syncStatus}

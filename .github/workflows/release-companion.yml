@@ -42,6 +42,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
           Compress-Archive -Path wow-addon/RaidPlannerSync -DestinationPath release-assets/RaidPlannerSync.zip -Force
           Copy-Item desktop-companion/dist/RaidPlanner-Gargul-Sync-Setup.exe release-assets/RaidPlanner-Gargul-Sync-Setup.exe -Force
+          if (Test-Path desktop-companion/dist/latest.yml) {
+            Copy-Item desktop-companion/dist/latest.yml release-assets/latest.yml -Force
+          }
+          Get-ChildItem desktop-companion/dist/*.blockmap -ErrorAction SilentlyContinue | Copy-Item -Destination release-assets -Force
           Get-ChildItem release-assets
 
       - name: Publish GitHub Release
@@ -54,3 +58,5 @@ jobs:
           files: |
             release-assets/RaidPlanner-Gargul-Sync-Setup.exe
             release-assets/RaidPlannerSync.zip
+            release-assets/latest.yml
+            release-assets/*.blockmap
