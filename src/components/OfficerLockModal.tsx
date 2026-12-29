@@ -157,7 +157,8 @@ const DESKTOP_APP_DOWNLOAD_URL =
   'https://github.com/Blackl1st/RaidPlanner/releases/latest/download/RaidPlanner-Gargul-Sync-Setup.exe';
 const COMPANION_RELEASES_URL =
   'https://github.com/Blackl1st/RaidPlanner/releases';
-const ADDON_DOWNLOAD_URL = '/downloads/RaidPlannerSync.zip';
+const ADDON_DOWNLOAD_URL =
+  'https://github.com/Blackl1st/RaidPlanner/releases/latest/download/RaidPlannerSync.zip';
 
 const ALL_RANKS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -2521,47 +2522,35 @@ export function OfficerLockModal({
                       </a>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <a
-                        href={DESKTOP_APP_DOWNLOAD_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-md border border-[#5865f2]/45 bg-[#5865f2]/15 px-3 py-2 text-left transition-colors hover:bg-[#5865f2]/25"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-semibold text-[#f2f3f5]">
-                            Desktop App (Windows)
-                          </div>
-                          <div className="truncate text-[10px] text-[#c9cdfb]">
-                            RaidPlanner Gargul Sync (.exe)
-                          </div>
+                    <a
+                      href={DESKTOP_APP_DOWNLOAD_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-md border border-[#5865f2]/45 bg-[#5865f2]/15 px-3.5 py-2.5 text-left transition-colors hover:bg-[#5865f2]/25"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-[#f2f3f5]">
+                          Download Desktop App (Windows)
                         </div>
-                        <Download size={14} className="shrink-0 text-[#c9cdfb]" />
-                      </a>
-
-                      <a
-                        href={ADDON_DOWNLOAD_URL}
-                        download="RaidPlannerSync.zip"
-                        className="flex items-center justify-between gap-2 rounded-md border border-[#23a559]/45 bg-[#23a559]/15 px-3 py-2 text-left transition-colors hover:bg-[#23a559]/25"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-semibold text-[#f2f3f5]">
-                            WoW Addon Companion
-                          </div>
-                          <div className="truncate text-[10px] text-[#6ee7a0]">
-                            RaidPlannerSync.zip
-                          </div>
+                        <div className="truncate text-[10px] text-[#c9cdfb]">
+                          RaidPlanner Gargul Sync (.exe) · Auto-updates app &amp; WoW addon
                         </div>
-                        <Download size={14} className="shrink-0 text-[#6ee7a0]" />
-                      </a>
-                    </div>
+                      </div>
+                      <Download size={15} className="shrink-0 text-[#c9cdfb]" />
+                    </a>
 
                     <p className="text-[11px] text-[#949ba4]">
-                      Extract <code className="text-[#dbdee1]">RaidPlannerSync.zip</code> into{' '}
-                      <code className="text-[#dbdee1]">
-                        _forever_\Interface\AddOns\
-                      </code>
-                      , then paste your personal sync token below into the desktop app.
+                      The desktop app automatically installs and updates the{' '}
+                      <code className="text-[#dbdee1]">RaidPlannerSync</code> addon. Paste your
+                      personal sync token below into the app.{' '}
+                      <a
+                        href={ADDON_DOWNLOAD_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[#8ea1e1] underline-offset-2 hover:underline"
+                      >
+                        Manual addon zip
+                      </a>
                     </p>
                   </div>
 
