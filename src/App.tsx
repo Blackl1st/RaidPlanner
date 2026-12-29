@@ -38,6 +38,7 @@ import { CraftingTab } from './components/CraftingTab';
 import { GuildAuditLogModal } from './components/GuildAuditLogModal';
 import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
+import { GuildSetupWizardModal, type SetupWizardStep } from './components/GuildSetupWizardModal';
 import { HelpCenterTab, type HelpNavigateTab } from './components/HelpCenterTab';
 import { LogsPanel } from './components/LogsPanel';
 import { LootSoftResTab } from './components/LootSoftResTab';
@@ -454,6 +455,17 @@ function GuildPlannerWorkspace({
   const [isSiteAdmin, setIsSiteAdmin] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showGuildAuditLog, setShowGuildAuditLog] = useState(false);
+  const [setupWizardState, setSetupWizardState] = useState<{
+    open: boolean;
+    step: SetupWizardStep;
+  }>({ open: false, step: 1 });
+  const [setupChecklistDismissed, setSetupChecklistDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`raidplanner_setup_dismissed_v1:${guildId}`) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [showTourModal, setShowTourModal] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const sp = new URLSearchParams(window.location.search);
@@ -3195,6 +3207,19 @@ function GuildPlannerWorkspace({
             draftHiddenForViewer={draftHiddenForViewer}
             enableSoftres={enableSoftres}
             isSupabaseConfigured={isSupabaseConfigured}
+            canEdit={canEdit}
+            hasDiscordWebhook={hasDiscordWebhook}
+            hasWclCredentials={hasWclCredentials}
+            setupChecklistDismissed={setupChecklistDismissed}
+            onOpenSetupWizard={(step) => setSetupWizardState({ open: true, step })}
+            onDismissSetupChecklist={() => {
+              setSetupChecklistDismissed(true);
+              try {
+                localStorage.setItem(`raidplanner_setup_dismissed_v1:${guildProfile.id}`, '1');
+              } catch {
+                // ignore
+              }
+            }}
             onGoToDraft={() => setActiveTab('draft')}
             onGoToRoster={() => setActiveTab('roster')}
             onGoToSoftRes={(weekId) => {
@@ -3507,6 +3532,41 @@ function GuildPlannerWorkspace({
         onClose={() => setShowHistoryModal(false)}
         onLogCurrentNight={handleLogCurrentNight}
         onDeleteEntry={handleDeleteHistoryEntry}
+      />
+
+      <GuildSetupWizardModal
+        key={`${guildProfile.id}-${setupWizardState.open ? setupWizardState.step : 'closed'}`}
+        isOpen={setupWizardState.open}
+        initialStep={setupWizardState.step}
+        guildProfile={guildProfile}
+        officerPasscode={officerPasscode}
+        raiderCount={raiders.length}
+        hasDiscordWebhook={hasDiscordWebhook}
+        hasWclCredentials={hasWclCredentials}
+        hasRaidHelperApiKey={hasRaidHelperApiKey}
+        onClose={(markSeen) => {
+          setSetupWizardState((prev) => ({ ...prev, open: false }));
+          if (markSeen) {
+            try {
+              localStorage.setItem(`raidplanner_wizard_seen_v1:${guildProfile.id}`, '1');
+            } catch {
+              // ignore
+            }
+          }
+        }}
+        onUpdateGuildProfile={handleUpdateGuildProfile}
+        onSaveDiscordWebhook={handleSaveDiscordWebhook}
+        onTestDiscordWebhook={handleTestDiscordWebhook}
+        onSyncBnetRoster={async () => {
+          await handleBnetSyncRoster({
+            importToRoster: true,
+            importRanks: guildProfile.bnetImportRanks ?? [0, 1, 2, 3, 4],
+            minLevel: guildProfile.bnetMinLevel ?? 1,
+          });
+        }}
+        onRefreshGuild={() => applyCloudGuild(true)}
+        onOpenSettingsModal={() => setShowOfficerModal(true)}
+        onGoToRoster={() => setActiveTab('roster')}
       />
 
       {/* Officer Lock & Cloud Sync Modal */}

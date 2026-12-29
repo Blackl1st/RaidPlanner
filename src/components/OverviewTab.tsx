@@ -51,7 +51,9 @@ import {
 } from '../utils/raidAttendance';
 import { useCharacterProfile } from '../lib/characterProfileContext';
 import { GuildEmblem } from './GuildEmblem';
+import type { SetupWizardStep } from './GuildSetupWizardModal';
 import { RoleIcon } from './RoleIcon';
+import { SetupChecklistCard } from './SetupChecklistCard';
 
 interface OverviewTabProps {
   guildProfile: GuildProfile;
@@ -61,6 +63,12 @@ interface OverviewTabProps {
   draftHiddenForViewer: boolean;
   enableSoftres: boolean;
   isSupabaseConfigured: boolean;
+  canEdit?: boolean;
+  hasDiscordWebhook?: boolean;
+  hasWclCredentials?: boolean;
+  setupChecklistDismissed?: boolean;
+  onOpenSetupWizard?: (step: SetupWizardStep) => void;
+  onDismissSetupChecklist?: () => void;
   onGoToDraft: () => void;
   onGoToRoster: () => void;
   onGoToSoftRes: (weekId?: string | null) => void;
@@ -190,6 +198,12 @@ export function OverviewTab({
   draftHiddenForViewer,
   enableSoftres,
   isSupabaseConfigured,
+  canEdit = false,
+  hasDiscordWebhook = false,
+  hasWclCredentials = false,
+  setupChecklistDismissed = false,
+  onOpenSetupWizard,
+  onDismissSetupChecklist,
   onGoToDraft,
   onGoToRoster,
   onGoToSoftRes,
@@ -610,6 +624,22 @@ export function OverviewTab({
 
   return (
     <div className="mx-auto w-full max-w-[1720px] space-y-4 px-3 py-3 sm:px-6 sm:py-4">
+      {canEdit &&
+        !setupChecklistDismissed &&
+        onOpenSetupWizard &&
+        onDismissSetupChecklist && (
+          <SetupChecklistCard
+            guildName={guildProfile.name}
+            hasIdentity={Boolean(guildProfile.raidSchedule?.trim())}
+            hasRoster={raiders.length > 0}
+            hasDiscordWebhook={hasDiscordWebhook}
+            hasCraftBotChannel={Boolean(guildProfile.craftDiscordChannelId)}
+            hasWcl={hasWclCredentials}
+            onOpenWizard={onOpenSetupWizard}
+            onDismiss={onDismissSetupChecklist}
+          />
+        )}
+
       {/* Top Hero Card */}
       <section
         className="relative overflow-hidden rounded-xl border border-[#2d2f36] border-t-2 bg-[#1e1f22] p-4 shadow-xl sm:p-5"
