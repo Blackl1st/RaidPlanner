@@ -24,13 +24,11 @@ import {
 } from '../data/wowForever';
 import {
   fetchCharacterAudits,
-  fetchCraftRequests,
   invokeSyncGuildAudits,
 } from '../lib/communityApi';
 import {
   fetchCharacterProfessions,
   getProfessionShortName,
-  invokeSyncGuildProfessions,
 } from '../lib/professionsApi';
 import {
   fetchBlpBalances,
@@ -40,15 +38,11 @@ import {
   rpcDeleteLootAward,
   rpcSetCharacterBlp,
 } from '../lib/softresApi';
-import { rpcGetDiscordUserLinks } from '../lib/supabaseSync';
 import type {
   BlpBalance,
   BnetAccountGroup,
-  BnetGuildStatus,
   CharacterAudit,
   CharacterProfession,
-  CraftRequest,
-  DiscordUserLink,
   LootAward,
   RaidAttendanceSnapshot,
   Raider,
@@ -65,7 +59,6 @@ import {
 } from '../utils/raidAttendance';
 import { parseBulkRaiders } from '../utils/raidHelpers';
 import { CharacterProfileModal } from './CharacterProfileModal';
-import { GuildRecipesPanel } from './GuildRecipesPanel';
 import { RaidAttendancePanel } from './RaidAttendancePanel';
 import { RaidAuditPanel } from './RaidAuditPanel';
 import { RoleIcon } from './RoleIcon';
@@ -93,7 +86,6 @@ interface RosterOverviewTabProps {
   readOnly?: boolean;
   bnetRankLabels?: Record<string, string>;
   bnetAccountGroups?: BnetAccountGroup[];
-  bnetStatus?: BnetGuildStatus | null;
   onAddRaider: (raider: Omit<Raider, 'id'>) => void;
   onAddBulkRaiders: (raiders: Omit<Raider, 'id'>[]) => void;
   onUpdateRaider: (
@@ -134,7 +126,6 @@ export function RosterOverviewTab({
   readOnly = false,
   bnetRankLabels,
   bnetAccountGroups = [],
-  bnetStatus = null,
   onAddRaider,
   onAddBulkRaiders,
   onUpdateRaider,
@@ -142,11 +133,10 @@ export function RosterOverviewTab({
   onDeleteRaider,
   onSwitchToDraft,
 }: RosterOverviewTabProps) {
-  const [subTab, setSubTab] = useState<'members' | 'attendance' | 'recipes' | 'audit'>(() => {
+  const [subTab, setSubTab] = useState<'members' | 'attendance' | 'audit'>(() => {
     if (typeof window === 'undefined') return 'members';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (tab === 'attendance') return 'attendance';
-    if (tab === 'recipes') return 'recipes';
     if (tab === 'audit') return 'audit';
     return 'members';
   });
@@ -157,11 +147,6 @@ export function RosterOverviewTab({
   const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
   const [professions, setProfessions] = useState<CharacterProfession[]>([]);
   const [audits, setAudits] = useState<CharacterAudit[]>([]);
-  const [craftRequests, setCraftRequests] = useState<CraftRequest[]>([]);
-  const [discordLinks, setDiscordLinks] = useState<DiscordUserLink[]>([]);
-  const [syncingProfessions, setSyncingProfessions] = useState(false);
-  const [profSyncMessage, setProfSyncMessage] = useState<string | null>(null);
-  const [profSyncError, setProfSyncError] = useState<string | null>(null);
   const [syncingAudits, setSyncingAudits] = useState(false);
   const [auditSyncMessage, setAuditSyncMessage] = useState<string | null>(null);
   const [auditSyncError, setAuditSyncError] = useState<string | null>(null);
@@ -181,11 +166,9 @@ export function RosterOverviewTab({
       'tab',
       subTab === 'attendance'
         ? 'attendance'
-        : subTab === 'recipes'
-          ? 'recipes'
-          : subTab === 'audit'
-            ? 'audit'
-            : 'roster',
+        : subTab === 'audit'
+          ? 'audit'
+          : 'roster',
     );
     url.searchParams.delete('week');
     const next = `${url.pathname}${url.search}${url.hash}`;
@@ -205,8 +188,6 @@ export function RosterOverviewTab({
       fetchSrWeeks(guildId).catch(() => ({ weeks: [] as SrWeek[], schemaMissing: false })),
       fetchCharacterProfessions(guildId).catch(() => [] as CharacterProfession[]),
       fetchCharacterAudits(guildId).catch(() => [] as CharacterAudit[]),
-      fetchCraftRequests(guildId).catch(() => [] as CraftRequest[]),
-      rpcGetDiscordUserLinks(guildId).catch(() => [] as DiscordUserLink[]),
     ])
       .then(
         ([
@@ -216,8 +197,6 @@ export function RosterOverviewTab({
           nextWeeks,
           nextProfessions,
           nextAudits,
-          nextCraftRequests,
-          nextDiscordLinks,
         ]) => {
           if (cancelled) return;
           setAwards(nextAwards);
@@ -226,8 +205,6 @@ export function RosterOverviewTab({
           setSrWeeks(nextWeeks.weeks);
           setProfessions(nextProfessions);
           setAudits(nextAudits);
-          setCraftRequests(nextCraftRequests);
-          setDiscordLinks(nextDiscordLinks);
         },
       )
       .catch(() => {
@@ -245,16 +222,6 @@ export function RosterOverviewTab({
       ).length,
     [attendanceSnapshots],
   );
-
-  const uniqueRecipeCount = useMemo(() => {
-    const keys = new Set<string>();
-    for (const p of professions) {
-      for (const r of p.knownRecipes) {
-        keys.add(r.id > 0 ? `id:${r.id}` : `name:${r.name.trim().toLowerCase()}`);
-      }
-    }
-    return keys.size;
-  }, [professions]);
 
   const availableProfessions = useMemo(() => {
     const names = new Set<string>();
@@ -297,12 +264,6 @@ export function RosterOverviewTab({
     } finally {
       setSyncingAudits(false);
     }
-  };
-
-  const handleRefreshCraftRequests = async () => {
-    if (!guildId) return;
-    const next = await fetchCraftRequests(guildId);
-    setCraftRequests(next);
   };
 
   const missingEnchantCount = useMemo(
@@ -370,32 +331,6 @@ export function RosterOverviewTab({
     }
     return map;
   }, [professions, raiders]);
-
-  const handleSyncProfessions = async () => {
-    if (!guildId) return;
-    setSyncingProfessions(true);
-    setProfSyncMessage(null);
-    setProfSyncError(null);
-    try {
-      const res = await invokeSyncGuildProfessions({
-        guildId,
-        passcode: officerPasscode,
-      });
-      const refreshed = await fetchCharacterProfessions(guildId).catch(
-        () => [] as CharacterProfession[],
-      );
-      setProfessions(refreshed);
-      setProfSyncMessage(
-        `Synced ${res.professions_synced} profession${res.professions_synced === 1 ? '' : 's'} across ${res.characters_checked} character${res.characters_checked === 1 ? '' : 's'}.`,
-      );
-    } catch (err) {
-      setProfSyncError(
-        err instanceof Error ? err.message : 'Failed to sync guild professions.',
-      );
-    } finally {
-      setSyncingProfessions(false);
-    }
-  };
 
   const getAwardsForRaider = (r: Raider): LootAward[] => {
     const slug = toSlug(r.name);
@@ -754,22 +689,6 @@ export function RosterOverviewTab({
           </button>
           <button
             type="button"
-            onClick={() => setSubTab('recipes')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              subTab === 'recipes'
-                ? 'bg-amber-600 text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
-            }`}
-          >
-            Recipes
-            {uniqueRecipeCount > 0 && (
-              <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 text-[10px] tabular-nums">
-                {uniqueRecipeCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
             onClick={() => setSubTab('audit')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'audit'
@@ -792,23 +711,6 @@ export function RosterOverviewTab({
           snapshots={attendanceSnapshots}
           weeks={srWeeks}
           raiders={raiders}
-        />
-      ) : subTab === 'recipes' ? (
-        <GuildRecipesPanel
-          professions={professions}
-          raiders={raiders}
-          canEdit={!readOnly}
-          syncing={syncingProfessions}
-          syncMessage={profSyncMessage}
-          syncError={profSyncError}
-          onSyncProfessions={handleSyncProfessions}
-          onSelectRaider={openCharacterProfile}
-          craftRequests={craftRequests}
-          discordLinks={discordLinks}
-          bnetStatus={bnetStatus}
-          guildId={guildId}
-          officerPasscode={officerPasscode}
-          onCraftRequestsUpdated={handleRefreshCraftRequests}
         />
       ) : subTab === 'audit' ? (
         <RaidAuditPanel

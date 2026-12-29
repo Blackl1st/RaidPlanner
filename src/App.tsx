@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   Gavel,
+  Hammer,
   HelpCircle,
   History,
   Home,
@@ -31,6 +32,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminSupportModal } from './components/AdminSupportModal';
 import { BenchPanel } from './components/BenchPanel';
+import { CraftingTab } from './components/CraftingTab';
 import { GuildAuditLogModal } from './components/GuildAuditLogModal';
 import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
@@ -359,7 +361,7 @@ function GuildPlannerWorkspace({
   );
   const [wclCharacterParses, setWclCharacterParses] = useState<WclCharacterParse[]>([]);
   const [autoBalanceUseWcl, setAutoBalanceUseWcl] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'logs'>(() => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'draft' | 'roster' | 'loot' | 'crafting' | 'logs'>(() => {
     if (typeof window === 'undefined') return 'overview';
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (
@@ -371,7 +373,8 @@ function GuildPlannerWorkspace({
     ) {
       return 'loot';
     }
-    if (tab === 'roster' || tab === 'attendance' || tab === 'recipes' || tab === 'audit') return 'roster';
+    if (tab === 'crafting' || tab === 'recipes') return 'crafting';
+    if (tab === 'roster' || tab === 'attendance' || tab === 'audit') return 'roster';
     if (tab === 'draft') return 'draft';
     if (tab === 'logs') return 'logs';
     return 'overview';
@@ -392,9 +395,12 @@ function GuildPlannerWorkspace({
       url.searchParams.set('tab', 'draft');
       url.searchParams.delete('week');
     } else if (activeTab === 'roster') {
-      if (currentTab !== 'attendance' && currentTab !== 'recipes' && currentTab !== 'audit') {
+      if (currentTab !== 'attendance' && currentTab !== 'audit') {
         url.searchParams.set('tab', 'roster');
       }
+      url.searchParams.delete('week');
+    } else if (activeTab === 'crafting') {
+      url.searchParams.set('tab', 'crafting');
       url.searchParams.delete('week');
     } else if (activeTab === 'logs') {
       url.searchParams.set('tab', 'logs');
@@ -2682,6 +2688,18 @@ function GuildPlannerWorkspace({
                 Loot &amp; Soft-Res
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('crafting')}
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+                effectiveActiveTab === 'crafting'
+                  ? 'border-[#5865f2] text-[#f2f3f5]'
+                  : 'border-transparent text-[#949ba4] hover:text-[#f2f3f5]'
+              }`}
+            >
+              <Hammer size={13} />
+              Crafting
+            </button>
             {canEdit && (
               <button
                 type="button"
@@ -3113,13 +3131,23 @@ function GuildPlannerWorkspace({
             readOnly={!canEdit}
             bnetRankLabels={guildProfile.bnetRankLabels}
             bnetAccountGroups={bnetAccountGroups}
-            bnetStatus={bnetStatus}
             onAddRaider={handleAddRaider}
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
             onSetMainForBnetGroup={handleSetMainForBnetGroup}
             onDeleteRaider={handleDeleteRaider}
             onSwitchToDraft={() => setActiveTab('draft')}
+          />
+        </div>
+      ) : effectiveActiveTab === 'crafting' ? (
+        <div className="flex-1">
+          <CraftingTab
+            guildId={guildProfile.id}
+            officerPasscode={officerPasscode}
+            isSupabaseConfigured={isSupabaseConfigured}
+            raiders={raiders}
+            canEdit={canEdit}
+            bnetStatus={bnetStatus}
           />
         </div>
       ) : effectiveActiveTab === 'logs' ? (

@@ -17,7 +17,7 @@ import {
 import { useState } from 'react';
 
 export type TourRole = 'raider' | 'officer';
-export type TourTargetTab = 'overview' | 'draft' | 'roster' | 'loot' | 'logs' | 'settings';
+export type TourTargetTab = 'overview' | 'draft' | 'roster' | 'loot' | 'crafting' | 'logs' | 'settings';
 
 interface TourStep {
   title: string;
@@ -84,7 +84,7 @@ const RAIDER_STEPS: TourStep[] = [
       'Click any character name in Loot History or Guild Roster to view their items and BLP.',
       'Attend Hyjal Summit with 0 MS/SR loot to earn +10 BLP (offspec gear does not block BLP). Winning an SR resets BLP to 0.',
       'Guild Roster → Attendance tracks 20-man raid nights (any 20m boss kill that night counts as attended; 10m splits are excluded by default).',
-      'Guild Roster → Recipes lists searchable guild crafters & known patterns synced from Battle.net.',
+      'Use the Crafting tab to browse known guild recipes, submit craft requests, and ping linked crafters on Discord.',
     ],
     actionLabel: 'View Loot History',
     targetTab: 'loot',
@@ -114,7 +114,7 @@ const OFFICER_STEPS: TourStep[] = [
       'Use "Set Main" on Battle.net-linked groups to auto-tag a player’s other characters as Alts.',
       'Mark socials/banks as Non-Raider to exclude them from Active Raiders, Auto-Balance, Loot History, SR pings, and WCL leaderboards.',
       'Click any character name to view their loot history, professions, and adjust BLP inline.',
-      'Check Guild Roster → Recipes for searchable guild crafters & known patterns synced from Battle.net.',
+      'Check the Crafting tab for searchable guild crafters, known patterns, and the Craft Request queue.',
     ],
     actionLabel: 'Go to Guild Roster',
     targetTab: 'roster',
