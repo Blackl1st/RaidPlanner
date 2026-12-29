@@ -29,6 +29,11 @@ import type {
   Raider,
   WowClassId,
 } from '../types';
+import {
+  isExcludedLootItem,
+  LOOT_RAID_OPTIONS,
+  matchesSelectedRaids,
+} from '../utils/lootFilters';
 import { formatRclcWishlistNotes, parseRclcInput, type ParsedRclcAward } from '../utils/rclcParser';
 
 interface LootCouncilPanelProps {
@@ -40,6 +45,8 @@ interface LootCouncilPanelProps {
   raiders: Raider[];
   awards: LootAward[];
   onRefreshAwards: () => Promise<void>;
+  fairnessOnly?: boolean;
+  defaultRaidFilter?: string;
 }
 
 function getClassColor(classId: WowClassId | null | undefined): string {
@@ -60,10 +67,13 @@ export function LootCouncilPanel({
   raiders,
   awards,
   onRefreshAwards,
+  fairnessOnly = false,
+  defaultRaidFilter = 'all',
 }: LootCouncilPanelProps) {
   const { openCharacterProfile } = useCharacterProfile();
   const [nowMs] = useState(() => Date.now());
   const [subView, setSubView] = useState<'matrix' | 'wishlists'>('matrix');
+  const [raidFilter, setRaidFilter] = useState<string>(defaultRaidFilter);
   const [wishlists, setWishlists] = useState<LcWishlistEntry[]>([]);
   const [votes, setVotes] = useState<LcVoteEntry[]>([]);
   const [sortBy, setSortBy] = useState<'items30' | 'drought' | 'items60' | 'name'>('items30');
@@ -99,6 +109,7 @@ export function LootCouncilPanel({
   }, [canEdit, guildId, officerPasscode]);
 
   useEffect(() => {
+    if (fairnessOnly) return;
     let active = true;
     void fetchLcWishlists(guildId).then((wl) => {
       if (active) setWishlists(wl);
@@ -111,7 +122,7 @@ export function LootCouncilPanel({
     return () => {
       active = false;
     };
-  }, [canEdit, guildId, officerPasscode]);
+  }, [canEdit, fairnessOnly, guildId, officerPasscode]);
 
   const linkedChars = useMemo(
     () => (bnetStatus?.linked ? bnetStatus.matching_characters ?? [] : []),
@@ -160,7 +171,16 @@ export function LootCouncilPanel({
       });
     }
 
-    for (const a of awards) {
+    const filteredAwards =
+      raidFilter === 'all'
+        ? awards.filter((a) => !isExcludedLootItem(a.itemName, a.itemId))
+        : awards.filter(
+            (a) =>
+              !isExcludedLootItem(a.itemName, a.itemId) &&
+              matchesSelectedRaids(a, [raidFilter]),
+          );
+
+    for (const a of filteredAwards) {
       if (a.category === 'offspec') continue;
       const slug = a.characterSlug || toSlug(a.characterName);
       if (!slug) continue;
@@ -214,7 +234,7 @@ export function LootCouncilPanel({
       if (sortBy === 'drought') return a.lastAwardMs - b.lastAwardMs || a.items30 - b.items30;
       return a.name.localeCompare(b.name);
     });
-  }, [awards, nowMs, raiders, search, sortBy, wishlists]);
+  }, [awards, nowMs, raidFilter, raiders, search, sortBy, wishlists]);
 
   const contestedItems = useMemo(() => {
     const map = new Map<
@@ -371,60 +391,82 @@ export function LootCouncilPanel({
     <div className="space-y-4">
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-3">
-        <div className="inline-flex rounded-lg border border-[#2d2f36] bg-[#141517] p-0.5 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setSubView('matrix')}
-            className={`rounded-md px-3 py-1.5 transition-colors ${
-              subView === 'matrix'
-                ? 'bg-[#5865f2] text-white'
-                : 'text-[#949ba4] hover:text-white'
-            }`}
-          >
-            Fairness Matrix
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubView('wishlists')}
-            className={`rounded-md px-3 py-1.5 transition-colors ${
-              subView === 'wishlists'
-                ? 'bg-[#5865f2] text-white'
-                : 'text-[#949ba4] hover:text-white'
-            }`}
-          >
-            Wishlists ({wishlists.length})
-          </button>
-        </div>
+        {fairnessOnly ? (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="mr-1 font-semibold text-[#949ba4]">Raid:</span>
+            {[{ id: 'all', label: 'All Raids' }, ...LOOT_RAID_OPTIONS].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRaidFilter(opt.id)}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  raidFilter === opt.id
+                    ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                    : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="inline-flex rounded-lg border border-[#2d2f36] bg-[#141517] p-0.5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setSubView('matrix')}
+              className={`rounded-md px-3 py-1.5 transition-colors ${
+                subView === 'matrix'
+                  ? 'bg-[#5865f2] text-white'
+                  : 'text-[#949ba4] hover:text-white'
+              }`}
+            >
+              Fairness Matrix
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('wishlists')}
+              className={`rounded-md px-3 py-1.5 transition-colors ${
+                subView === 'wishlists'
+                  ? 'bg-[#5865f2] text-white'
+                  : 'text-[#949ba4] hover:text-white'
+              }`}
+            >
+              Wishlists ({wishlists.length})
+            </button>
+          </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full border border-[#23a559]/40 bg-[#23a559]/10 px-2.5 py-1 text-[11px] font-semibold text-[#6ee7a0]">
-            RCLootCouncil Ready
-          </span>
-          {wishlists.length > 0 && (
-            <button
-              type="button"
-              onClick={() => void handleCopyRclcNotes()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#2d2f36] bg-[#141517] px-3 py-1.5 font-semibold text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
-            >
-              {copiedNotes ? <Check size={13} className="text-[#6ee7a0]" /> : <Copy size={13} />}
-              {copiedNotes ? 'Copied!' : 'Export Wishlist Notes'}
-            </button>
-          )}
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => {
-                setRclcPreview(null);
-                setError(null);
-                setShowRclcModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#5865f2] px-3 py-1.5 font-semibold text-white hover:bg-[#4752c4]"
-            >
-              <Upload size={13} />
-              Import RCLC Export
-            </button>
-          )}
-        </div>
+        {!fairnessOnly && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full border border-[#23a559]/40 bg-[#23a559]/10 px-2.5 py-1 text-[11px] font-semibold text-[#6ee7a0]">
+              RCLootCouncil Ready
+            </span>
+            {wishlists.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleCopyRclcNotes()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#2d2f36] bg-[#141517] px-3 py-1.5 font-semibold text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
+              >
+                {copiedNotes ? <Check size={13} className="text-[#6ee7a0]" /> : <Copy size={13} />}
+                {copiedNotes ? 'Copied!' : 'Export Wishlist Notes'}
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRclcPreview(null);
+                  setError(null);
+                  setShowRclcModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#5865f2] px-3 py-1.5 font-semibold text-white hover:bg-[#4752c4]"
+              >
+                <Upload size={13} />
+                Import RCLC Export
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -460,18 +502,30 @@ export function LootCouncilPanel({
           </div>
         </div>
         <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-3.5">
-          <div className="text-[11px] text-[#949ba4]">Wishlist Items</div>
+          <div className="text-[11px] text-[#949ba4]">
+            {fairnessOnly ? 'Total (60d)' : 'Wishlist Items'}
+          </div>
           <div className="mt-1 text-lg font-bold text-[#c9cdfb] tabular-nums">
-            {wishlists.length}
+            {fairnessOnly
+              ? matrixRows.reduce((sum, r) => sum + r.items60, 0)
+              : wishlists.length}
           </div>
           <div className="text-[11px] text-[#949ba4]">
-            {contestedItems.filter((i) => i.candidates.length > 1).length} contested
+            {fairnessOnly
+              ? 'Counted non-OS drops'
+              : `${contestedItems.filter((i) => i.candidates.length > 1).length} contested`}
           </div>
         </div>
       </div>
 
-      {subView === 'matrix' ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_350px]">
+      {fairnessOnly || subView === 'matrix' ? (
+        <div
+          className={
+            fairnessOnly
+              ? 'grid grid-cols-1 gap-4'
+              : 'grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_350px]'
+          }
+        >
           {/* Left: Fairness Matrix */}
           <div className="overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d2f36] px-4 py-3">
@@ -595,6 +649,7 @@ export function LootCouncilPanel({
           </div>
 
           {/* Right: Contested Wishlist Votes */}
+          {!fairnessOnly && (
           <aside className="space-y-3 rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-4">
             <div className="border-b border-[#2d2f36] pb-3">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#c9cdfb]">
@@ -719,6 +774,7 @@ export function LootCouncilPanel({
               </div>
             )}
           </aside>
+          )}
         </div>
       ) : (
         /* WISHLISTS VIEW */

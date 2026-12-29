@@ -191,6 +191,7 @@ export interface GuildProfile {
   lootMode?: GuildLootMode;
   plusOneResetMode?: PlusOneResetMode;
   plusOneOsCounts?: boolean;
+  plusOneEnabledRaids?: string[];
   authMode?: AuthMode;
   bnetRegion?: string | null;
   bnetNamespace?: string | null;

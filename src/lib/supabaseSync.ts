@@ -122,6 +122,7 @@ interface DbGuildRow {
   loot_mode?: import('../types').GuildLootMode | null;
   plus_one_reset_mode?: import('../types').PlusOneResetMode | null;
   plus_one_os_counts?: boolean | null;
+  plus_one_enabled_raids?: string[] | null;
   auth_mode?: AuthMode | null;
   bnet_region?: string | null;
   bnet_namespace?: string | null;
@@ -471,6 +472,9 @@ export async function fetchCloudGuild(
         ? guildRow.plus_one_reset_mode
         : 'weekly',
     plusOneOsCounts: Boolean(guildRow.plus_one_os_counts),
+    plusOneEnabledRaids: Array.isArray(guildRow.plus_one_enabled_raids)
+      ? guildRow.plus_one_enabled_raids.map((r) => String(r).trim().toLowerCase()).filter(Boolean)
+      : ['hyjal-summit', 'barrow-deeps', 'onyxias-lair'],
     authMode:
       guildRow.auth_mode === 'hybrid' || guildRow.auth_mode === 'bnet'
         ? guildRow.auth_mode

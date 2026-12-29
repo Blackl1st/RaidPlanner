@@ -119,7 +119,7 @@ export function LootSoftResTab({
   const hasSoftres = lootMode === 'softres' || lootMode === 'softres_plus1';
   const hasPlusOne = lootMode === 'ms_os_plus1' || lootMode === 'softres_plus1';
 
-  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external' | 'lc' | 'msos'>(() => {
+  const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external' | 'lc' | 'msos' | 'fairness'>(() => {
     if (typeof window === 'undefined') {
       if (lootMode === 'loot_council') return 'lc';
       if (lootMode === 'ms_os_plus1') return 'msos';
@@ -128,6 +128,7 @@ export function LootSoftResTab({
     }
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (tab === 'history') return 'history';
+    if (tab === 'fairness' && lootMode !== 'loot_council') return 'fairness';
     if (tab === 'plus1' && hasPlusOne) return 'msos';
     if (tab === 'external' && hasSoftres) return 'external';
     if (lootMode === 'loot_council') return 'lc';
@@ -138,20 +139,22 @@ export function LootSoftResTab({
 
   const effectiveSubTab =
     lootMode === 'history_only'
-      ? 'history'
+      ? subTab === 'fairness'
+        ? 'fairness'
+        : 'history'
       : lootMode === 'loot_council'
         ? subTab === 'history'
           ? 'history'
           : 'lc'
         : lootMode === 'ms_os_plus1'
-          ? subTab === 'history'
-            ? 'history'
+          ? subTab === 'history' || subTab === 'fairness'
+            ? subTab
             : 'msos'
           : lootMode === 'softres_plus1'
-            ? subTab === 'history' || subTab === 'external' || subTab === 'msos'
+            ? subTab === 'history' || subTab === 'external' || subTab === 'msos' || subTab === 'fairness'
               ? subTab
               : 'weekly'
-            : subTab === 'history' || subTab === 'external'
+            : subTab === 'history' || subTab === 'external' || subTab === 'fairness'
               ? subTab
               : 'weekly';
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
@@ -658,6 +661,19 @@ export function LootSoftResTab({
               </span>
             )}
           </button>
+          {lootMode !== 'loot_council' && (
+            <button
+              type="button"
+              onClick={() => setSubTab('fairness')}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                effectiveSubTab === 'fairness'
+                  ? 'bg-[#5865f2] text-white'
+                  : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
+              }`}
+            >
+              Fairness Matrix
+            </button>
+          )}
           {hasSoftres && (
             <button
               type="button"
@@ -684,6 +700,19 @@ export function LootSoftResTab({
           raiders={allRaiders}
           awards={lootAwards}
           onRefreshAwards={() => refreshNativeData(activeWeek?.id)}
+        />
+      ) : effectiveSubTab === 'fairness' ? (
+        <LootCouncilPanel
+          guildId={guildId}
+          officerName={officerName}
+          officerPasscode={officerPasscode}
+          canEdit={canEdit}
+          bnetStatus={bnetStatus}
+          raiders={allRaiders}
+          awards={lootAwards}
+          onRefreshAwards={() => refreshNativeData(activeWeek?.id)}
+          fairnessOnly
+          defaultRaidFilter={hasSoftres ? 'hyjal-summit' : 'all'}
         />
       ) : effectiveSubTab === 'msos' ? (
         <MsOsPlusOnePanel

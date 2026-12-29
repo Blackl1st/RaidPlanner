@@ -14,6 +14,7 @@ export async function rpcSetGuildLootMode(params: {
   lootMode: GuildLootMode;
   plusOneResetMode?: PlusOneResetMode;
   plusOneOsCounts?: boolean;
+  plusOneEnabledRaids?: string[];
 }): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
@@ -24,6 +25,7 @@ export async function rpcSetGuildLootMode(params: {
     p_plus_one_reset_mode: params.plusOneResetMode ?? null,
     p_plus_one_os_counts:
       typeof params.plusOneOsCounts === 'boolean' ? params.plusOneOsCounts : null,
+    p_plus_one_enabled_raids: params.plusOneEnabledRaids ?? null,
   });
   if (error) throw new Error(error.message || 'Failed to update loot mode.');
 }

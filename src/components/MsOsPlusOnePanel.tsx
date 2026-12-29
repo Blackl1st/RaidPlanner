@@ -9,6 +9,11 @@ import {
   rpcSetGuildLootMode,
   rpcUpdateLootAwardMeta,
 } from '../lib/lootModesApi';
+import {
+  isExcludedLootItem,
+  LOOT_RAID_OPTIONS,
+  matchesSelectedRaids,
+} from '../utils/lootFilters';
 import type {
   GuildProfile,
   LootAward,
@@ -59,6 +64,23 @@ export function MsOsPlusOnePanel({
   const isHybridWithSoftres = activeLootMode === 'softres_plus1';
   const resetMode: PlusOneResetMode = guildProfile?.plusOneResetMode ?? 'weekly';
   const osCounts = Boolean(guildProfile?.plusOneOsCounts);
+  const enabledRaids = useMemo(
+    () =>
+      guildProfile?.plusOneEnabledRaids && guildProfile.plusOneEnabledRaids.length > 0
+        ? guildProfile.plusOneEnabledRaids
+        : ['hyjal-summit', 'barrow-deeps', 'onyxias-lair'],
+    [guildProfile?.plusOneEnabledRaids],
+  );
+
+  const filteredAwards = useMemo(
+    () =>
+      awards.filter(
+        (a) =>
+          !isExcludedLootItem(a.itemName, a.itemId) &&
+          matchesSelectedRaids(a, enabledRaids),
+      ),
+    [awards, enabledRaids],
+  );
 
   const loadBalances = useCallback(async () => {
     const list = await fetchPlusOneBalances(guildId);
@@ -126,7 +148,7 @@ export function MsOsPlusOnePanel({
       });
     }
 
-    for (const a of awards) {
+    for (const a of filteredAwards) {
       const ts = new Date(a.awardedAt).getTime();
       if (ts < resetFloorMs) continue;
       const slug = a.characterSlug || toSlug(a.characterName);
@@ -168,11 +190,15 @@ export function MsOsPlusOnePanel({
         currentPlus: r.manualOverride !== null ? r.manualOverride : r.autoPlus,
       }))
       .sort((a, b) => a.currentPlus - b.currentPlus || a.name.localeCompare(b.name));
-  }, [awards, balances, isHybridWithSoftres, osCounts, raiders, resetFloorMs]);
+  }, [balances, filteredAwards, isHybridWithSoftres, osCounts, raiders, resetFloorMs]);
 
-  const recentDrops = useMemo(() => awards.slice(0, 18), [awards]);
+  const recentDrops = useMemo(() => filteredAwards.slice(0, 18), [filteredAwards]);
 
-  const handleSaveSettings = async (nextReset: PlusOneResetMode, nextOsCounts: boolean) => {
+  const handleSaveSettings = async (
+    nextReset: PlusOneResetMode,
+    nextOsCounts: boolean,
+    nextRaids: string[] = enabledRaids,
+  ) => {
     setBusy(true);
     setError(null);
     try {
@@ -182,6 +208,7 @@ export function MsOsPlusOnePanel({
         lootMode: activeLootMode,
         plusOneResetMode: nextReset,
         plusOneOsCounts: nextOsCounts,
+        plusOneEnabledRaids: nextRaids,
       });
       if (onGuildProfileUpdated) await onGuildProfileUpdated();
       setNotice('Updated MS > OS (+1) settings.');
@@ -190,6 +217,16 @@ export function MsOsPlusOnePanel({
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleToggleRaid = (raidId: string) => {
+    if (!canEdit || busy) return;
+    const exists = enabledRaids.includes(raidId);
+    let next = exists
+      ? enabledRaids.filter((r) => r !== raidId)
+      : [...enabledRaids, raidId];
+    if (next.length === 0) return; // keep at least one raid enabled
+    void handleSaveSettings(resetMode, osCounts, next);
   };
 
   const handleAdjust = async (name: string, nextVal: number) => {
@@ -279,6 +316,28 @@ export function MsOsPlusOnePanel({
             />
             OS wins don&apos;t add +1
           </label>
+
+          <div className="flex flex-wrap items-center gap-1.5 border-l border-[#2d2f36] pl-2.5">
+            <span className="text-[11px] font-semibold text-[#949ba4]">Raids:</span>
+            {LOOT_RAID_OPTIONS.map((opt) => {
+              const active = enabledRaids.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={!canEdit || busy}
+                  onClick={() => handleToggleRaid(opt.id)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                      : 'border-[#2d2f36] bg-[#141517] text-[#7c828d] hover:text-[#dbdee1]'
+                  } disabled:cursor-default`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {canEdit && (
