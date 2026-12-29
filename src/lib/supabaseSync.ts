@@ -1508,7 +1508,36 @@ export async function invokeWclSync(params: {
   if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
     throw new Error(String((data as { error: string }).error));
   }
-  return data as { synced_reports: number; total_found?: number };
+  return data as {
+    synced_reports: number;
+    total_found?: number;
+    character_parses_synced?: number;
+  };
+}
+
+export async function invokeWclAnalyzeReport(params: {
+  guildId: string;
+  passcode?: string;
+  reportCode: string;
+}): Promise<{ code: string; analysis: import('../types').WclReportAnalysis }> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.functions.invoke('warcraftlogs-sync', {
+    body: {
+      guild_id: params.guildId,
+      passcode: params.passcode || undefined,
+      analyze_report_code: params.reportCode,
+    },
+  });
+  if (error) {
+    throw new Error(
+      await extractEdgeFunctionError(error, 'Failed to analyze WarcraftLogs report.'),
+    );
+  }
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error(String((data as { error: string }).error));
+  }
+  return data as { code: string; analysis: import('../types').WclReportAnalysis };
 }
 
 export async function invokeFetchDiscordGuildIcon(params: {

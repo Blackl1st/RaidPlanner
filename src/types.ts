@@ -268,6 +268,38 @@ export interface WclFightConsumables {
   players: WclFightConsumablePlayer[];
 }
 
+export interface WclDeathEntry {
+  name: string;
+  className: string;
+  ability: string;
+  fightName: string;
+  damage: number;
+  count: number;
+}
+
+export interface WclUtilityEntry {
+  name: string;
+  className: string;
+  total: number;
+  topAbility: string;
+}
+
+export interface WclDebuffEntry {
+  name: string;
+  uptimePct: number;
+}
+
+export interface WclReportAnalysis {
+  analyzedAt: string;
+  fightsAnalyzed: number;
+  totalDeaths: number;
+  deaths: WclDeathEntry[];
+  interrupts: WclUtilityEntry[];
+  dispels: WclUtilityEntry[];
+  debuffs: WclDebuffEntry[];
+  survivalCasts: WclUtilityEntry[];
+}
+
 export interface WclReport {
   code: string;
   title: string;
@@ -282,6 +314,7 @@ export interface WclReport {
   actors: WclActorSummary[];
   rankings: WclPlayerRanking[];
   consumables: WclFightConsumables[];
+  analysis?: WclReportAnalysis | null;
   attendanceSyncedCount: number;
   syncedAt: string;
 }

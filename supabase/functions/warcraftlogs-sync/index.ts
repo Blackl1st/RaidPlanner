@@ -1159,6 +1159,302 @@ async function syncCharacterBestPerfAvg(params: {
   return rows.length;
 }
 
+const KEY_RAID_DEBUFF_PATTERNS = [
+  'sunder armor',
+  'expose armor',
+  'faerie fire',
+  'curse of the elements',
+  'curse of elements',
+  'curse of shadow',
+  'curse of recklessness',
+  'curse of weakness',
+  'shadow weaving',
+  'improved scorch',
+  'fire vulnerability',
+  "winter's chill",
+  "hunter's mark",
+  'judgement of wisdom',
+  'judgement of light',
+  'judgement of the crusader',
+  'demoralizing shout',
+  'demoralizing roar',
+  'thunder clap',
+  'gift of arthas',
+  'annihilator',
+  'nightfall',
+  'spell vulnerability',
+];
+
+const SURVIVAL_CAST_PATTERNS = [
+  'healthstone',
+  'healing potion',
+  'mana potion',
+  'whipper root',
+  'night dragon',
+  'demonic rune',
+  'dark rune',
+  'free action potion',
+  'living action potion',
+  'protection potion',
+  'limited invulnerability',
+  'rebirth',
+  'innervate',
+  'shield wall',
+  'last stand',
+  'divine shield',
+  'ice block',
+  "nature's swiftness",
+  'lay on hands',
+];
+
+async function analyzeSingleReport(params: {
+  serviceClient: ReturnType<typeof createServiceClient>;
+  guildId: string;
+  endpointHost: string;
+  token: string;
+  code: string;
+}): Promise<Record<string, unknown>> {
+  const { serviceClient, guildId, endpointHost, token, code } = params;
+  const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'forever.warcraftlogs.com';
+
+  const metaQuery = `
+    query ReportAnalysisMeta($code: String!) {
+      reportData {
+        report(code: $code) {
+          code
+          fights(killType: Encounters) { id name startTime endTime }
+        }
+      }
+    }
+  `;
+  const metaResp = await wclGraphQL<{
+    reportData?: {
+      report?: {
+        code: string;
+        fights?: Array<{ id: number; name: string; startTime: number; endTime: number }>;
+      } | null;
+    };
+  }>(host, token, metaQuery, { code });
+
+  const fights = metaResp.reportData?.report?.fights ?? [];
+  const fightNameById = new Map<number, string>();
+  let minStart = Number.POSITIVE_INFINITY;
+  let maxEnd = 0;
+  for (const f of fights) {
+    fightNameById.set(f.id, f.name);
+    if (f.startTime < minStart) minStart = f.startTime;
+    if (f.endTime > maxEnd) maxEnd = f.endTime;
+  }
+
+  const startArg = Number.isFinite(minStart) ? minStart : 0;
+  const endArg = maxEnd > startArg ? maxEnd : 999999999;
+
+  // Single lightweight query using WCL pre-aggregated summary tables (NO raw event streams)
+  const tableQuery = `
+    query ReportTier1Analysis($code: String!, $start: Float!, $end: Float!) {
+      reportData {
+        report(code: $code) {
+          deaths: table(dataType: Deaths, killType: Encounters, startTime: $start, endTime: $end)
+          interrupts: table(dataType: Interrupts, killType: Encounters, startTime: $start, endTime: $end)
+          dispels: table(dataType: Dispels, killType: Encounters, startTime: $start, endTime: $end)
+          debuffs: table(dataType: Debuffs, killType: Encounters, startTime: $start, endTime: $end, hostilityType: Enemies)
+          casts: table(dataType: Casts, killType: Encounters, startTime: $start, endTime: $end)
+        }
+      }
+    }
+  `;
+
+  const tblResp = await wclGraphQL<{
+    reportData?: {
+      report?: {
+        deaths?: { data?: { entries?: Array<Record<string, unknown>> } };
+        interrupts?: { data?: { entries?: Array<Record<string, unknown>> } };
+        dispels?: { data?: { entries?: Array<Record<string, unknown>> } };
+        debuffs?: { data?: { auras?: Array<Record<string, unknown>>; totalTime?: number } };
+        casts?: { data?: { entries?: Array<Record<string, unknown>> } };
+      } | null;
+    };
+  }>(host, token, tableQuery, { code, start: startArg, end: endArg });
+
+  const rep = tblResp.reportData?.report;
+
+  // 1. Deaths grouped by player
+  const rawDeaths = Array.isArray(rep?.deaths?.data?.entries) ? rep!.deaths!.data!.entries! : [];
+  const deathByPlayer = new Map<
+    string,
+    { name: string; className: string; ability: string; fightName: string; damage: number; count: number }
+  >();
+  for (const d of rawDeaths) {
+    const name = typeof d.name === 'string' ? d.name.trim() : '';
+    if (!name) continue;
+    const className = typeof d.type === 'string' ? d.type : '';
+    const fightId = typeof d.fight === 'number' ? d.fight : -1;
+    const fightName = fightNameById.get(fightId) ?? '';
+    const killingBlow = (d.killingBlow ?? {}) as Record<string, unknown>;
+    const ability =
+      (typeof killingBlow.name === 'string' && killingBlow.name.trim()) ||
+      'Unknown';
+    const damage = typeof d.damage === 'number' ? Math.round(d.damage) : 0;
+
+    const existing = deathByPlayer.get(name);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      deathByPlayer.set(name, { name, className, ability, fightName, damage, count: 1 });
+    }
+  }
+  const deaths = Array.from(deathByPlayer.values())
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 20);
+
+  // 2. Interrupts & Dispels helper
+  const parseUtilityTable = (
+    rawEntries: Array<Record<string, unknown>>,
+  ): Array<{ name: string; className: string; total: number; topAbility: string }> => {
+    const map = new Map<
+      string,
+      { name: string; className: string; total: number; spells: Map<string, number> }
+    >();
+    for (const entry of rawEntries) {
+      const details = Array.isArray(entry.details)
+        ? (entry.details as Array<Record<string, unknown>>)
+        : [];
+      const spellName = typeof entry.name === 'string' ? entry.name.trim() : '';
+      if (details.length > 0) {
+        for (const det of details) {
+          const pName = typeof det.name === 'string' ? det.name.trim() : '';
+          if (!pName) continue;
+          const total = typeof det.total === 'number' ? det.total : 1;
+          const cls = typeof det.type === 'string' ? det.type : '';
+          const rec = map.get(pName) ?? { name: pName, className: cls, total: 0, spells: new Map() };
+          rec.total += total;
+          if (!rec.className && cls) rec.className = cls;
+          if (spellName) rec.spells.set(spellName, (rec.spells.get(spellName) ?? 0) + total);
+          map.set(pName, rec);
+        }
+      } else if (spellName && typeof entry.total === 'number' && entry.total > 0) {
+        const cls = typeof entry.type === 'string' ? entry.type : '';
+        const rec = map.get(spellName) ?? { name: spellName, className: cls, total: 0, spells: new Map() };
+        rec.total += entry.total;
+        map.set(spellName, rec);
+      }
+    }
+    return Array.from(map.values())
+      .map((r) => {
+        let topAbility = '';
+        let topCount = -1;
+        for (const [sp, cnt] of r.spells.entries()) {
+          if (cnt > topCount) {
+            topCount = cnt;
+            topAbility = sp;
+          }
+        }
+        return { name: r.name, className: r.className, total: Math.round(r.total), topAbility };
+      })
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+      .slice(0, 15);
+  };
+
+  const interrupts = parseUtilityTable(
+    Array.isArray(rep?.interrupts?.data?.entries) ? rep!.interrupts!.data!.entries! : [],
+  );
+  const dispels = parseUtilityTable(
+    Array.isArray(rep?.dispels?.data?.entries) ? rep!.dispels!.data!.entries! : [],
+  );
+
+  // 3. Key Raid Debuff Uptimes
+  const rawAuras = Array.isArray(rep?.debuffs?.data?.auras) ? rep!.debuffs!.data!.auras! : [];
+  const totalTime =
+    typeof rep?.debuffs?.data?.totalTime === 'number' && rep.debuffs.data.totalTime > 0
+      ? rep.debuffs.data.totalTime
+      : Math.max(1, endArg - startArg);
+
+  const debuffBestByName = new Map<string, number>();
+  for (const aura of rawAuras) {
+    const auraName = typeof aura.name === 'string' ? aura.name.trim() : '';
+    if (!auraName) continue;
+    const lower = auraName.toLowerCase();
+    if (!KEY_RAID_DEBUFF_PATTERNS.some((pat) => lower.includes(pat))) continue;
+    const uptimeMs = typeof aura.totalUptime === 'number' ? aura.totalUptime : 0;
+    const pct = Math.min(100, Math.round((uptimeMs / totalTime) * 100));
+    if (pct <= 0) continue;
+    const prev = debuffBestByName.get(auraName) ?? 0;
+    if (pct > prev) debuffBestByName.set(auraName, pct);
+  }
+  const debuffs = Array.from(debuffBestByName.entries())
+    .map(([name, uptimePct]) => ({ name, uptimePct }))
+    .sort((a, b) => b.uptimePct - a.uptimePct || a.name.localeCompare(b.name))
+    .slice(0, 16);
+
+  // 4. Utility & Survival Casts
+  const rawCasts = Array.isArray(rep?.casts?.data?.entries) ? rep!.casts!.data!.entries! : [];
+  const survivalMap = new Map<
+    string,
+    { name: string; className: string; total: number; spells: Map<string, number> }
+  >();
+  for (const player of rawCasts) {
+    const pName = typeof player.name === 'string' ? player.name.trim() : '';
+    if (!pName) continue;
+    const cls = typeof player.type === 'string' ? player.type : '';
+    const abilities = Array.isArray(player.abilities)
+      ? (player.abilities as Array<Record<string, unknown>>)
+      : [];
+    for (const ab of abilities) {
+      const abName = typeof ab.name === 'string' ? ab.name.trim() : '';
+      const total = typeof ab.total === 'number' ? ab.total : 0;
+      if (!abName || total <= 0) continue;
+      const lower = abName.toLowerCase();
+      if (!SURVIVAL_CAST_PATTERNS.some((pat) => lower.includes(pat))) continue;
+      const rec = survivalMap.get(pName) ?? {
+        name: pName,
+        className: cls,
+        total: 0,
+        spells: new Map(),
+      };
+      rec.total += total;
+      rec.spells.set(abName, (rec.spells.get(abName) ?? 0) + total);
+      survivalMap.set(pName, rec);
+    }
+  }
+  const survivalCasts = Array.from(survivalMap.values())
+    .map((r) => {
+      let topAbility = '';
+      let topCount = -1;
+      for (const [sp, cnt] of r.spells.entries()) {
+        if (cnt > topCount) {
+          topCount = cnt;
+          topAbility = sp;
+        }
+      }
+      return { name: r.name, className: r.className, total: Math.round(r.total), topAbility };
+    })
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+    .slice(0, 15);
+
+  const analysis = {
+    analyzedAt: new Date().toISOString(),
+    fightsAnalyzed: fights.length,
+    totalDeaths: rawDeaths.length,
+    deaths,
+    interrupts,
+    dispels,
+    debuffs,
+    survivalCasts,
+  };
+
+  const { error: updErr } = await serviceClient
+    .from('wcl_reports')
+    .update({ analysis })
+    .eq('guild_id', guildId)
+    .eq('code', code);
+
+  if (updErr) {
+    throw new Error(`Failed to save analysis (${updErr.message}).`);
+  }
+
+  return analysis;
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
@@ -1247,7 +1543,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const rawUrl = typeof body.report_url === 'string' ? body.report_url.trim() : '';
     const specificCode = extractReportCode(rawUrl);
+    const analyzeCode =
+      typeof body.analyze_report_code === 'string'
+        ? extractReportCode(body.analyze_report_code) ?? body.analyze_report_code.trim()
+        : '';
     const parsesOnly = body.parses_only === true;
+
+    if (analyzeCode) {
+      const analysis = await analyzeSingleReport({
+        serviceClient,
+        guildId,
+        endpointHost,
+        token,
+        code: analyzeCode,
+      });
+      return jsonResponse({ code: analyzeCode, analysis });
+    }
 
     if (parsesOnly) {
       if (!serverSlug) {
