@@ -289,6 +289,21 @@ export async function rpcSetAbsenceDiscordWebhook(
   return data === true;
 }
 
+export async function rpcTestChannelDiscordWebhook(
+  guildId: string,
+  passcode: string,
+  channel: 'craft' | 'absence',
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('test_channel_discord_webhook', {
+    p_guild_id: guildId,
+    p_passcode: passcode,
+    p_channel: channel,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function rpcSubmitRaidAbsence(params: {
   guildId: string;
   startDate: string;

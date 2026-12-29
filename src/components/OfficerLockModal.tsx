@@ -25,6 +25,7 @@ import {
   rpcHasCraftDiscordWebhook,
   rpcSetAbsenceDiscordWebhook,
   rpcSetCraftDiscordWebhook,
+  rpcTestChannelDiscordWebhook,
   rpcUpdateGuildBranding,
 } from '../lib/communityApi';
 import {
@@ -35,6 +36,7 @@ import {
 import type { AuthMode, BnetGuildStatus, BnetRosterSyncResult } from '../types';
 
 type ModalTab = 'account' | 'sync' | 'guild' | 'integrations';
+type IntegrationsSubTab = 'discord' | 'raidhelper' | 'wcl' | 'gargul';
 
 interface OfficerLockModalProps {
   isOpen: boolean;
@@ -227,6 +229,7 @@ export function OfficerLockModal({
   onSyncWclLatest,
 }: OfficerLockModalProps) {
   const [activeTab, setActiveTab] = useState<ModalTab>('account');
+  const [integrationsSubTab, setIntegrationsSubTab] = useState<IntegrationsSubTab>('discord');
   const [nameInput, setNameInput] = useState(officerName || '');
   const [passcodeInput, setPasscodeInput] = useState('');
   const [remember, setRemember] = useState(true);
@@ -252,6 +255,7 @@ export function OfficerLockModal({
   // Craft Requests Discord webhook state
   const [craftWebhookInput, setCraftWebhookInput] = useState('');
   const [savingCraftWebhook, setSavingCraftWebhook] = useState(false);
+  const [testingCraftWebhook, setTestingCraftWebhook] = useState(false);
   const [craftWebhookStatus, setCraftWebhookStatus] = useState<{
     guildId: string;
     configured: boolean;
@@ -260,6 +264,7 @@ export function OfficerLockModal({
   // Planned Absences Discord webhook state
   const [absenceWebhookInput, setAbsenceWebhookInput] = useState('');
   const [savingAbsenceWebhook, setSavingAbsenceWebhook] = useState(false);
+  const [testingAbsenceWebhook, setTestingAbsenceWebhook] = useState(false);
   const [absenceWebhookStatus, setAbsenceWebhookStatus] = useState<{
     guildId: string;
     configured: boolean;
@@ -1518,388 +1523,493 @@ export function OfficerLockModal({
                   </div>
                 </form>
               ) : (
-                <div className="space-y-4 text-xs">
-                  {/* Companion Downloads */}
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Download size={14} className="text-[#23a559]" />
-                        <span className="font-semibold text-[#f2f3f5]">
-                          Companion Downloads
-                        </span>
-                      </div>
-                      <a
-                        href={COMPANION_RELEASES_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#949ba4] hover:text-[#dbdee1]"
-                      >
-                        Releases
-                        <ExternalLink size={11} />
-                      </a>
-                    </div>
+                <div className="space-y-3 text-xs">
+                  {/* Integrations Sub-Tab Strip */}
+                  <div className="flex w-full flex-wrap gap-1 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-1">
+                    {(
+                      [
+                        {
+                          id: 'discord' as const,
+                          label: 'Discord',
+                          badge: `${
+                            (hasDiscordWebhook ? 1 : 0) +
+                            (hasCraftDiscordWebhook ? 1 : 0) +
+                            (hasAbsenceDiscordWebhook ? 1 : 0)
+                          }/3`,
+                          configured:
+                            hasDiscordWebhook ||
+                            Boolean(hasCraftDiscordWebhook) ||
+                            Boolean(hasAbsenceDiscordWebhook),
+                        },
+                        {
+                          id: 'raidhelper' as const,
+                          label: 'Raid-Helper',
+                          dot: hasRaidHelperApiKey,
+                        },
+                        {
+                          id: 'wcl' as const,
+                          label: 'WarcraftLogs',
+                          dot: hasWclCredentials,
+                        },
+                        {
+                          id: 'gargul' as const,
+                          label: 'Gargul & Addon',
+                          dot: hasSyncToken,
+                        },
+                      ]
+                    ).map((sub) => {
+                      const active = integrationsSubTab === sub.id;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => {
+                            setIntegrationsSubTab(sub.id);
+                            setAuthError(null);
+                            setStatusMessage(null);
+                          }}
+                          className={`flex min-w-[96px] flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                            active
+                              ? 'bg-[#5865f2] text-white'
+                              : 'text-[#b5bac1] hover:bg-[#2b2d31] hover:text-white'
+                          }`}
+                        >
+                          {sub.dot !== undefined && (
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                active
+                                  ? sub.dot
+                                    ? 'bg-white'
+                                    : 'bg-white/40'
+                                  : sub.dot
+                                    ? 'bg-[#23a559]'
+                                    : 'bg-[#4e5058]'
+                              }`}
+                            />
+                          )}
+                          <span>{sub.label}</span>
+                          {sub.badge && (
+                            <span
+                              className={`rounded-full px-1.5 text-[9px] font-bold tabular-nums leading-4 ${
+                                active
+                                  ? 'bg-black/25 text-white'
+                                  : sub.configured
+                                    ? 'bg-[#23a559]/20 text-[#6ee7a0]'
+                                    : 'bg-[#313338] text-[#949ba4]'
+                              }`}
+                            >
+                              {sub.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <a
-                        href={DESKTOP_APP_DOWNLOAD_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-md border border-[#5865f2]/45 bg-[#5865f2]/15 px-3 py-2 text-left transition-colors hover:bg-[#5865f2]/25"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-semibold text-[#f2f3f5]">
-                            Desktop App (Windows)
+                  {/* DISCORD SUB-TAB: Unified Compact Webhooks Card */}
+                  {integrationsSubTab === 'discord' && (
+                    <div className="divide-y divide-[#3f4147]/70 rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                      {/* Row 1: Main Raid & SR Webhook */}
+                      <div className="space-y-2 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-[#f2f3f5]">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#5865f2]" />
+                              Main Raid &amp; SR Webhook
+                            </div>
+                            <p className="mt-0.5 text-[10px] text-[#949ba4]">
+                              Raid drafts, Tuesday SR rollover &amp; 1h reminders. Stored privately on the server.
+                            </p>
                           </div>
-                          <div className="truncate text-[10px] text-[#c9cdfb]">
-                            RaidPlanner Gargul Sync (.exe)
-                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              hasDiscordWebhook
+                                ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                                : 'bg-[#313338] text-[#949ba4]'
+                            }`}
+                          >
+                            {hasDiscordWebhook ? 'Configured' : 'Not set'}
+                          </span>
                         </div>
-                        <Download size={14} className="shrink-0 text-[#c9cdfb]" />
-                      </a>
-
-                      <a
-                        href={ADDON_DOWNLOAD_URL}
-                        download="RaidPlannerSync.zip"
-                        className="flex items-center justify-between gap-2 rounded-md border border-[#23a559]/45 bg-[#23a559]/15 px-3 py-2 text-left transition-colors hover:bg-[#23a559]/25"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-semibold text-[#f2f3f5]">
-                            WoW Addon Companion
-                          </div>
-                          <div className="truncate text-[10px] text-[#6ee7a0]">
-                            RaidPlannerSync.zip
-                          </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="password"
+                            value={webhookInput}
+                            onChange={(e) => setWebhookInput(e.target.value)}
+                            placeholder={
+                              hasDiscordWebhook
+                                ? 'Paste new URL to replace...'
+                                : 'https://discord.com/api/webhooks/...'
+                            }
+                            className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingWebhook || !webhookInput.trim()}
+                            onClick={async () => {
+                              setAuthError(null);
+                              setStatusMessage(null);
+                              setSavingWebhook(true);
+                              try {
+                                const saved = await onSaveDiscordWebhook(webhookInput.trim());
+                                setWebhookInput('');
+                                setStatusMessage(
+                                  saved
+                                    ? 'Main Discord webhook saved privately.'
+                                    : 'Main Discord webhook cleared.',
+                                );
+                              } catch (err) {
+                                setAuthError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to save Discord webhook.',
+                                );
+                              } finally {
+                                setSavingWebhook(false);
+                              }
+                            }}
+                            className="rounded bg-[#5865f2] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                          >
+                            {savingWebhook ? 'Saving...' : 'Save'}
+                          </button>
+                          {hasDiscordWebhook && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={testingWebhook}
+                                onClick={async () => {
+                                  setAuthError(null);
+                                  setStatusMessage(null);
+                                  setTestingWebhook(true);
+                                  try {
+                                    await onTestDiscordWebhook();
+                                    setStatusMessage('Test embed sent to main Discord channel!');
+                                  } catch (err) {
+                                    setAuthError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to send test ping.',
+                                    );
+                                  } finally {
+                                    setTestingWebhook(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                              >
+                                <Send size={11} />
+                                {testingWebhook ? 'Sending...' : 'Test'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingWebhook}
+                                onClick={async () => {
+                                  setAuthError(null);
+                                  setStatusMessage(null);
+                                  setSavingWebhook(true);
+                                  try {
+                                    await onSaveDiscordWebhook('');
+                                    setWebhookInput('');
+                                    setStatusMessage('Main Discord webhook cleared.');
+                                  } catch (err) {
+                                    setAuthError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to clear Discord webhook.',
+                                    );
+                                  } finally {
+                                    setSavingWebhook(false);
+                                  }
+                                }}
+                                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                              >
+                                Clear
+                              </button>
+                            </>
+                          )}
                         </div>
-                        <Download size={14} className="shrink-0 text-[#6ee7a0]" />
-                      </a>
-                    </div>
-
-                    <p className="text-[11px] text-[#949ba4]">
-                      Extract <code className="text-[#dbdee1]">RaidPlannerSync.zip</code> into{' '}
-                      <code className="text-[#dbdee1]">
-                        _forever_\Interface\AddOns\
-                      </code>
-                      , then paste your personal sync token below into the desktop app.
-                    </p>
-                  </div>
-
-                  {/* Discord Webhook */}
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Webhook size={14} className="text-[#5865f2]" />
-                        <span className="font-semibold text-[#f2f3f5]">
-                          Discord Channel Webhook
-                        </span>
                       </div>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          hasDiscordWebhook
-                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                            : 'bg-[#313338] text-[#949ba4]'
-                        }`}
-                      >
-                        {hasDiscordWebhook ? 'Configured' : 'Not set'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#949ba4]">
-                      Channel Settings → Integrations → Webhooks → Copy URL. Stored privately on
-                      the server.
-                    </p>
-                    <input
-                      type="password"
-                      value={webhookInput}
-                      onChange={(e) => setWebhookInput(e.target.value)}
-                      placeholder={
-                        hasDiscordWebhook
-                          ? 'Paste new URL to replace, or leave blank to clear'
-                          : 'https://discord.com/api/webhooks/...'
-                      }
-                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={savingWebhook}
-                        onClick={async () => {
-                          setAuthError(null);
-                          setStatusMessage(null);
-                          setSavingWebhook(true);
-                          try {
-                            const saved = await onSaveDiscordWebhook(webhookInput.trim());
-                            setWebhookInput('');
-                            setStatusMessage(
-                              saved
-                                ? 'Discord webhook saved privately.'
-                                : 'Discord webhook cleared.',
-                            );
-                          } catch (err) {
-                            setAuthError(
-                              err instanceof Error
-                                ? err.message
-                                : 'Failed to save Discord webhook.',
-                            );
-                          } finally {
-                            setSavingWebhook(false);
-                          }
-                        }}
-                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
-                      >
-                        {savingWebhook
-                          ? 'Saving...'
-                          : webhookInput.trim()
-                            ? 'Save Webhook'
-                            : hasDiscordWebhook
-                              ? 'Clear Webhook'
-                              : 'Save Webhook'}
-                      </button>
 
-                      {hasDiscordWebhook && (
-                        <button
-                          type="button"
-                          disabled={testingWebhook}
-                          onClick={async () => {
-                            setAuthError(null);
-                            setStatusMessage(null);
-                            setTestingWebhook(true);
-                            try {
-                              await onTestDiscordWebhook();
-                              setStatusMessage('Test embed sent to Discord!');
-                            } catch (err) {
-                              setAuthError(
-                                err instanceof Error
-                                  ? err.message
-                                  : 'Failed to send test ping.',
-                              );
-                            } finally {
-                              setTestingWebhook(false);
+                      {/* Row 2: Craft Requests Webhook */}
+                      <div className="space-y-2 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-[#f2f3f5]">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
+                              Craft Requests Webhook
+                            </div>
+                            <p className="mt-0.5 text-[10px] text-[#949ba4]">
+                              New guild craft requests &amp; selective @mention crafter pings.
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              hasCraftDiscordWebhook
+                                ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                                : 'bg-[#313338] text-[#949ba4]'
+                            }`}
+                          >
+                            {hasCraftDiscordWebhook === null
+                              ? 'Checking...'
+                              : hasCraftDiscordWebhook
+                                ? 'Configured'
+                                : 'Not set'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="password"
+                            value={craftWebhookInput}
+                            onChange={(e) => setCraftWebhookInput(e.target.value)}
+                            placeholder={
+                              hasCraftDiscordWebhook
+                                ? 'Paste new URL to replace...'
+                                : 'https://discord.com/api/webhooks/...'
                             }
-                          }}
-                          className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
-                        >
-                          <Send size={12} />
-                          {testingWebhook ? 'Sending...' : 'Send Test Embed'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Craft Requests Discord Webhook */}
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Webhook size={14} className="text-amber-400" />
-                        <span className="font-semibold text-[#f2f3f5]">
-                          Craft Requests Discord Webhook
-                        </span>
+                            className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingCraftWebhook || !craftWebhookInput.trim()}
+                            onClick={async () => {
+                              setAuthError(null);
+                              setStatusMessage(null);
+                              setSavingCraftWebhook(true);
+                              try {
+                                const saved = await rpcSetCraftDiscordWebhook(
+                                  guildId,
+                                  officerPasscode ?? '',
+                                  craftWebhookInput.trim(),
+                                );
+                                setCraftWebhookInput('');
+                                setCraftWebhookStatus({ guildId, configured: saved });
+                                setStatusMessage(
+                                  saved
+                                    ? 'Craft Requests Discord webhook saved privately.'
+                                    : 'Craft Requests Discord webhook cleared.',
+                                );
+                              } catch (err) {
+                                setAuthError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to save craft Discord webhook.',
+                                );
+                              } finally {
+                                setSavingCraftWebhook(false);
+                              }
+                            }}
+                            className="rounded bg-[#5865f2] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                          >
+                            {savingCraftWebhook ? 'Saving...' : 'Save'}
+                          </button>
+                          {hasCraftDiscordWebhook && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={testingCraftWebhook}
+                                onClick={async () => {
+                                  setAuthError(null);
+                                  setStatusMessage(null);
+                                  setTestingCraftWebhook(true);
+                                  try {
+                                    await rpcTestChannelDiscordWebhook(
+                                      guildId,
+                                      officerPasscode ?? '',
+                                      'craft',
+                                    );
+                                    setStatusMessage('Test embed sent to Craft Requests channel!');
+                                  } catch (err) {
+                                    setAuthError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to test craft webhook.',
+                                    );
+                                  } finally {
+                                    setTestingCraftWebhook(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                              >
+                                <Send size={11} />
+                                {testingCraftWebhook ? 'Sending...' : 'Test'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingCraftWebhook}
+                                onClick={async () => {
+                                  setAuthError(null);
+                                  setStatusMessage(null);
+                                  setSavingCraftWebhook(true);
+                                  try {
+                                    await rpcSetCraftDiscordWebhook(
+                                      guildId,
+                                      officerPasscode ?? '',
+                                      '',
+                                    );
+                                    setCraftWebhookInput('');
+                                    setCraftWebhookStatus({ guildId, configured: false });
+                                    setStatusMessage('Craft Requests Discord webhook cleared.');
+                                  } catch (err) {
+                                    setAuthError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to clear craft Discord webhook.',
+                                    );
+                                  } finally {
+                                    setSavingCraftWebhook(false);
+                                  }
+                                }}
+                                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                              >
+                                Clear
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          hasCraftDiscordWebhook
-                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                            : 'bg-[#313338] text-[#949ba4]'
-                        }`}
-                      >
-                        {hasCraftDiscordWebhook === null
-                          ? 'Checking...'
-                          : hasCraftDiscordWebhook
-                            ? 'Configured'
-                            : 'Not set'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#949ba4]">
-                      Optional separate channel webhook for guild craft request notifications. Stored privately on the server.
-                    </p>
-                    <input
-                      type="password"
-                      value={craftWebhookInput}
-                      onChange={(e) => setCraftWebhookInput(e.target.value)}
-                      placeholder={
-                        hasCraftDiscordWebhook
-                          ? 'Paste new URL to replace'
-                          : 'https://discord.com/api/webhooks/...'
-                      }
-                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={savingCraftWebhook || !craftWebhookInput.trim()}
-                        onClick={async () => {
-                          setAuthError(null);
-                          setStatusMessage(null);
-                          setSavingCraftWebhook(true);
-                          try {
-                            const saved = await rpcSetCraftDiscordWebhook(
-                              guildId,
-                              officerPasscode ?? '',
-                              craftWebhookInput.trim(),
-                            );
-                            setCraftWebhookInput('');
-                            setCraftWebhookStatus({ guildId, configured: saved });
-                            setStatusMessage(
-                              saved
-                                ? 'Craft Requests Discord webhook saved privately.'
-                                : 'Craft Requests Discord webhook cleared.',
-                            );
-                          } catch (err) {
-                            setAuthError(
-                              err instanceof Error
-                                ? err.message
-                                : 'Failed to save craft Discord webhook.',
-                            );
-                          } finally {
-                            setSavingCraftWebhook(false);
-                          }
-                        }}
-                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
-                      >
-                        {savingCraftWebhook ? 'Saving...' : 'Save Craft Webhook'}
-                      </button>
 
-                      {hasCraftDiscordWebhook && (
-                        <button
-                          type="button"
-                          disabled={savingCraftWebhook}
-                          onClick={async () => {
-                            setAuthError(null);
-                            setStatusMessage(null);
-                            setSavingCraftWebhook(true);
-                            try {
-                              await rpcSetCraftDiscordWebhook(
-                                guildId,
-                                officerPasscode ?? '',
-                                '',
-                              );
-                              setCraftWebhookInput('');
-                              setCraftWebhookStatus({ guildId, configured: false });
-                              setStatusMessage('Craft Requests Discord webhook cleared.');
-                            } catch (err) {
-                              setAuthError(
-                                err instanceof Error
-                                  ? err.message
-                                  : 'Failed to clear craft Discord webhook.',
-                              );
-                            } finally {
-                              setSavingCraftWebhook(false);
+                      {/* Row 3: Planned Absences Webhook */}
+                      <div className="space-y-2 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-[#f2f3f5]">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400" />
+                              Planned Absences Webhook
+                            </div>
+                            <p className="mt-0.5 text-[10px] text-[#949ba4]">
+                              Vacation &amp; absence notices (separate from your main raid webhook).
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              hasAbsenceDiscordWebhook
+                                ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                                : 'bg-[#313338] text-[#949ba4]'
+                            }`}
+                          >
+                            {hasAbsenceDiscordWebhook === null
+                              ? 'Checking...'
+                              : hasAbsenceDiscordWebhook
+                                ? 'Configured'
+                                : 'Not set'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="password"
+                            value={absenceWebhookInput}
+                            onChange={(e) => setAbsenceWebhookInput(e.target.value)}
+                            placeholder={
+                              hasAbsenceDiscordWebhook
+                                ? 'Paste new URL to replace...'
+                                : 'https://discord.com/api/webhooks/...'
                             }
-                          }}
-                          className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Planned Absences Discord Webhook */}
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Webhook size={14} className="text-sky-400" />
-                        <span className="font-semibold text-[#f2f3f5]">
-                          Planned Absences Discord Webhook
-                        </span>
+                            className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingAbsenceWebhook || !absenceWebhookInput.trim()}
+                            onClick={async () => {
+                              setAuthError(null);
+                              setStatusMessage(null);
+                              setSavingAbsenceWebhook(true);
+                              try {
+                                const saved = await rpcSetAbsenceDiscordWebhook(
+                                  guildId,
+                                  officerPasscode ?? '',
+                                  absenceWebhookInput.trim(),
+                                );
+                                setAbsenceWebhookInput('');
+                                setAbsenceWebhookStatus({ guildId, configured: saved });
+                                setStatusMessage(
+                                  saved
+                                    ? 'Planned Absences Discord webhook saved privately.'
+                                    : 'Planned Absences Discord webhook cleared.',
+                                );
+                              } catch (err) {
+                                setAuthError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to save absence Discord webhook.',
+                                );
+                              } finally {
+                                setSavingAbsenceWebhook(false);
+                              }
+                            }}
+                            className="rounded bg-[#5865f2] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                          >
+                            {savingAbsenceWebhook ? 'Saving...' : 'Save'}
+                          </button>
+                          {hasAbsenceDiscordWebhook && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={testingAbsenceWebhook}
+                                onClick={async () => {
+                                  setAuthError(null);
+                                  setStatusMessage(null);
+                                  setTestingAbsenceWebhook(true);
+                                  try {
+                                    await rpcTestChannelDiscordWebhook(
+                                      guildId,
+                                      officerPasscode ?? '',
+                                      'absence',
+                                    );
+                                    setStatusMessage('Test embed sent to Planned Absences channel!');
+                                  } catch (err) {
+                                    setAuthError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to test absence webhook.',
+                                    );
+                                  } finally {
+                                    setTestingAbsenceWebhook(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                              >
+                                <Send size={11} />
+                                {testingAbsenceWebhook ? 'Sending...' : 'Test'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingAbsenceWebhook}
+                                onClick={async () => {
+                                  setAuthError(null);
+                                  setStatusMessage(null);
+                                  setSavingAbsenceWebhook(true);
+                                  try {
+                                    await rpcSetAbsenceDiscordWebhook(
+                                      guildId,
+                                      officerPasscode ?? '',
+                                      '',
+                                    );
+                                    setAbsenceWebhookInput('');
+                                    setAbsenceWebhookStatus({ guildId, configured: false });
+                                    setStatusMessage('Planned Absences Discord webhook cleared.');
+                                  } catch (err) {
+                                    setAuthError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to clear absence Discord webhook.',
+                                    );
+                                  } finally {
+                                    setSavingAbsenceWebhook(false);
+                                  }
+                                }}
+                                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                              >
+                                Clear
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          hasAbsenceDiscordWebhook
-                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                            : 'bg-[#313338] text-[#949ba4]'
-                        }`}
-                      >
-                        {hasAbsenceDiscordWebhook === null
-                          ? 'Checking...'
-                          : hasAbsenceDiscordWebhook
-                            ? 'Configured'
-                            : 'Not set'}
-                      </span>
                     </div>
-                    <p className="text-[11px] text-[#949ba4]">
-                      Separate channel webhook for planned absence / vacation posts (does not use your main raid webhook).
-                    </p>
-                    <input
-                      type="password"
-                      value={absenceWebhookInput}
-                      onChange={(e) => setAbsenceWebhookInput(e.target.value)}
-                      placeholder={
-                        hasAbsenceDiscordWebhook
-                          ? 'Paste new URL to replace'
-                          : 'https://discord.com/api/webhooks/...'
-                      }
-                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={savingAbsenceWebhook || !absenceWebhookInput.trim()}
-                        onClick={async () => {
-                          setAuthError(null);
-                          setStatusMessage(null);
-                          setSavingAbsenceWebhook(true);
-                          try {
-                            const saved = await rpcSetAbsenceDiscordWebhook(
-                              guildId,
-                              officerPasscode ?? '',
-                              absenceWebhookInput.trim(),
-                            );
-                            setAbsenceWebhookInput('');
-                            setAbsenceWebhookStatus({ guildId, configured: saved });
-                            setStatusMessage(
-                              saved
-                                ? 'Planned Absences Discord webhook saved privately.'
-                                : 'Planned Absences Discord webhook cleared.',
-                            );
-                          } catch (err) {
-                            setAuthError(
-                              err instanceof Error
-                                ? err.message
-                                : 'Failed to save absence Discord webhook.',
-                            );
-                          } finally {
-                            setSavingAbsenceWebhook(false);
-                          }
-                        }}
-                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
-                      >
-                        {savingAbsenceWebhook ? 'Saving...' : 'Save Absence Webhook'}
-                      </button>
+                  )}
 
-                      {hasAbsenceDiscordWebhook && (
-                        <button
-                          type="button"
-                          disabled={savingAbsenceWebhook}
-                          onClick={async () => {
-                            setAuthError(null);
-                            setStatusMessage(null);
-                            setSavingAbsenceWebhook(true);
-                            try {
-                              await rpcSetAbsenceDiscordWebhook(
-                                guildId,
-                                officerPasscode ?? '',
-                                '',
-                              );
-                              setAbsenceWebhookInput('');
-                              setAbsenceWebhookStatus({ guildId, configured: false });
-                              setStatusMessage('Planned Absences Discord webhook cleared.');
-                            } catch (err) {
-                              setAuthError(
-                                err instanceof Error
-                                  ? err.message
-                                  : 'Failed to clear absence Discord webhook.',
-                              );
-                            } finally {
-                              setSavingAbsenceWebhook(false);
-                            }
-                          }}
-                          className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
+                  {/* RAID-HELPER SUB-TAB */}
+                  {integrationsSubTab === 'raidhelper' && (
+                  <>
                   {/* Raid-Helper Discord Bot & Auto-Draft Sync */}
                   <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2083,6 +2193,9 @@ export function OfficerLockModal({
                   </div>
 
                   {/* WarcraftLogs v2 API Integration */}
+                  </>
+                  )}
+                  {integrationsSubTab === 'wcl' && (
                   <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -2315,8 +2428,75 @@ export function OfficerLockModal({
                       </div>
                     </div>
                   </div>
+                  )}
 
                   {/* Desktop Companion App Sync Token (Per Verified Battle.net Officer) */}
+                  {integrationsSubTab === 'gargul' && (
+                  <div className="space-y-3">
+                  {/* Companion Downloads */}
+                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Download size={14} className="text-[#23a559]" />
+                        <span className="font-semibold text-[#f2f3f5]">
+                          Companion Downloads
+                        </span>
+                      </div>
+                      <a
+                        href={COMPANION_RELEASES_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#949ba4] hover:text-[#dbdee1]"
+                      >
+                        Releases
+                        <ExternalLink size={11} />
+                      </a>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <a
+                        href={DESKTOP_APP_DOWNLOAD_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#5865f2]/45 bg-[#5865f2]/15 px-3 py-2 text-left transition-colors hover:bg-[#5865f2]/25"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[#f2f3f5]">
+                            Desktop App (Windows)
+                          </div>
+                          <div className="truncate text-[10px] text-[#c9cdfb]">
+                            RaidPlanner Gargul Sync (.exe)
+                          </div>
+                        </div>
+                        <Download size={14} className="shrink-0 text-[#c9cdfb]" />
+                      </a>
+
+                      <a
+                        href={ADDON_DOWNLOAD_URL}
+                        download="RaidPlannerSync.zip"
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#23a559]/45 bg-[#23a559]/15 px-3 py-2 text-left transition-colors hover:bg-[#23a559]/25"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[#f2f3f5]">
+                            WoW Addon Companion
+                          </div>
+                          <div className="truncate text-[10px] text-[#6ee7a0]">
+                            RaidPlannerSync.zip
+                          </div>
+                        </div>
+                        <Download size={14} className="shrink-0 text-[#6ee7a0]" />
+                      </a>
+                    </div>
+
+                    <p className="text-[11px] text-[#949ba4]">
+                      Extract <code className="text-[#dbdee1]">RaidPlannerSync.zip</code> into{' '}
+                      <code className="text-[#dbdee1]">
+                        _forever_\Interface\AddOns\
+                      </code>
+                      , then paste your personal sync token below into the desktop app.
+                    </p>
+                  </div>
+
                   <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -2472,6 +2652,8 @@ export function OfficerLockModal({
                       </>
                     )}
                   </div>
+                  </div>
+                  )}
                 </div>
               )}
             </div>
