@@ -40,6 +40,7 @@ import {
   rpcDeleteLootAward,
   rpcSetCharacterBlp,
 } from '../lib/softresApi';
+import { rpcGetDiscordUserLinks } from '../lib/supabaseSync';
 import type {
   BlpBalance,
   BnetAccountGroup,
@@ -47,6 +48,7 @@ import type {
   CharacterAudit,
   CharacterProfession,
   CraftRequest,
+  DiscordUserLink,
   LootAward,
   RaidAttendanceSnapshot,
   Raider,
@@ -156,6 +158,7 @@ export function RosterOverviewTab({
   const [professions, setProfessions] = useState<CharacterProfession[]>([]);
   const [audits, setAudits] = useState<CharacterAudit[]>([]);
   const [craftRequests, setCraftRequests] = useState<CraftRequest[]>([]);
+  const [discordLinks, setDiscordLinks] = useState<DiscordUserLink[]>([]);
   const [syncingProfessions, setSyncingProfessions] = useState(false);
   const [profSyncMessage, setProfSyncMessage] = useState<string | null>(null);
   const [profSyncError, setProfSyncError] = useState<string | null>(null);
@@ -203,6 +206,7 @@ export function RosterOverviewTab({
       fetchCharacterProfessions(guildId).catch(() => [] as CharacterProfession[]),
       fetchCharacterAudits(guildId).catch(() => [] as CharacterAudit[]),
       fetchCraftRequests(guildId).catch(() => [] as CraftRequest[]),
+      rpcGetDiscordUserLinks(guildId).catch(() => [] as DiscordUserLink[]),
     ])
       .then(
         ([
@@ -213,6 +217,7 @@ export function RosterOverviewTab({
           nextProfessions,
           nextAudits,
           nextCraftRequests,
+          nextDiscordLinks,
         ]) => {
           if (cancelled) return;
           setAwards(nextAwards);
@@ -222,6 +227,7 @@ export function RosterOverviewTab({
           setProfessions(nextProfessions);
           setAudits(nextAudits);
           setCraftRequests(nextCraftRequests);
+          setDiscordLinks(nextDiscordLinks);
         },
       )
       .catch(() => {
@@ -798,6 +804,7 @@ export function RosterOverviewTab({
           onSyncProfessions={handleSyncProfessions}
           onSelectRaider={openCharacterProfile}
           craftRequests={craftRequests}
+          discordLinks={discordLinks}
           bnetStatus={bnetStatus}
           guildId={guildId}
           officerPasscode={officerPasscode}

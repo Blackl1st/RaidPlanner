@@ -134,6 +134,7 @@ export async function rpcSubmitCraftRequest(params: {
   note?: string;
   requesterBnetCharId?: number | null;
   requesterName?: string;
+  mentionDiscordIds?: string[];
 }): Promise<string> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
@@ -146,6 +147,10 @@ export async function rpcSubmitCraftRequest(params: {
     p_note: params.note ?? null,
     p_requester_bnet_char_id: params.requesterBnetCharId ?? null,
     p_requester_name: params.requesterName ?? null,
+    p_mention_discord_ids:
+      params.mentionDiscordIds && params.mentionDiscordIds.length > 0
+        ? params.mentionDiscordIds
+        : null,
   });
   if (error) throw new Error(error.message);
   return String(data ?? '');

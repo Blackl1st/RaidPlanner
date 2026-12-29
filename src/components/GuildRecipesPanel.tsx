@@ -26,6 +26,7 @@ import type {
   CharacterProfession,
   CraftRequest,
   CraftRequestStatus,
+  DiscordUserLink,
   Raider,
   WowClassId,
 } from '../types';
@@ -40,6 +41,7 @@ export interface GuildRecipesPanelProps {
   onSyncProfessions: () => void;
   onSelectRaider?: (raider: Raider) => void;
   craftRequests?: CraftRequest[];
+  discordLinks?: DiscordUserLink[];
   bnetStatus?: BnetGuildStatus | null;
   guildId?: string;
   officerPasscode?: string;
@@ -259,6 +261,7 @@ export function GuildRecipesPanel({
   onSyncProfessions,
   onSelectRaider,
   craftRequests = [],
+  discordLinks = [],
   bnetStatus = null,
   guildId,
   officerPasscode = '',
@@ -276,6 +279,7 @@ export function GuildRecipesPanel({
   const [reqMatsReady, setReqMatsReady] = useState(true);
   const [reqNote, setReqNote] = useState('');
   const [reqCharId, setReqCharId] = useState<string>('');
+  const [selectedMentionIds, setSelectedMentionIds] = useState<string[]>([]);
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [reqError, setReqError] = useState<string | null>(null);
 
@@ -339,6 +343,95 @@ export function GuildRecipesPanel({
     });
   }, [craftRequests, queueFilter, searchQuery, selectedProfession]);
 
+  const discordLinkLookup = useMemo(() => {
+    const byRaiderId = new Map<string, DiscordUserLink>();
+    for (const link of discordLinks) {
+      if (link.raider_id && link.discord_user_id) {
+        byRaiderId.set(link.raider_id, link);
+      }
+    }
+    const byRootId = new Map<string, DiscordUserLink>();
+    for (const r of raiders) {
+      const rootId = r.mainId || r.id;
+      const direct = byRaiderId.get(r.id);
+      if (direct && (!byRootId.has(rootId) || r.id === rootId)) {
+        byRootId.set(rootId, direct);
+      }
+    }
+    return (raider: Raider | null): DiscordUserLink | null => {
+      if (!raider) return null;
+      return (
+        byRaiderId.get(raider.id) ??
+        (raider.mainId ? byRaiderId.get(raider.mainId) : undefined) ??
+        byRootId.get(raider.mainId || raider.id) ??
+        null
+      );
+    };
+  }, [discordLinks, raiders]);
+
+  const modalCrafterMentions = useMemo(() => {
+    if (!requestModalRecipe) {
+      return {
+        linked: [] as Array<{
+          discordUserId: string;
+          discordName: string | null;
+          characterNames: string[];
+          classId: WowClassId | null;
+        }>,
+        unlinked: [] as Array<{
+          characterKey: string;
+          characterName: string;
+          classId: WowClassId | null;
+        }>,
+      };
+    }
+
+    const linkedByDiscordId = new Map<
+      string,
+      {
+        discordUserId: string;
+        discordName: string | null;
+        characterNames: string[];
+        classId: WowClassId | null;
+      }
+    >();
+    const unlinked: Array<{
+      characterKey: string;
+      characterName: string;
+      classId: WowClassId | null;
+    }> = [];
+
+    for (const crafter of requestModalRecipe.crafters) {
+      const link = discordLinkLookup(crafter.raider);
+      if (link && /^\d{5,32}$/.test(link.discord_user_id)) {
+        const existing = linkedByDiscordId.get(link.discord_user_id);
+        if (existing) {
+          if (!existing.characterNames.includes(crafter.characterName)) {
+            existing.characterNames.push(crafter.characterName);
+          }
+        } else {
+          linkedByDiscordId.set(link.discord_user_id, {
+            discordUserId: link.discord_user_id,
+            discordName: link.discord_name ?? null,
+            characterNames: [crafter.characterName],
+            classId: crafter.raider?.classId ?? null,
+          });
+        }
+      } else {
+        unlinked.push({
+          characterKey: crafter.characterKey,
+          characterName: crafter.characterName,
+          classId: crafter.raider?.classId ?? null,
+        });
+      }
+    }
+
+    return {
+      linked: Array.from(linkedByDiscordId.values()),
+      unlinked,
+    };
+  }, [requestModalRecipe, discordLinkLookup]);
+
   const bnetChars = bnetStatus?.matching_characters ?? [];
   const defaultBnetChar = bnetChars[0] ?? null;
 
@@ -350,11 +443,35 @@ export function GuildRecipesPanel({
     setReqCharId(
       defaultBnetChar ? String(defaultBnetChar.bnet_character_id) : '',
     );
+
+    const uniqueLinkedIds = new Set<string>();
+    for (const crafter of row.crafters) {
+      const link = discordLinkLookup(crafter.raider);
+      if (link && /^\d{5,32}$/.test(link.discord_user_id)) {
+        uniqueLinkedIds.add(link.discord_user_id);
+      }
+    }
+    setSelectedMentionIds(
+      uniqueLinkedIds.size > 0 && uniqueLinkedIds.size <= 3
+        ? Array.from(uniqueLinkedIds)
+        : [],
+    );
+  };
+
+  const toggleMentionId = (discordUserId: string) => {
+    setSelectedMentionIds((prev) =>
+      prev.includes(discordUserId)
+        ? prev.filter((id) => id !== discordUserId)
+        : prev.length >= 10
+          ? prev
+          : [...prev, discordUserId],
+    );
   };
 
   const closeRequestModal = () => {
     if (reqSubmitting) return;
     setRequestModalRecipe(null);
+    setSelectedMentionIds([]);
     setReqError(null);
   };
 
@@ -385,12 +502,15 @@ export function GuildRecipesPanel({
         requesterBnetCharId: chosenChar?.bnet_character_id ?? null,
         requesterName:
           chosenChar?.display_name ?? bnetStatus.battletag ?? undefined,
+        mentionDiscordIds:
+          selectedMentionIds.length > 0 ? selectedMentionIds : undefined,
       });
       await onCraftRequestsUpdated?.();
       setQueueMessage(
         `Craft request submitted for ${requestModalRecipe.recipeName}.`,
       );
       setRequestModalRecipe(null);
+      setSelectedMentionIds([]);
       setReqNote('');
     } catch (err) {
       setReqError(
@@ -1581,6 +1701,102 @@ export function GuildRecipesPanel({
                       </span>
                     </span>
                   </label>
+
+                  {requestModalRecipe.crafters.length > 0 && (
+                    <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#b5bac1]">
+                          Ping Crafters in Discord
+                        </span>
+                        {modalCrafterMentions.linked.length > 1 && (
+                          <div className="flex items-center gap-2 text-[10px] font-medium">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedMentionIds(
+                                  modalCrafterMentions.linked
+                                    .slice(0, 10)
+                                    .map((c) => c.discordUserId),
+                                )
+                              }
+                              className="text-[#8ea1e1] hover:text-white"
+                            >
+                              All
+                            </button>
+                            <span className="text-[#4e5058]">·</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMentionIds([])}
+                              className="text-[#949ba4] hover:text-white"
+                            >
+                              None
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {modalCrafterMentions.linked.length === 0 ? (
+                        <p className="text-[11px] text-[#7c828d]">
+                          No matching crafters have a linked Discord account yet.
+                        </p>
+                      ) : (
+                        <div className="max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+                          {modalCrafterMentions.linked.map((crafter) => {
+                            const checked = selectedMentionIds.includes(
+                              crafter.discordUserId,
+                            );
+                            const classColor = crafter.classId
+                              ? WOW_CLASSES[crafter.classId]?.color ?? '#f2f3f5'
+                              : '#f2f3f5';
+                            return (
+                              <label
+                                key={crafter.discordUserId}
+                                className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#3f4147]/70 bg-[#2b2d31] px-2.5 py-1.5 text-xs hover:border-[#5865f2]/50"
+                              >
+                                <span className="flex min-w-0 items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() =>
+                                      toggleMentionId(crafter.discordUserId)
+                                    }
+                                    className="rounded border-[#3f4147] bg-[#1e1f22]"
+                                  />
+                                  <span
+                                    className="truncate font-semibold"
+                                    style={{ color: classColor }}
+                                  >
+                                    {crafter.characterNames.join(', ')}
+                                  </span>
+                                </span>
+                                {crafter.discordName && (
+                                  <span className="shrink-0 truncate text-[10px] text-[#949ba4]">
+                                    @{crafter.discordName}
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {modalCrafterMentions.unlinked.length > 0 && (
+                        <div className="mt-2 border-t border-[#3f4147]/60 pt-1.5 text-[10px] text-[#7c828d]">
+                          {modalCrafterMentions.unlinked
+                            .map((c) => c.characterName)
+                            .join(', ')}{' '}
+                          (no Discord link)
+                        </div>
+                      )}
+
+                      {modalCrafterMentions.linked.length > 3 &&
+                        selectedMentionIds.length === 0 && (
+                          <p className="mt-1.5 text-[10px] text-[#7c828d]">
+                            Unchecked by default when more than 3 crafters know this recipe.
+                          </p>
+                        )}
+                    </div>
+                  )}
 
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-[#b5bac1]">
