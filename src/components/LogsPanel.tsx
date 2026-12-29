@@ -168,7 +168,7 @@ export function LogsPanel({
     }
   };
 
-  const handleAnalyzeReport = async (code: string) => {
+  const handleAnalyzeReport = async (code: string, force = false) => {
     setError(null);
     setNotice(null);
     setAnalyzingCode(code);
@@ -177,6 +177,7 @@ export function LogsPanel({
         guildId: guildProfile.id,
         passcode: officerPasscode || undefined,
         reportCode: code,
+        force,
       });
       setData((prev) => ({
         ...prev,
@@ -185,7 +186,9 @@ export function LogsPanel({
         ),
       }));
       setNotice(
-        `Analyzed ${res.analysis.fightsAnalyzed} encounter${res.analysis.fightsAnalyzed === 1 ? '' : 's'} — cached for instant viewing.`,
+        res.cached
+          ? 'Loaded cached analysis (no WCL API call needed).'
+          : `Analyzed ${res.analysis.fightsAnalyzed} encounter${res.analysis.fightsAnalyzed === 1 ? '' : 's'} — cached for all officers.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to analyze report.');
@@ -863,7 +866,7 @@ export function LogsPanel({
                         <button
                           type="button"
                           disabled={analyzingCode === activeReport.code || !hasWclCredentials}
-                          onClick={() => void handleAnalyzeReport(activeReport.code)}
+                          onClick={() => void handleAnalyzeReport(activeReport.code, true)}
                           className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
                         >
                           <RefreshCw

@@ -1213,8 +1213,23 @@ async function analyzeSingleReport(params: {
   endpointHost: string;
   token: string;
   code: string;
-}): Promise<Record<string, unknown>> {
-  const { serviceClient, guildId, endpointHost, token, code } = params;
+  force?: boolean;
+}): Promise<{ analysis: Record<string, unknown>; cached: boolean }> {
+  const { serviceClient, guildId, endpointHost, token, code, force = false } = params;
+
+  // Return cached DB analysis immediately so multiple officers never re-hit WCL for the same log
+  if (!force) {
+    const { data: existingRow } = await serviceClient
+      .from('wcl_reports')
+      .select('analysis')
+      .eq('guild_id', guildId)
+      .eq('code', code)
+      .maybeSingle<{ analysis?: Record<string, unknown> | null }>();
+    if (existingRow?.analysis && typeof existingRow.analysis === 'object') {
+      return { analysis: existingRow.analysis, cached: true };
+    }
+  }
+
   const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'forever.warcraftlogs.com';
 
   const metaQuery = `
@@ -1452,7 +1467,7 @@ async function analyzeSingleReport(params: {
     throw new Error(`Failed to save analysis (${updErr.message}).`);
   }
 
-  return analysis;
+  return { analysis, cached: false };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -1550,14 +1565,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const parsesOnly = body.parses_only === true;
 
     if (analyzeCode) {
-      const analysis = await analyzeSingleReport({
+      const force = body.force === true;
+      const { analysis, cached } = await analyzeSingleReport({
         serviceClient,
         guildId,
         endpointHost,
         token,
         code: analyzeCode,
+        force,
       });
-      return jsonResponse({ code: analyzeCode, analysis });
+      return jsonResponse({ code: analyzeCode, analysis, cached });
     }
 
     if (parsesOnly) {
