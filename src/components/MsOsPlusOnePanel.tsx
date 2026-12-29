@@ -64,12 +64,13 @@ export function MsOsPlusOnePanel({
   const isHybridWithSoftres = activeLootMode === 'softres_plus1';
   const resetMode: PlusOneResetMode = guildProfile?.plusOneResetMode ?? 'weekly';
   const osCounts = Boolean(guildProfile?.plusOneOsCounts);
+  const profileEnabledRaids = guildProfile?.plusOneEnabledRaids;
   const enabledRaids = useMemo(
     () =>
-      guildProfile?.plusOneEnabledRaids && guildProfile.plusOneEnabledRaids.length > 0
-        ? guildProfile.plusOneEnabledRaids
+      profileEnabledRaids && profileEnabledRaids.length > 0
+        ? profileEnabledRaids
         : ['hyjal-summit', 'barrow-deeps', 'onyxias-lair'],
-    [guildProfile?.plusOneEnabledRaids],
+    [profileEnabledRaids],
   );
 
   const filteredAwards = useMemo(
