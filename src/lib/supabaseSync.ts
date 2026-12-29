@@ -1487,6 +1487,7 @@ export async function invokeWclSync(params: {
   synced_reports: number;
   total_found?: number;
   character_parses_synced?: number;
+  parse_errors?: string[];
 }> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');

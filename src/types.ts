@@ -300,6 +300,23 @@ export interface WclReportAnalysis {
   survivalCasts: WclUtilityEntry[];
 }
 
+export interface WclBossPlayerRanking {
+  name: string;
+  className: string;
+  spec: string;
+  role: string;
+  metric: 'dps' | 'hps';
+  parse: number | null;
+  amount: number;
+}
+
+export interface WclBossRanking {
+  fightId: number;
+  bossName: string;
+  durationSec: number;
+  players: WclBossPlayerRanking[];
+}
+
 export interface WclReport {
   code: string;
   title: string;
@@ -313,6 +330,7 @@ export interface WclReport {
   fights: WclFightSummary[];
   actors: WclActorSummary[];
   rankings: WclPlayerRanking[];
+  bossRankings?: WclBossRanking[];
   consumables: WclFightConsumables[];
   analysis?: WclReportAnalysis | null;
   attendanceSyncedCount: number;

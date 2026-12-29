@@ -448,6 +448,130 @@ async function wclGraphQL<T>(
   return json.data;
 }
 
+function parseBossRankingsJson(
+  rawDpsRankings: unknown,
+  rawHpsRankings: unknown,
+): Array<{
+  fightId: number;
+  bossName: string;
+  durationSec: number;
+  players: Array<{
+    name: string;
+    className: string;
+    spec: string;
+    role: string;
+    metric: 'dps' | 'hps';
+    parse: number | null;
+    amount: number;
+  }>;
+}> {
+  type FightRankObj = {
+    fightID?: number;
+    duration?: number;
+    encounter?: { name?: string };
+    roles?: Record<string, { characters?: Array<Record<string, unknown>> }>;
+  };
+
+  const dpsArr = Array.isArray((rawDpsRankings as { data?: unknown[] })?.data)
+    ? ((rawDpsRankings as { data: FightRankObj[] }).data)
+    : [];
+  const hpsArr = Array.isArray((rawHpsRankings as { data?: unknown[] })?.data)
+    ? ((rawHpsRankings as { data: FightRankObj[] }).data)
+    : [];
+
+  const byFight = new Map<
+    number,
+    {
+      fightId: number;
+      bossName: string;
+      durationSec: number;
+      players: Map<
+        string,
+        {
+          name: string;
+          className: string;
+          spec: string;
+          role: string;
+          metric: 'dps' | 'hps';
+          parse: number | null;
+          amount: number;
+        }
+      >;
+    }
+  >();
+
+  const ensureFight = (fight: FightRankObj, idx: number) => {
+    const fId = typeof fight.fightID === 'number' ? fight.fightID : idx + 1;
+    let rec = byFight.get(fId);
+    if (!rec) {
+      rec = {
+        fightId: fId,
+        bossName: String(fight.encounter?.name ?? `Encounter ${fId}`).trim(),
+        durationSec: typeof fight.duration === 'number' ? Math.max(0, Math.round(fight.duration / 1000)) : 0,
+        players: new Map(),
+      };
+      byFight.set(fId, rec);
+    }
+    return rec;
+  };
+
+  // First load DPS rankings (all roles)
+  dpsArr.forEach((fight, idx) => {
+    const rec = ensureFight(fight, idx);
+    for (const [roleKey, roleBlock] of Object.entries(fight.roles ?? {})) {
+      for (const ch of roleBlock?.characters ?? []) {
+        const name = String(ch.name ?? '').trim();
+        if (!name) continue;
+        const pct = Number(ch.rankPercent);
+        const amount = Number(ch.amount);
+        rec.players.set(name.toLowerCase(), {
+          name,
+          className: String(ch.class ?? '').trim(),
+          spec: String(ch.spec ?? '').trim(),
+          role: roleKey,
+          metric: 'dps',
+          parse: Number.isFinite(pct) && pct >= 0 ? Math.round(pct) : null,
+          amount: Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0,
+        });
+      }
+    }
+  });
+
+  // Then override healers with HPS rankings
+  hpsArr.forEach((fight, idx) => {
+    const rec = ensureFight(fight, idx);
+    for (const [roleKey, roleBlock] of Object.entries(fight.roles ?? {})) {
+      for (const ch of roleBlock?.characters ?? []) {
+        const name = String(ch.name ?? '').trim();
+        const spec = String(ch.spec ?? '').trim();
+        if (!name) continue;
+        const isHealerEntry = roleKey.toLowerCase().includes('heal') || isHealerSpecName(spec);
+        if (!isHealerEntry) continue;
+        const pct = Number(ch.rankPercent);
+        const amount = Number(ch.amount);
+        rec.players.set(name.toLowerCase(), {
+          name,
+          className: String(ch.class ?? '').trim(),
+          spec,
+          role: roleKey,
+          metric: 'hps',
+          parse: Number.isFinite(pct) && pct >= 0 ? Math.round(pct) : null,
+          amount: Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0,
+        });
+      }
+    }
+  });
+
+  return Array.from(byFight.values()).map((f) => ({
+    fightId: f.fightId,
+    bossName: f.bossName,
+    durationSec: f.durationSec,
+    players: Array.from(f.players.values()).sort(
+      (a, b) => (b.parse ?? -1) - (a.parse ?? -1) || b.amount - a.amount,
+    ),
+  }));
+}
+
 function parseRankingsJson(rawRankings: unknown): PlayerRankingSummary[] {
   const byPlayer = new Map<
     string,
@@ -564,7 +688,8 @@ async function syncSingleReport(params: {
             bossPercentage
             friendlyPlayers
           }
-          rankings(compare: Parses)
+          rankings: rankings(compare: Parses)
+          hpsRankings: rankings(compare: Parses, playerMetric: hps)
         }
       }
     }
@@ -592,11 +717,19 @@ async function syncSingleReport(params: {
           friendlyPlayers?: number[];
         }>;
         rankings?: unknown;
+        hpsRankings?: unknown;
       } | null;
     };
   };
 
-  const resp = await wclGraphQL<ReportResp>(endpointHost, token, query, { code });
+  let resp: ReportResp;
+  try {
+    resp = await wclGraphQL<ReportResp>(endpointHost, token, query, { code });
+  } catch {
+    // Fallback if WCL rejects playerMetric: hps on older/unusual zones
+    const fallbackQuery = query.replace('hpsRankings: rankings(compare: Parses, playerMetric: hps)', '');
+    resp = await wclGraphQL<ReportResp>(endpointHost, token, fallbackQuery, { code });
+  }
   const report = resp.reportData?.report;
   if (!report) {
     throw new Error(`Report "${code}" not found on ${endpointHost}.`);
@@ -628,12 +761,18 @@ async function syncSingleReport(params: {
   const durationSec = Math.max(0, Math.round((report.endTime - report.startTime) / 1000));
   const zoneName = report.zone?.name ?? '';
 
-  // Parse rankings
+  // Parse rankings (both flattened summary + per-boss breakdown with healer HPS!)
   let rankings: PlayerRankingSummary[] = [];
+  let bossRankings: ReturnType<typeof parseBossRankingsJson> = [];
   try {
     rankings = parseRankingsJson(report.rankings);
   } catch {
     rankings = [];
+  }
+  try {
+    bossRankings = parseBossRankingsJson(report.rankings, report.hpsRankings);
+  } catch {
+    bossRankings = [];
   }
 
   // Per-boss, per-player consumable checks via CombatantInfo pull buffs (1 GraphQL call)
@@ -871,6 +1010,7 @@ async function syncSingleReport(params: {
       fights,
       actors,
       rankings,
+      boss_rankings: bossRankings,
       consumables,
       attendance_synced_count: attendanceInserted,
       synced_at: syncedAt,
@@ -986,7 +1126,7 @@ async function syncCharacterBestPerfAvg(params: {
   serverSlug: string;
   serverRegion: string;
   candidates: CharacterParseCandidate[];
-}): Promise<number> {
+}): Promise<{ synced: number; errors: string[] }> {
   const { serviceClient, guildId, endpointHost, token, serverSlug, serverRegion, candidates } = params;
   const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'forever.warcraftlogs.com';
   const cleanServerSlug = serverSlug.trim().toLowerCase();
@@ -1124,6 +1264,7 @@ async function syncCharacterBestPerfAvg(params: {
     });
   };
 
+  const parseErrors: string[] = [];
   for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
     const batch = candidates.slice(i, i + BATCH_SIZE);
     try {
@@ -1138,14 +1279,16 @@ async function syncCharacterBestPerfAvg(params: {
         try {
           await fetchBatch([single]);
         } catch (singleErr) {
-          console.error(`warcraftlogs-sync character "${single.name}" error:`, singleErr);
+          const msg = singleErr instanceof Error ? singleErr.message : String(singleErr);
+          console.error(`warcraftlogs-sync character "${single.name}" error:`, msg);
+          if (parseErrors.length < 5) parseErrors.push(`${single.name}: ${msg}`);
         }
       }
     }
   }
 
   const rows = Array.from(upsertBySlug.values());
-  if (rows.length === 0) return 0;
+  if (rows.length === 0) return { synced: 0, errors: parseErrors };
 
   const { error: upsertErr } = await serviceClient
     .from('wcl_character_parses')
@@ -1153,10 +1296,10 @@ async function syncCharacterBestPerfAvg(params: {
 
   if (upsertErr) {
     console.error('warcraftlogs-sync wcl_character_parses upsert error:', upsertErr);
-    return 0;
+    return { synced: 0, errors: [...parseErrors, `DB upsert: ${upsertErr.message}`] };
   }
 
-  return rows.length;
+  return { synced: rows.length, errors: parseErrors };
 }
 
 const KEY_RAID_DEBUFF_PATTERNS = [
@@ -1585,7 +1728,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
       const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
-      const characterParsesSynced = await syncCharacterBestPerfAvg({
+      const parseRes = await syncCharacterBestPerfAvg({
         serviceClient,
         guildId,
         endpointHost,
@@ -1601,7 +1744,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({
         synced_reports: 0,
         total_found: 0,
-        character_parses_synced: characterParsesSynced,
+        character_parses_synced: parseRes.synced,
+        parse_errors: parseRes.errors,
         results: [],
       });
     }
@@ -1616,9 +1760,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         syncAttendance,
       });
       let characterParsesSynced = 0;
+      let parseErrors: string[] = [];
       if (serverSlug) {
         const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
-        characterParsesSynced = await syncCharacterBestPerfAvg({
+        const parseRes = await syncCharacterBestPerfAvg({
           serviceClient,
           guildId,
           endpointHost,
@@ -1627,6 +1772,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
           serverRegion,
           candidates,
         });
+        characterParsesSynced = parseRes.synced;
+        parseErrors = parseRes.errors;
       }
       await serviceClient
         .from('guilds')
@@ -1635,6 +1782,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({
         synced_reports: 1,
         character_parses_synced: characterParsesSynced,
+        parse_errors: parseErrors,
         results: [result],
       });
     }
@@ -1672,9 +1820,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     // 1. Refresh character Best Perf. Avg FIRST (fast ~2-4s) so parses never wait on 20 full reports
     let characterParsesSynced = 0;
+    let parseErrors: string[] = [];
     if (serverSlug) {
       const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
-      characterParsesSynced = await syncCharacterBestPerfAvg({
+      const parseRes = await syncCharacterBestPerfAvg({
         serviceClient,
         guildId,
         endpointHost,
@@ -1683,6 +1832,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         serverRegion,
         candidates,
       });
+      characterParsesSynced = parseRes.synced;
+      parseErrors = parseRes.errors;
     }
 
     const listResp = await wclGraphQL<{
@@ -1722,6 +1873,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       synced_reports: results.length,
       total_found: reports.length,
       character_parses_synced: characterParsesSynced,
+      parse_errors: parseErrors,
       results,
     });
   } catch (err) {
