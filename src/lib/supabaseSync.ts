@@ -1496,8 +1496,11 @@ export async function invokeWclSync(params: {
   parsesOnly?: boolean;
 }): Promise<{
   synced_reports: number;
+  skipped_reports?: number;
   total_found?: number;
   character_parses_synced?: number;
+  skipped_parses?: number;
+  rate_limited?: boolean;
   parse_errors?: string[];
 }> {
   const client = getSupabaseClient();

@@ -183,16 +183,28 @@ export function LogsPanel({
       if (res.parse_errors && res.parse_errors.length > 0) {
         setError(`Some character parse lookups failed: ${res.parse_errors.join(' | ')}`);
       }
+      const skippedReportsText =
+        typeof res.skipped_reports === 'number' && res.skipped_reports > 0
+          ? ` (${res.skipped_reports} unchanged skipped)`
+          : '';
+      const skippedParsesText =
+        typeof res.skipped_parses === 'number' && res.skipped_parses > 0
+          ? ` (${res.skipped_parses} fresh skipped)`
+          : '';
       setNotice(
         parsesOnly
-          ? `Refreshed ${res.character_parses_synced ?? 0} character parse${res.character_parses_synced === 1 ? '' : 's'} (DPS & healer HPS).`
+          ? `Refreshed ${res.character_parses_synced ?? 0} character parse${res.character_parses_synced === 1 ? '' : 's'}${skippedParsesText}.`
           : typeof res.total_found === 'number'
-            ? `Synced ${res.synced_reports} of ${res.total_found} report${res.total_found === 1 ? '' : 's'}${
+            ? `Synced ${res.synced_reports} of ${res.total_found} report${res.total_found === 1 ? '' : 's'}${skippedReportsText}${
                 typeof res.character_parses_synced === 'number'
-                  ? ` and ${res.character_parses_synced} parses`
+                  ? ` and ${res.character_parses_synced} parse${res.character_parses_synced === 1 ? '' : 's'}${skippedParsesText}`
                   : ''
               }.`
-            : `Synced ${res.synced_reports} report${res.synced_reports === 1 ? '' : 's'}.`,
+            : `Synced ${res.synced_reports} report${res.synced_reports === 1 ? '' : 's'}${
+                typeof res.character_parses_synced === 'number'
+                  ? ` and ${res.character_parses_synced} parse${res.character_parses_synced === 1 ? '' : 's'}${skippedParsesText}`
+                  : ''
+              }.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to sync WarcraftLogs.');

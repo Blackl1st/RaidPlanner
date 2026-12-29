@@ -166,6 +166,19 @@ interface CharacterParseCandidate {
   name: string;
   className?: string;
   isHealer?: boolean;
+  knownRole?: 'healer' | 'dps' | null;
+  lastSyncedAt?: string | null;
+}
+
+function isRateLimitError(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes('429') ||
+    lower.includes('too many requests') ||
+    lower.includes('rate limit') ||
+    lower.includes('limit exceeded') ||
+    lower.includes('points reset')
+  );
 }
 
 interface ParsedCharacterZoneRankings {
@@ -664,6 +677,7 @@ async function syncSingleReport(params: {
   kills: number;
   wipes: number;
   attendanceInserted: number;
+  actorNames: string[];
 }> {
   const { serviceClient, guildId, endpointHost, token, code, syncAttendance } = params;
 
@@ -1023,15 +1037,33 @@ async function syncSingleReport(params: {
     throw new Error(`Failed to save WCL report (${upErr.message}).`);
   }
 
-  return { code: report.code, title: report.title, kills: bossKills, wipes: bossWipes, attendanceInserted };
+  return {
+    code: report.code,
+    title: report.title,
+    kills: bossKills,
+    wipes: bossWipes,
+    attendanceInserted,
+    actorNames: actors.map((a) => a.name),
+  };
 }
 
 async function collectCharacterParseCandidates(
   serviceClient: ReturnType<typeof createServiceClient>,
   guildId: string,
-): Promise<CharacterParseCandidate[]> {
+  options?: {
+    onlyActorNames?: string[];
+    includeMissingRaiders?: boolean;
+    minAgeMinutes?: number;
+  },
+): Promise<{
+  candidates: CharacterParseCandidate[];
+  skippedFresh: number;
+  cachedZoneNames: Map<number, string>;
+}> {
   const nonRaiderSlugs = new Set<string>();
   const healerSlugs = new Set<string>();
+  const dpsSlugs = new Set<string>();
+  const raiderNamesBySlug = new Map<string, string>();
   const { data: raiderRows, error: raiderErr } = await serviceClient
     .from('raiders')
     .select('name, is_non_raider, spec_id')
@@ -1050,29 +1082,48 @@ async function collectCharacterParseCandidates(
       if (!slug) continue;
       if (r.is_non_raider) {
         nonRaiderSlugs.add(slug);
-      } else if (isHealerSpecName(r.spec_id)) {
-        healerSlugs.add(slug);
+      } else {
+        raiderNamesBySlug.set(slug, r.name.trim());
+        const spec = typeof r.spec_id === 'string' ? r.spec_id.trim() : '';
+        if (spec) {
+          if (isHealerSpecName(spec)) healerSlugs.add(slug);
+          else dpsSlugs.add(slug);
+        }
       }
     }
   }
 
-  const candidateMap = new Map<string, CharacterParseCandidate>();
-  const addCandidate = (name: string, className = '') => {
-    const cleanName = name.trim();
-    const slug = toSlug(cleanName);
-    if (!cleanName || !slug || nonRaiderSlugs.has(slug)) return;
-    const isHealer = healerSlugs.has(slug);
-    const existing = candidateMap.get(slug);
-    if (!existing) {
-      candidateMap.set(slug, { name: cleanName, className: className.trim(), isHealer });
-    } else {
-      if (!existing.className && className.trim()) {
-        existing.className = className.trim();
-      }
-      if (isHealer) existing.isHealer = true;
-    }
-  };
+  // Load existing parse cache to reuse known spec (avoids double hybrid queries!), zone names, and synced_at
+  const cachedZoneNames = new Map<number, string>();
+  const cachedParseBySlug = new Map<string, { spec: string; syncedAt: string | null }>();
+  const { data: existingParses, error: epErr } = await serviceClient
+    .from('wcl_character_parses')
+    .select('character_slug, spec, zone_id, zone_name, synced_at')
+    .eq('guild_id', guildId);
 
+  if (epErr) {
+    console.error('warcraftlogs-sync existing parses lookup error:', epErr);
+  } else {
+    for (const p of (existingParses ?? []) as Array<{
+      character_slug?: string;
+      spec?: string | null;
+      zone_id?: number | null;
+      zone_name?: string | null;
+      synced_at?: string | null;
+    }>) {
+      if (typeof p.zone_id === 'number' && typeof p.zone_name === 'string' && p.zone_name.trim()) {
+        cachedZoneNames.set(p.zone_id, p.zone_name.trim());
+      }
+      if (typeof p.character_slug === 'string' && p.character_slug.trim()) {
+        cachedParseBySlug.set(p.character_slug.trim().toLowerCase(), {
+          spec: typeof p.spec === 'string' ? p.spec.trim() : '',
+          syncedAt: typeof p.synced_at === 'string' ? p.synced_at : null,
+        });
+      }
+    }
+  }
+
+  const classBySlug = new Map<string, string>();
   const { data: rosterRows, error: rosterErr } = await serviceClient
     .from('bnet_guild_roster')
     .select('display_name, character_slug, playable_class_id')
@@ -1087,36 +1138,98 @@ async function collectCharacterParseCandidates(
       character_slug?: string;
       playable_class_id?: number;
     }>) {
-      if (typeof r.character_slug === 'string' && nonRaiderSlugs.has(toSlug(r.character_slug))) {
-        continue;
-      }
-      if (typeof r.display_name === 'string') {
-        addCandidate(r.display_name, classNameFromPlayableId(r.playable_class_id));
-      }
+      const slug =
+        (typeof r.character_slug === 'string' ? toSlug(r.character_slug) : '') ||
+        (typeof r.display_name === 'string' ? toSlug(r.display_name) : '');
+      const cls = classNameFromPlayableId(r.playable_class_id);
+      if (slug && cls) classBySlug.set(slug, cls);
     }
   }
 
-  const { data: reportRows, error: reportErr } = await serviceClient
-    .from('wcl_reports')
-    .select('actors')
-    .eq('guild_id', guildId);
+  const candidateMap = new Map<string, CharacterParseCandidate>();
+  let skippedFresh = 0;
+  const nowMs = Date.now();
+  const minAgeMs = (options?.minAgeMinutes ?? 0) * 60 * 1000;
 
-  if (reportErr) {
-    console.error('warcraftlogs-sync wcl_reports actors lookup error:', reportErr);
-  } else {
-    for (const row of (reportRows ?? []) as Array<{ actors?: unknown }>) {
-      const actors = Array.isArray(row.actors) ? row.actors : [];
-      for (const actor of actors) {
-        if (!actor || typeof actor !== 'object') continue;
-        const a = actor as { name?: unknown; className?: unknown };
-        if (typeof a.name === 'string') {
-          addCandidate(a.name, typeof a.className === 'string' ? a.className : '');
+  const addCandidate = (name: string, className = '', forceMinAgeMs = minAgeMs) => {
+    const cleanName = name.trim();
+    const slug = toSlug(cleanName);
+    if (!cleanName || !slug || nonRaiderSlugs.has(slug)) return;
+    const cached = cachedParseBySlug.get(slug);
+    if (forceMinAgeMs > 0 && cached?.syncedAt) {
+      const ageMs = nowMs - new Date(cached.syncedAt).getTime();
+      if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < forceMinAgeMs) {
+        skippedFresh += 1;
+        return;
+      }
+    }
+
+    let knownRole: 'healer' | 'dps' | null = null;
+    if (healerSlugs.has(slug)) knownRole = 'healer';
+    else if (dpsSlugs.has(slug)) knownRole = 'dps';
+    else if (cached?.spec) {
+      knownRole = isHealerSpecName(cached.spec) ? 'healer' : 'dps';
+    }
+
+    const existing = candidateMap.get(slug);
+    const resolvedClass = className.trim() || classBySlug.get(slug) || '';
+    if (!existing) {
+      candidateMap.set(slug, {
+        name: cleanName,
+        className: resolvedClass,
+        isHealer: knownRole === 'healer',
+        knownRole,
+        lastSyncedAt: cached?.syncedAt ?? null,
+      });
+    } else {
+      if (!existing.className && resolvedClass) existing.className = resolvedClass;
+      if (knownRole && !existing.knownRole) {
+        existing.knownRole = knownRole;
+        existing.isHealer = knownRole === 'healer';
+      }
+    }
+  };
+
+  if (options?.onlyActorNames) {
+    // Only refresh characters who appeared in newly synced/imported report(s)
+    // (10-min guard prevents double-spending on rapid repeat clicks)
+    const actorGuardMs = 10 * 60 * 1000;
+    for (const actorName of options.onlyActorNames) {
+      addCandidate(actorName, '', actorGuardMs);
+    }
+    if (options.includeMissingRaiders) {
+      for (const [slug, raiderName] of raiderNamesBySlug.entries()) {
+        if (!cachedParseBySlug.has(slug) && !candidateMap.has(slug)) {
+          addCandidate(raiderName, '', 0);
         }
       }
     }
+  } else if (raiderNamesBySlug.size > 0) {
+    // Manual Refresh Parses: only query active guild raiders (not socials/bank alts/pugs!)
+    for (const [, raiderName] of raiderNamesBySlug.entries()) {
+      addCandidate(raiderName, '', minAgeMs);
+    }
+  } else {
+    // Fallback if guild hasn't populated the raiders table yet
+    for (const r of (rosterRows ?? []) as Array<{
+      display_name?: string;
+      character_slug?: string;
+      playable_class_id?: number;
+    }>) {
+      if (typeof r.display_name === 'string') {
+        addCandidate(r.display_name, classNameFromPlayableId(r.playable_class_id), minAgeMs);
+      }
+    }
   }
 
-  return Array.from(candidateMap.values());
+  // Sort stalest-first (never-synced first) so hitting a WCL cap finishes progress cleanly next time
+  const sorted = Array.from(candidateMap.values()).sort((a, b) => {
+    const aMs = a.lastSyncedAt ? new Date(a.lastSyncedAt).getTime() : 0;
+    const bMs = b.lastSyncedAt ? new Date(b.lastSyncedAt).getTime() : 0;
+    return aMs - bMs || a.name.localeCompare(b.name);
+  });
+
+  return { candidates: sorted, skippedFresh, cachedZoneNames };
 }
 
 async function syncCharacterBestPerfAvg(params: {
@@ -1127,45 +1240,73 @@ async function syncCharacterBestPerfAvg(params: {
   serverSlug: string;
   serverRegion: string;
   candidates: CharacterParseCandidate[];
-}): Promise<{ synced: number; errors: string[] }> {
-  const { serviceClient, guildId, endpointHost, token, serverSlug, serverRegion, candidates } = params;
+  cachedZoneNames?: Map<number, string>;
+}): Promise<{ synced: number; errors: string[]; rateLimited: boolean }> {
+  const {
+    serviceClient,
+    guildId,
+    endpointHost,
+    token,
+    serverSlug,
+    serverRegion,
+    candidates,
+    cachedZoneNames,
+  } = params;
   const host = endpointHost.replace(/^https?:\/\/|\/.*$/g, '').trim() || 'forever.warcraftlogs.com';
   const cleanServerSlug = serverSlug.trim().toLowerCase();
   const cleanRegion = serverRegion.trim().toLowerCase() || 'us';
-  if (!cleanServerSlug || candidates.length === 0) return 0;
+  if (!cleanServerSlug || candidates.length === 0) {
+    return { synced: 0, errors: [], rateLimited: false };
+  }
 
-  const zoneNameById = new Map<number, string>();
-  try {
-    const zonesResp = await wclGraphQL<{
-      worldData?: {
-        zones?: Array<{ id?: number; name?: string }>;
-      };
-    }>(host, token, 'query WclZones { worldData { zones { id name } } }', {});
-    for (const z of zonesResp.worldData?.zones ?? []) {
-      if (
-        typeof z?.id === 'number' &&
-        Number.isInteger(z.id) &&
-        typeof z?.name === 'string' &&
-        z.name.trim()
-      ) {
-        zoneNameById.set(z.id, z.name.trim());
+  const zoneNameById = new Map<number, string>(cachedZoneNames ?? []);
+  // Only query worldData { zones } if we don't have any cached zone names yet
+  if (zoneNameById.size === 0) {
+    try {
+      const zonesResp = await wclGraphQL<{
+        worldData?: {
+          zones?: Array<{ id?: number; name?: string }>;
+        };
+      }>(host, token, 'query WclZones { worldData { zones { id name } } }', {});
+      for (const z of zonesResp.worldData?.zones ?? []) {
+        if (
+          typeof z?.id === 'number' &&
+          Number.isInteger(z.id) &&
+          typeof z?.name === 'string' &&
+          z.name.trim()
+        ) {
+          zoneNameById.set(z.id, z.name.trim());
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('warcraftlogs-sync worldData zones lookup error:', msg);
+      if (isRateLimitError(msg)) {
+        return { synced: 0, errors: [msg], rateLimited: true };
       }
     }
-  } catch (err) {
-    console.error('warcraftlogs-sync worldData zones lookup error:', err);
   }
 
   const syncedAt = new Date().toISOString();
   const upsertBySlug = new Map<string, Record<string, unknown>>();
-  const PURE_DPS_TANK_CLASSES = new Set(['warrior', 'rogue', 'hunter', 'mage', 'warlock', 'deathknight', 'death knight']);
-  const BATCH_SIZE = 4;
+  const PURE_DPS_TANK_CLASSES = new Set([
+    'warrior',
+    'rogue',
+    'hunter',
+    'mage',
+    'warlock',
+    'deathknight',
+    'death knight',
+  ]);
+  const BATCH_SIZE = 5;
 
   const buildCharacterField = (cand: CharacterParseCandidate, alias: string, varName: string) => {
     const classKey = (cand.className ?? '').trim().toLowerCase();
-    if (cand.isHealer) {
+    // Single metric query whenever role/spec is already known — halves WCL Database points for hybrids!
+    if (cand.isHealer || cand.knownRole === 'healer') {
       return `${alias}: character(name: $${varName}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID hpsRankings: zoneRankings(metric: hps) }`;
     }
-    if (PURE_DPS_TANK_CLASSES.has(classKey)) {
+    if (cand.knownRole === 'dps' || PURE_DPS_TANK_CLASSES.has(classKey)) {
       return `${alias}: character(name: $${varName}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID dpsRankings: zoneRankings(metric: dps) }`;
     }
     return `${alias}: character(name: $${varName}, serverSlug: $serverSlug, serverRegion: $serverRegion) { name classID dpsRankings: zoneRankings(metric: dps) hpsRankings: zoneRankings(metric: hps) }`;
@@ -1266,14 +1407,22 @@ async function syncCharacterBestPerfAvg(params: {
   };
 
   const parseErrors: string[] = [];
+  let rateLimited = false;
   for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    if (rateLimited) break;
     const batch = candidates.slice(i, i + BATCH_SIZE);
     try {
       await fetchBatch(batch);
     } catch (err) {
+      const batchMsg = err instanceof Error ? err.message : String(err);
+      if (isRateLimitError(batchMsg)) {
+        rateLimited = true;
+        parseErrors.push(`WCL rate limit reached (${batchMsg}). Wait for reset and click Refresh Parses to resume remaining raiders.`);
+        break;
+      }
       console.error(
         `warcraftlogs-sync character batch ${Math.floor(i / BATCH_SIZE) + 1} failed, retrying individually:`,
-        err,
+        batchMsg,
       );
       await new Promise((r) => setTimeout(r, 400));
       for (const single of batch) {
@@ -1282,6 +1431,11 @@ async function syncCharacterBestPerfAvg(params: {
         } catch (singleErr) {
           const msg = singleErr instanceof Error ? singleErr.message : String(singleErr);
           console.error(`warcraftlogs-sync character "${single.name}" error:`, msg);
+          if (isRateLimitError(msg)) {
+            rateLimited = true;
+            parseErrors.push(`WCL rate limit reached (${msg}). Wait for reset and click Refresh Parses to resume remaining raiders.`);
+            break;
+          }
           if (parseErrors.length < 5) parseErrors.push(`${single.name}: ${msg}`);
         }
       }
@@ -1289,7 +1443,7 @@ async function syncCharacterBestPerfAvg(params: {
   }
 
   const rows = Array.from(upsertBySlug.values());
-  if (rows.length === 0) return { synced: 0, errors: parseErrors };
+  if (rows.length === 0) return { synced: 0, errors: parseErrors, rateLimited };
 
   const { error: upsertErr } = await serviceClient
     .from('wcl_character_parses')
@@ -1297,10 +1451,10 @@ async function syncCharacterBestPerfAvg(params: {
 
   if (upsertErr) {
     console.error('warcraftlogs-sync wcl_character_parses upsert error:', upsertErr);
-    return { synced: 0, errors: [...parseErrors, `DB upsert: ${upsertErr.message}`] };
+    return { synced: 0, errors: [...parseErrors, `DB upsert: ${upsertErr.message}`], rateLimited };
   }
 
-  return { synced: rows.length, errors: parseErrors };
+  return { synced: rows.length, errors: parseErrors, rateLimited };
 }
 
 const KEY_RAID_DEBUFF_PATTERNS = [
@@ -1763,7 +1917,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
           400,
         );
       }
-      const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
+      // Skip characters already refreshed within the last 60 min so retries resume cleanly
+      const { candidates, skippedFresh, cachedZoneNames } = await collectCharacterParseCandidates(
+        serviceClient,
+        guildId,
+        { minAgeMinutes: 60 },
+      );
       const parseRes = await syncCharacterBestPerfAvg({
         serviceClient,
         guildId,
@@ -1772,6 +1931,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         serverSlug,
         serverRegion,
         candidates,
+        cachedZoneNames,
       });
       await serviceClient
         .from('guilds')
@@ -1779,8 +1939,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
         .eq('id', guildId);
       return jsonResponse({
         synced_reports: 0,
+        skipped_reports: 0,
         total_found: 0,
         character_parses_synced: parseRes.synced,
+        skipped_parses: skippedFresh,
+        rate_limited: parseRes.rateLimited,
         parse_errors: parseRes.errors,
         results: [],
       });
@@ -1796,9 +1959,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
         syncAttendance,
       });
       let characterParsesSynced = 0;
+      let skippedParses = 0;
+      let rateLimited = false;
       let parseErrors: string[] = [];
-      if (serverSlug) {
-        const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
+      if (serverSlug && result.actorNames.length > 0) {
+        // Only refresh parses for players inside the imported report (not the whole guild!)
+        const { candidates, skippedFresh, cachedZoneNames } = await collectCharacterParseCandidates(
+          serviceClient,
+          guildId,
+          { onlyActorNames: result.actorNames, includeMissingRaiders: false },
+        );
+        skippedParses = skippedFresh;
         const parseRes = await syncCharacterBestPerfAvg({
           serviceClient,
           guildId,
@@ -1807,9 +1978,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
           serverSlug,
           serverRegion,
           candidates,
+          cachedZoneNames,
         });
         characterParsesSynced = parseRes.synced;
         parseErrors = parseRes.errors;
+        rateLimited = parseRes.rateLimited;
       }
       await serviceClient
         .from('guilds')
@@ -1817,13 +1990,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
         .eq('id', guildId);
       return jsonResponse({
         synced_reports: 1,
+        skipped_reports: 0,
         character_parses_synced: characterParsesSynced,
+        skipped_parses: skippedParses,
+        rate_limited: rateLimited,
         parse_errors: parseErrors,
         results: [result],
       });
     }
 
-    // Otherwise pull recent guild reports from WCL
+    // Otherwise pull recent guild reports from WCL — skipping unchanged reports to save DB points!
     const guildName = (guildRow.wcl_guild_name || guildRow.name.replace(/[<>]/g, '')).trim();
 
     if (!guildName || !serverSlug) {
@@ -1852,32 +2028,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       query GuildReports($name: String!, $serverSlug: String!, $serverRegion: String!, $limit: Int!) {
         reportData {
           reports(guildName: $name, guildServerSlug: $serverSlug, guildServerRegion: $serverRegion, limit: $limit) {
-            data { code title startTime }
+            data { code title startTime endTime }
           }
         }
       }
     `;
 
-    // 1. Refresh character Best Perf. Avg FIRST (fast ~2-4s) so parses never wait on 20 full reports
-    let characterParsesSynced = 0;
-    let parseErrors: string[] = [];
-    if (serverSlug) {
-      const candidates = await collectCharacterParseCandidates(serviceClient, guildId);
-      const parseRes = await syncCharacterBestPerfAvg({
-        serviceClient,
-        guildId,
-        endpointHost,
-        token,
-        serverSlug,
-        serverRegion,
-        candidates,
-      });
-      characterParsesSynced = parseRes.synced;
-      parseErrors = parseRes.errors;
-    }
-
     const listResp = await wclGraphQL<{
-      reportData?: { reports?: { data?: Array<{ code: string; title: string; startTime: number }> } };
+      reportData?: {
+        reports?: {
+          data?: Array<{ code: string; title: string; startTime: number; endTime?: number }>;
+        };
+      };
     }>(endpointHost, token, listQuery, {
       name: guildName,
       serverSlug,
@@ -1886,21 +2048,112 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
 
     const reports = listResp.reportData?.reports?.data ?? [];
-    const results = [];
-    for (const r of reports) {
-      try {
-        results.push(
-          await syncSingleReport({
-            serviceClient,
-            guildId,
-            endpointHost,
-            token,
-            code: r.code,
-            syncAttendance,
-          }),
+
+    // Check which reports are already completely synced and unchanged
+    const existingByCode = new Map<
+      string,
+      {
+        end_time: string | null;
+        boss_kills: number;
+        boss_rankings: unknown;
+        consumables: unknown;
+      }
+    >();
+    if (reports.length > 0) {
+      const { data: existingRows } = await serviceClient
+        .from('wcl_reports')
+        .select('code, end_time, boss_kills, boss_rankings, consumables')
+        .eq('guild_id', guildId)
+        .in(
+          'code',
+          reports.map((r) => r.code),
         );
+      for (const row of (existingRows ?? []) as Array<{
+        code: string;
+        end_time: string | null;
+        boss_kills: number;
+        boss_rankings: unknown;
+        consumables: unknown;
+      }>) {
+        existingByCode.set(row.code, row);
+      }
+    }
+
+    const results = [];
+    const newActorNames = new Set<string>();
+    let skippedReports = 0;
+    let rateLimited = false;
+    const parseErrors: string[] = [];
+
+    for (const r of reports) {
+      const existing = existingByCode.get(r.code);
+      if (existing) {
+        const existingEndMs = existing.end_time ? new Date(existing.end_time).getTime() : 0;
+        const remoteEndMs =
+          typeof r.endTime === 'number' && Number.isFinite(r.endTime) ? r.endTime : 0;
+        const sameEnd =
+          existingEndMs > 0 && remoteEndMs > 0 && Math.abs(existingEndMs - remoteEndMs) < 1000;
+        const hasBossRankings =
+          existing.boss_kills === 0 ||
+          (Array.isArray(existing.boss_rankings) && existing.boss_rankings.length > 0);
+        const hasConsumables =
+          existing.boss_kills === 0 ||
+          (Array.isArray(existing.consumables) && existing.consumables.length > 0);
+        if (sameEnd && hasBossRankings && hasConsumables) {
+          skippedReports += 1;
+          continue;
+        }
+      }
+
+      try {
+        const synced = await syncSingleReport({
+          serviceClient,
+          guildId,
+          endpointHost,
+          token,
+          code: r.code,
+          syncAttendance,
+        });
+        results.push(synced);
+        for (const n of synced.actorNames) newActorNames.add(n);
       } catch (err) {
-        console.error(`warcraftlogs-sync report ${r.code} error:`, err);
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error(`warcraftlogs-sync report ${r.code} error:`, msg);
+        if (isRateLimitError(msg)) {
+          rateLimited = true;
+          parseErrors.push(`WCL rate limit reached while syncing reports (${msg}).`);
+          break;
+        }
+      }
+    }
+
+    // Only refresh parses for players in newly synced/updated reports + never-synced active raiders
+    let characterParsesSynced = 0;
+    let skippedParses = 0;
+    if (serverSlug && !rateLimited) {
+      const { candidates, skippedFresh, cachedZoneNames } = await collectCharacterParseCandidates(
+        serviceClient,
+        guildId,
+        {
+          onlyActorNames: Array.from(newActorNames),
+          includeMissingRaiders: true,
+        },
+      );
+      skippedParses = skippedFresh;
+      if (candidates.length > 0) {
+        const parseRes = await syncCharacterBestPerfAvg({
+          serviceClient,
+          guildId,
+          endpointHost,
+          token,
+          serverSlug,
+          serverRegion,
+          candidates,
+          cachedZoneNames,
+        });
+        characterParsesSynced = parseRes.synced;
+        parseErrors.push(...parseRes.errors);
+        rateLimited = parseRes.rateLimited;
       }
     }
 
@@ -1911,8 +2164,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     return jsonResponse({
       synced_reports: results.length,
+      skipped_reports: skippedReports,
       total_found: reports.length,
       character_parses_synced: characterParsesSynced,
+      skipped_parses: skippedParses,
+      rate_limited: rateLimited,
       parse_errors: parseErrors,
       results,
     });
