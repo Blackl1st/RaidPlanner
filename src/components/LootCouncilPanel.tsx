@@ -21,11 +21,13 @@ import {
   rpcSetLcVote,
   rpcUpsertLcWishlist,
 } from '../lib/lootModesApi';
+import { fetchRaidAttendance } from '../lib/softresApi';
 import type {
   BnetGuildStatus,
   LcVoteEntry,
   LcWishlistEntry,
   LootAward,
+  RaidAttendanceSnapshot,
   Raider,
   WowClassId,
 } from '../types';
@@ -76,6 +78,7 @@ export function LootCouncilPanel({
   const [raidFilter, setRaidFilter] = useState<string>(defaultRaidFilter);
   const [wishlists, setWishlists] = useState<LcWishlistEntry[]>([]);
   const [votes, setVotes] = useState<LcVoteEntry[]>([]);
+  const [attendance, setAttendance] = useState<RaidAttendanceSnapshot[]>([]);
   const [sortBy, setSortBy] = useState<'items30' | 'drought' | 'items60' | 'name'>('items30');
   const [search, setSearch] = useState('');
   const [selectedItemKey, setSelectedItemKey] = useState<string | null>(null);
@@ -109,8 +112,15 @@ export function LootCouncilPanel({
   }, [canEdit, guildId, officerPasscode]);
 
   useEffect(() => {
-    if (fairnessOnly) return;
     let active = true;
+    void fetchRaidAttendance(guildId).then((att) => {
+      if (active) setAttendance(att);
+    });
+    if (fairnessOnly) {
+      return () => {
+        active = false;
+      };
+    }
     void fetchLcWishlists(guildId).then((wl) => {
       if (active) setWishlists(wl);
     });
@@ -149,6 +159,9 @@ export function LootCouncilPanel({
         lastItem: string;
         lastRclc: string | null;
         wlCount: number;
+        killsAttended: number;
+        raidDates: Set<string>;
+        firstAttendedMs: number;
       }
     >();
 
@@ -160,7 +173,7 @@ export function LootCouncilPanel({
         name: r.name,
         slug,
         classId: r.classId,
-        roleLabel: r.specId || r.classId,
+        roleLabel: (r.specId || r.classId).replace(/_/g, ' '),
         items30: 0,
         items60: 0,
         tierCount: 0,
@@ -168,7 +181,41 @@ export function LootCouncilPanel({
         lastItem: '',
         lastRclc: null,
         wlCount: 0,
+        killsAttended: 0,
+        raidDates: new Set<string>(),
+        firstAttendedMs: 0,
       });
+    }
+
+    // Populate raid attendance counts matching the selected raidFilter
+    for (const snap of attendance) {
+      const snapRaid = (snap.raidId || '').trim().toLowerCase();
+      const snapInst = (snap.instanceName || '').trim().toLowerCase();
+      const inferredRaid =
+        snapRaid === 'hyjal-summit' || snapRaid === 'barrow-deeps' || snapRaid === 'onyxias-lair'
+          ? snapRaid
+          : snapInst.includes('hyjal')
+            ? 'hyjal-summit'
+            : snapInst.includes('barrow')
+              ? 'barrow-deeps'
+              : snapInst.includes('onyxia')
+                ? 'onyxias-lair'
+                : '';
+      if (raidFilter !== 'all' && inferredRaid !== raidFilter) continue;
+
+      const ts = new Date(snap.recordedAt).getTime();
+      const dayKey = snap.recordedAt.slice(0, 10);
+      for (const m of snap.attendees ?? []) {
+        const slug = toSlug(m.character_slug || m.character_name || '');
+        if (!slug) continue;
+        const rec = bySlug.get(slug);
+        if (!rec) continue;
+        rec.killsAttended += 1;
+        if (dayKey) rec.raidDates.add(dayKey);
+        if (ts > 0 && (rec.firstAttendedMs === 0 || ts < rec.firstAttendedMs)) {
+          rec.firstAttendedMs = ts;
+        }
+      }
     }
 
     const filteredAwards =
@@ -198,6 +245,9 @@ export function LootCouncilPanel({
           lastItem: '',
           lastRclc: null,
           wlCount: 0,
+          killsAttended: 0,
+          raidDates: new Set<string>(),
+          firstAttendedMs: 0,
         };
         bySlug.set(slug, rec);
       }
@@ -224,17 +274,40 @@ export function LootCouncilPanel({
     }
 
     const q = search.trim().toLowerCase();
-    const list = Array.from(bySlug.values()).filter(
-      (r) => !q || r.name.toLowerCase().includes(q) || r.lastItem.toLowerCase().includes(q),
-    );
+    const list = Array.from(bySlug.values())
+      .map((r) => ({ ...r, raidsAttended: r.raidDates.size }))
+      .filter(
+        (r) => !q || r.name.toLowerCase().includes(q) || r.lastItem.toLowerCase().includes(q),
+      );
 
     return list.sort((a, b) => {
-      if (sortBy === 'items30') return a.items30 - b.items30 || a.lastAwardMs - b.lastAwardMs;
-      if (sortBy === 'items60') return a.items60 - b.items60 || a.lastAwardMs - b.lastAwardMs;
-      if (sortBy === 'drought') return a.lastAwardMs - b.lastAwardMs || a.items30 - b.items30;
+      if (sortBy === 'items30') {
+        return (
+          a.items30 - b.items30 ||
+          b.raidsAttended - a.raidsAttended ||
+          a.lastAwardMs - b.lastAwardMs
+        );
+      }
+      if (sortBy === 'items60') {
+        return (
+          a.items60 - b.items60 ||
+          b.raidsAttended - a.raidsAttended ||
+          a.lastAwardMs - b.lastAwardMs
+        );
+      }
+      if (sortBy === 'drought') {
+        // Active zero-drop attendees rank first (oldest attendance first), then oldest last drop, then non-attendees
+        const aRank = a.lastAwardMs === 0 ? (a.killsAttended > 0 ? 0 : 2) : 1;
+        const bRank = b.lastAwardMs === 0 ? (b.killsAttended > 0 ? 0 : 2) : 1;
+        if (aRank !== bRank) return aRank - bRank;
+        if (aRank === 0) {
+          return a.firstAttendedMs - b.firstAttendedMs || b.raidsAttended - a.raidsAttended;
+        }
+        return a.lastAwardMs - b.lastAwardMs || a.items30 - b.items30;
+      }
       return a.name.localeCompare(b.name);
     });
-  }, [awards, nowMs, raidFilter, raiders, search, sortBy, wishlists]);
+  }, [attendance, awards, nowMs, raidFilter, raiders, search, sortBy, wishlists]);
 
   const contestedItems = useMemo(() => {
     const map = new Map<
@@ -268,11 +341,34 @@ export function LootCouncilPanel({
   }, [matrixRows]);
 
   const longestDrought = useMemo(() => {
+    // Prioritize active attendees who have received ZERO drops for the selected raid filter!
+    const zeroDropAttendees = matrixRows.filter(
+      (r) => r.lastAwardMs === 0 && r.killsAttended > 0,
+    );
+    if (zeroDropAttendees.length > 0) {
+      const sorted = [...zeroDropAttendees].sort(
+        (a, b) =>
+          (a.firstAttendedMs || nowMs) - (b.firstAttendedMs || nowMs) ||
+          b.raidsAttended - a.raidsAttended ||
+          b.killsAttended - a.killsAttended,
+      );
+      const top = sorted[0];
+      const days =
+        top.firstAttendedMs > 0
+          ? Math.max(0, Math.floor((nowMs - top.firstAttendedMs) / 86400000))
+          : 0;
+      const more = zeroDropAttendees.length - 1;
+      return {
+        label: days > 0 ? `${days}d · 0 drops` : `${top.raidsAttended} raid${top.raidsAttended === 1 ? '' : 's'} · 0 drops`,
+        sub: `${top.name}${more > 0 ? ` +${more} more` : ''}`,
+      };
+    }
+
     const withLoot = matrixRows.filter((r) => r.lastAwardMs > 0);
     if (withLoot.length === 0) return null;
     const oldest = withLoot.reduce((min, r) => (r.lastAwardMs < min.lastAwardMs ? r : min));
     const days = Math.max(0, Math.floor((nowMs - oldest.lastAwardMs) / 86400000));
-    return { name: oldest.name, days };
+    return { label: `${days} days`, sub: oldest.name };
   }, [matrixRows, nowMs]);
 
   const handleSaveWishlist = async (e: React.FormEvent) => {
@@ -495,10 +591,10 @@ export function LootCouncilPanel({
         <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-3.5">
           <div className="text-[11px] text-[#949ba4]">Longest Drought</div>
           <div className="mt-1 text-lg font-bold text-amber-300">
-            {longestDrought ? `${longestDrought.days} days` : '—'}
+            {longestDrought ? longestDrought.label : '—'}
           </div>
           <div className="truncate text-[11px] text-[#949ba4]">
-            {longestDrought ? longestDrought.name : 'No awards yet'}
+            {longestDrought ? longestDrought.sub : 'No awards yet'}
           </div>
         </div>
         <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-3.5">
@@ -576,7 +672,7 @@ export function LootCouncilPanel({
                     <th className="px-3 py-2.5 text-center">60d</th>
                     <th className="px-3 py-2.5 text-center">Tier</th>
                     <th className="px-3 py-2.5">Last Item</th>
-                    <th className="px-3 py-2.5">RCLC</th>
+                    {!fairnessOnly && <th className="px-3 py-2.5">RCLC</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#2d2f36]/60">
@@ -614,31 +710,37 @@ export function LootCouncilPanel({
                         <td className="px-3 py-2.5 text-center tabular-nums text-[#dbdee1]">
                           {row.tierCount}
                         </td>
-                        <td className="max-w-[200px] truncate px-3 py-2.5 text-[#b5bac1]">
+                        <td className="max-w-[220px] truncate px-3 py-2.5 text-[#b5bac1]">
                           {row.lastItem ? (
                             <span>
                               <span className="text-[#949ba4]">{daysAgo}d · </span>
                               {row.lastItem}
                             </span>
-                          ) : (
-                            <span className="text-[#7c828d]">No drops yet</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {row.lastRclc ? (
-                            <span className="rounded-full border border-[#5865f2]/40 bg-[#5865f2]/15 px-2 py-0.5 text-[10px] font-semibold text-[#c9cdfb]">
-                              {row.lastRclc}
+                          ) : row.killsAttended > 0 ? (
+                            <span className="font-medium text-amber-300/90">
+                              0 drops ({row.raidsAttended} raid{row.raidsAttended === 1 ? '' : 's'})
                             </span>
                           ) : (
-                            <span className="text-[#7c828d]">—</span>
+                            <span className="text-[#7c828d]">No attendance yet</span>
                           )}
                         </td>
+                        {!fairnessOnly && (
+                          <td className="px-3 py-2.5">
+                            {row.lastRclc ? (
+                              <span className="rounded-full border border-[#5865f2]/40 bg-[#5865f2]/15 px-2 py-0.5 text-[10px] font-semibold text-[#c9cdfb]">
+                                {row.lastRclc}
+                              </span>
+                            ) : (
+                              <span className="text-[#7c828d]">—</span>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
                   {matrixRows.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#949ba4]">
+                      <td colSpan={fairnessOnly ? 5 : 6} className="px-4 py-8 text-center text-xs text-[#949ba4]">
                         No raiders or loot awards recorded yet.
                       </td>
                     </tr>
