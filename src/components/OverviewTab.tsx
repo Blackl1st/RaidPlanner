@@ -749,7 +749,7 @@ export function OverviewTab({
 
         {/* SR Completion Progress Bar */}
         {enableSoftres && activeWeek && (
-          <div className="mt-4 border-t border-[#2d2f36]/80 pt-3.5">
+          <div className="relative mt-4 border-t border-white/[0.08] pt-3.5">
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
               <span className="font-medium text-[#b5bac1]">
                 Weekly Soft-Reserve Completion (Main Raiders)
@@ -758,7 +758,7 @@ export function OverviewTab({
                 {srProgress.completeCount} / {srProgress.totalMains} complete ({srPercent}%)
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#141517]">
+            <div className="h-2 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#141517]/90">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#5865f2] to-[#23a559] transition-all duration-300"
                 style={{ width: `${srPercent}%` }}
