@@ -2630,8 +2630,8 @@ function GuildPlannerWorkspace({
         </div>
 
         {/* Clean Navigation Tabs Bar */}
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-4 border-t border-[#3f4147] px-4 sm:px-6">
-          <div className="flex items-center gap-4 overflow-x-auto">
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-2 border-t border-[#3f4147] px-3 sm:gap-4 sm:px-6">
+          <div className="flex w-full items-center gap-3 overflow-x-auto sm:w-auto sm:gap-4">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
@@ -3131,6 +3131,8 @@ function GuildPlannerWorkspace({
             readOnly={!canEdit}
             bnetRankLabels={guildProfile.bnetRankLabels}
             bnetAccountGroups={bnetAccountGroups}
+            bnetStatus={bnetStatus}
+            officerName={effectiveOfficerName}
             onAddRaider={handleAddRaider}
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
@@ -3381,6 +3383,10 @@ function GuildPlannerWorkspace({
         guildServerName={guildProfile.serverName}
         guildLogoUrl={guildProfile.logoUrl}
         guildDiscordInviteUrl={guildProfile.discordInviteUrl}
+        guildAccentColor={guildProfile.accentColor}
+        guildRaidSchedule={guildProfile.raidSchedule}
+        guildRecruitmentStatus={guildProfile.recruitmentStatus}
+        guildRecruitmentNote={guildProfile.recruitmentNote}
         officerPasscode={officerPasscode}
         onGuildLogoUpdated={() => applyCloudGuild(true)}
         hideDraftPublic={hideDraftPublic}

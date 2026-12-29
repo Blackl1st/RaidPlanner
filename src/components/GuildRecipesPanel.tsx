@@ -5,6 +5,8 @@ import {
   Clock,
   Hammer,
   Inbox,
+  Lock,
+  Pin,
   RefreshCw,
   RotateCcw,
   Search,
@@ -27,6 +29,7 @@ import type {
   CraftRequest,
   CraftRequestStatus,
   DiscordUserLink,
+  PinnedRecipe,
   Raider,
   WowClassId,
 } from '../types';
@@ -42,6 +45,8 @@ export interface GuildRecipesPanelProps {
   onSelectRaider?: (raider: Raider) => void;
   craftRequests?: CraftRequest[];
   discordLinks?: DiscordUserLink[];
+  pinnedRecipes?: PinnedRecipe[];
+  onTogglePin?: (recipe: PinnedRecipe) => void;
   bnetStatus?: BnetGuildStatus | null;
   guildId?: string;
   officerPasscode?: string;
@@ -262,6 +267,8 @@ export function GuildRecipesPanel({
   onSelectRaider,
   craftRequests = [],
   discordLinks = [],
+  pinnedRecipes = [],
+  onTogglePin,
   bnetStatus = null,
   guildId,
   officerPasscode = '',
@@ -787,6 +794,44 @@ export function GuildRecipesPanel({
   }, [raiderLookup, scopedProfessions, searchQuery]);
 
   const displayedRecipes = recipeRows.slice(0, MAX_RECIPES_DISPLAYED);
+  const pinnedKeySet = useMemo(
+    () => new Set(pinnedRecipes.map((p) => p.recipeKey)),
+    [pinnedRecipes],
+  );
+  const allRecipeByKey = useMemo(() => {
+    const map = new Map<string, AggregatedRecipeRow>();
+    for (const p of professions) {
+      const raider = raiderLookup.find(p);
+      const charKey = p.characterSlug || toMatchKey(p.characterName);
+      for (const recipe of p.knownRecipes) {
+        const key = `${p.professionId}:${recipe.name.toLowerCase()}`;
+        let row = map.get(key);
+        if (!row) {
+          row = {
+            key,
+            recipeId: recipe.id,
+            recipeName: recipe.name,
+            professionId: p.professionId,
+            professionName: p.professionName,
+            isPrimary: p.isPrimary,
+            crafters: [],
+          };
+          map.set(key, row);
+        }
+        if (!row.crafters.some((c) => c.characterKey === charKey)) {
+          row.crafters.push({
+            characterKey: charKey,
+            characterName: raider?.name ?? p.characterName,
+            characterSlug: p.characterSlug,
+            skillPoints: p.skillPoints,
+            maxSkillPoints: p.maxSkillPoints,
+            raider,
+          });
+        }
+      }
+    }
+    return map;
+  }, [professions, raiderLookup]);
   const activeHeading =
     selectedProfession === 'all' ? 'All Primary Professions' : selectedProfession;
   const activeTheme =
@@ -1100,6 +1145,79 @@ export function GuildRecipesPanel({
             </div>
           </div>
 
+          {/* PRIVATE PINNED RECIPES STRIP */}
+          {viewMode === 'recipe' && onTogglePin && pinnedRecipes.length > 0 && (
+            <div className="rounded-xl border border-amber-500/30 bg-[#2b2d31] p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  <Pin size={12} />
+                  My Pinned Crafts
+                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0 text-[10px] font-bold tabular-nums">
+                    {pinnedRecipes.length}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#949ba4]">
+                  <Lock size={10} />
+                  {bnetStatus?.linked ? 'Only visible to you · Synced' : 'Only visible to you · This device'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+                {pinnedRecipes.map((pin) => {
+                  const row = allRecipeByKey.get(pin.recipeKey) ?? {
+                    key: pin.recipeKey,
+                    recipeId: 0,
+                    recipeName: pin.recipeName,
+                    professionId: 0,
+                    professionName: pin.professionName,
+                    isPrimary: true,
+                    crafters: [],
+                  };
+                  const theme = getProfessionTheme(pin.professionName);
+                  return (
+                    <div
+                      key={pin.recipeKey}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold text-[#f2f3f5]">
+                          {pin.recipeName}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[10px] text-[#949ba4]">
+                          <span className={`rounded border px-1 py-0 ${theme.badge}`}>
+                            {getProfessionShortName(pin.professionName)}
+                          </span>
+                          <span className="tabular-nums">
+                            {row.crafters.length} crafter{row.crafters.length === 1 ? '' : 's'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={!guildId}
+                          onClick={() => openRequestModal(row)}
+                          className="rounded-md border border-amber-500/45 bg-amber-500/15 px-2 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40"
+                          title={`Request ${pin.recipeName}`}
+                        >
+                          Request
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onTogglePin(pin)}
+                          className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-white"
+                          title="Unpin recipe"
+                          aria-label={`Unpin ${pin.recipeName}`}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* BY RECIPE VIEW — clean expandable table (no cluttered name wall) */}
           {viewMode === 'recipe' ? (
             <div className="overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31]">
@@ -1159,7 +1277,37 @@ export function GuildRecipesPanel({
                               )}
                             </button>
 
-                            <div className="flex shrink-0 items-center gap-2">
+                            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                              {onTogglePin && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onTogglePin({
+                                      recipeKey: row.key,
+                                      recipeName: row.recipeName,
+                                      professionName: row.professionName,
+                                    });
+                                  }}
+                                  className={`rounded-md border p-1 transition-colors ${
+                                    pinnedKeySet.has(row.key)
+                                      ? 'border-amber-500/55 bg-amber-500/20 text-amber-300'
+                                      : 'border-transparent text-[#7c828d] hover:border-[#3f4147] hover:bg-[#1e1f22] hover:text-[#dbdee1]'
+                                  }`}
+                                  title={
+                                    pinnedKeySet.has(row.key)
+                                      ? 'Unpin from your private favorites'
+                                      : 'Pin to your private favorites'
+                                  }
+                                  aria-label={
+                                    pinnedKeySet.has(row.key)
+                                      ? `Unpin ${row.recipeName}`
+                                      : `Pin ${row.recipeName}`
+                                  }
+                                >
+                                  <Pin size={12} />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1171,17 +1319,20 @@ export function GuildRecipesPanel({
                                 title={`Request ${row.recipeName} from guild crafters`}
                               >
                                 <Sparkles size={10} />
-                                Request Craft
+                                <span className="hidden sm:inline">Request Craft</span>
+                                <span className="sm:hidden">Request</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() =>
                                   setExpandedRecipeKey(isExpanded ? null : row.key)
                                 }
-                                className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1] hover:border-[#5865f2]/60"
+                                className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1] hover:border-[#5865f2]/60 sm:px-2.5"
                               >
                                 {crafterCount}{' '}
-                                {crafterCount === 1 ? 'crafter' : 'crafters'}
+                                <span className="hidden sm:inline">
+                                  {crafterCount === 1 ? 'crafter' : 'crafters'}
+                                </span>
                               </button>
                             </div>
                           </div>

@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 import {
   rpcHasCraftDiscordWebhook,
   rpcSetCraftDiscordWebhook,
+  rpcUpdateGuildBranding,
 } from '../lib/communityApi';
 import {
   getGuildShareUrl,
@@ -42,6 +43,10 @@ interface OfficerLockModalProps {
   guildServerName: string;
   guildLogoUrl?: string | null;
   guildDiscordInviteUrl?: string | null;
+  guildAccentColor?: string | null;
+  guildRaidSchedule?: string | null;
+  guildRecruitmentStatus?: 'open' | 'selective' | 'closed' | null;
+  guildRecruitmentNote?: string | null;
   officerPasscode?: string;
   onGuildLogoUpdated?: () => Promise<void> | void;
   hideDraftPublic: boolean;
@@ -152,6 +157,10 @@ export function OfficerLockModal({
   guildServerName,
   guildLogoUrl,
   guildDiscordInviteUrl,
+  guildAccentColor,
+  guildRaidSchedule,
+  guildRecruitmentStatus,
+  guildRecruitmentNote,
   officerPasscode,
   onGuildLogoUpdated,
   hideDraftPublic,
@@ -308,6 +317,15 @@ export function OfficerLockModal({
   const [guildEnableSoftresInput, setGuildEnableSoftresInput] = useState(enableSoftres);
   const [savingGuildProfile, setSavingGuildProfile] = useState(false);
 
+  // Per-guild accent color, raid schedule & recruitment badge (#10)
+  const [accentColorInput, setAccentColorInput] = useState(guildAccentColor || '#5865f2');
+  const [raidScheduleInput, setRaidScheduleInput] = useState(guildRaidSchedule || '');
+  const [recruitmentStatusInput, setRecruitmentStatusInput] = useState<'open' | 'selective' | 'closed' | ''>(
+    guildRecruitmentStatus || '',
+  );
+  const [recruitmentNoteInput, setRecruitmentNoteInput] = useState(guildRecruitmentNote || '');
+  const [savingBranding, setSavingBranding] = useState(false);
+
   // Battle.net roster sync & Phase 3 auth/rank settings state
   const [authModeInput, setAuthModeInput] = useState<AuthMode>(authMode);
   const [officerRanksInput, setOfficerRanksInput] = useState<number[]>(
@@ -339,6 +357,10 @@ export function OfficerLockModal({
       setGuildServerInput(guildServerName);
       setGuildHideDraftInput(hideDraftPublic);
       setGuildEnableSoftresInput(enableSoftres);
+      setAccentColorInput(guildAccentColor || '#5865f2');
+      setRaidScheduleInput(guildRaidSchedule || '');
+      setRecruitmentStatusInput(guildRecruitmentStatus || '');
+      setRecruitmentNoteInput(guildRecruitmentNote || '');
     } else if (tab === 'sync') {
       setAuthModeInput(authMode);
       setOfficerRanksInput(
@@ -1348,6 +1370,125 @@ export function OfficerLockModal({
                         </button>
                       )}
                     </div>
+                  </div>
+
+                  {/* Theme Accent, Raid Schedule & Recruitment Card */}
+                  <div className="space-y-3 border-t border-[#3f4147] pt-3">
+                    <div>
+                      <div className="font-semibold text-[#f2f3f5]">
+                        Accent Color &amp; Raid Schedule
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#949ba4]">
+                        Shown on your guild&apos;s Overview banner and the <code className="text-[#dbdee1]">/</code> guild selector card.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {['#5865f2', '#23a559', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4'].map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => setAccentColorInput(hex)}
+                          aria-label={`Select accent ${hex}`}
+                          className={`h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                            accentColorInput.toLowerCase() === hex
+                              ? 'border-white scale-110'
+                              : 'border-transparent'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        value={/^#[0-9a-fA-F]{6}$/.test(accentColorInput) ? accentColorInput : '#5865f2'}
+                        onChange={(e) => setAccentColorInput(e.target.value)}
+                        className="h-7 w-9 cursor-pointer rounded border border-[#3f4147] bg-[#2b2d31]"
+                        aria-label="Custom accent color"
+                      />
+                      <span className="font-mono text-[11px] text-[#949ba4]">
+                        {accentColorInput}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-[#b5bac1]">
+                          Raid Schedule
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={raidScheduleInput}
+                          onChange={(e) => setRaidScheduleInput(e.target.value)}
+                          placeholder="Tue / Wed · 8:00–11:00 PM EST"
+                          className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-[#b5bac1]">
+                          Recruitment Status
+                        </label>
+                        <select
+                          value={recruitmentStatusInput}
+                          onChange={(e) =>
+                            setRecruitmentStatusInput(
+                              e.target.value as 'open' | 'selective' | 'closed' | '',
+                            )
+                          }
+                          className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        >
+                          <option value="">Hidden</option>
+                          <option value="open">Open</option>
+                          <option value="selective">Selective</option>
+                          <option value="closed">Closed</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#b5bac1]">
+                        Recruitment Note <span className="text-[#7c828d]">(optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={recruitmentNoteInput}
+                        onChange={(e) => setRecruitmentNoteInput(e.target.value)}
+                        placeholder="e.g. Looking for Resto Shaman & Balance Druid"
+                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={savingBranding}
+                      onClick={async () => {
+                        setAuthError(null);
+                        setStatusMessage(null);
+                        setSavingBranding(true);
+                        try {
+                          await rpcUpdateGuildBranding({
+                            guildId,
+                            passcode: officerPasscode ?? '',
+                            accentColor: accentColorInput,
+                            raidSchedule: raidScheduleInput,
+                            recruitmentStatus: recruitmentStatusInput,
+                            recruitmentNote: recruitmentNoteInput,
+                          });
+                          await onGuildLogoUpdated?.();
+                          setStatusMessage('Saved guild theme & schedule.');
+                        } catch (err) {
+                          setAuthError(
+                            err instanceof Error ? err.message : 'Failed to save branding.',
+                          );
+                        } finally {
+                          setSavingBranding(false);
+                        }
+                      }}
+                      className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                    >
+                      {savingBranding ? 'Saving...' : 'Save Theme & Schedule'}
+                    </button>
                   </div>
                 </form>
               ) : (

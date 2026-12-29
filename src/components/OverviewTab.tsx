@@ -602,16 +602,23 @@ export function OverviewTab({
     ? `${getGuildShareUrl(guildProfile.id)}?tab=sr&week=${activeWeek.id}`
     : `${getGuildShareUrl(guildProfile.id)}?tab=sr`;
 
+  const accentHex = /^#[0-9a-fA-F]{6}$/.test(guildProfile.accentColor ?? '')
+    ? (guildProfile.accentColor as string)
+    : '#5865f2';
+
   return (
-    <div className="mx-auto w-full max-w-[1720px] space-y-4 px-4 py-4 sm:px-6">
+    <div className="mx-auto w-full max-w-[1720px] space-y-4 px-3 py-3 sm:px-6 sm:py-4">
       {/* Top Hero Card */}
-      <section className="rounded-xl border border-[#3f4147] bg-gradient-to-br from-[#2b2d31] via-[#2b2d31] to-[#232428] p-5 shadow-lg">
+      <section
+        className="rounded-xl border border-[#3f4147] border-t-2 bg-gradient-to-br from-[#2b2d31] via-[#2b2d31] to-[#232428] p-4 shadow-lg sm:p-5"
+        style={{ borderTopColor: accentHex }}
+      >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
             <GuildEmblem size={52} logoUrl={guildProfile.logoUrl} alt={`${guildProfile.name} logo`} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-[#f2f3f5]">
+                <h2 className="text-lg font-bold tracking-tight text-[#f2f3f5] sm:text-xl">
                   {guildProfile.name}
                 </h2>
                 <span className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-medium text-[#b5bac1]">
@@ -629,7 +636,35 @@ export function OverviewTab({
                     {activeWeek.locked ? 'SR Locked' : 'SR Open'}
                   </span>
                 )}
+                {guildProfile.recruitmentStatus && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      guildProfile.recruitmentStatus === 'open'
+                        ? 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]'
+                        : guildProfile.recruitmentStatus === 'selective'
+                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                          : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
+                    }`}
+                    title={guildProfile.recruitmentNote ?? undefined}
+                  >
+                    Recruiting: {guildProfile.recruitmentStatus}
+                  </span>
+                )}
               </div>
+
+              {(guildProfile.raidSchedule || guildProfile.recruitmentNote) && (
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b5bac1]">
+                  {guildProfile.raidSchedule && (
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={11} style={{ color: accentHex }} />
+                      {guildProfile.raidSchedule}
+                    </span>
+                  )}
+                  {guildProfile.recruitmentNote && (
+                    <span className="text-[#949ba4]">{guildProfile.recruitmentNote}</span>
+                  )}
+                </div>
+              )}
 
               {activeWeek && enableSoftres ? (
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#b5bac1]">

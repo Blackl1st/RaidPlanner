@@ -22,7 +22,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FOREVER_ITEM_BY_ID,
   FOREVER_RAID_LOOT_CATALOG,
@@ -30,17 +30,20 @@ import {
   normalizeSlotCategory,
 } from '../data/foreverLootCatalog';
 import { WOW_CLASSES } from '../data/wowForever';
+import { fetchLootAwards, fetchSrWeekReserves } from '../lib/softresApi';
 import { getGuildRouteSlug } from '../lib/supabaseSync';
 import type {
   BlpBalance,
   BnetGuildStatus,
   GuildProfile,
   HardReserveMetaEntry,
+  LootAward,
   NativeSoftReserve,
   Raider,
   SrWeek,
   SrWeekReservesResponse,
 } from '../types';
+import { isCountedLootAward } from '../utils/lootFilters';
 import {
   buildSyntheticGargulPayload,
   encodeGargulString,
@@ -206,6 +209,12 @@ export function NativeSoftResPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [reservesViewMode, setReservesViewMode] = useState<'list' | 'boss'>('list');
+  const [historyLoadedForGuild, setHistoryLoadedForGuild] = useState<string | null>(null);
+  const historyFetchStartedForRef = useRef<string | null>(null);
+  const [historicalReservesByWeek, setHistoricalReservesByWeek] = useState<
+    Array<{ weekId: string; weekStart: string; reserves: NativeSoftReserve[] }>
+  >([]);
+  const [lootAwardsHistory, setLootAwardsHistory] = useState<LootAward[]>([]);
   const [copiedGargul, setCopiedGargul] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [lockAtInput, setLockAtInput] = useState('');
@@ -304,6 +313,99 @@ export function NativeSoftResPanel({
   const reservesHidden = Boolean(reservesResponse?.hidden && !canEdit);
   const showByBoss = canEdit && !reservesHidden && reservesViewMode === 'boss';
 
+  // Lazy-load historical SR weeks + Hyjal loot drops when officer opens By Boss contention view
+  useEffect(() => {
+    if (
+      !showByBoss ||
+      !guildId ||
+      historyLoadedForGuild === guildId ||
+      historyFetchStartedForRef.current === guildId
+    ) {
+      return;
+    }
+    let cancelled = false;
+    historyFetchStartedForRef.current = guildId;
+    const orderedWeeks = [...weeks]
+      .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+      .slice(0, 12);
+
+    void Promise.all([
+      fetchLootAwards(guildId).catch(() => [] as LootAward[]),
+      Promise.all(
+        orderedWeeks.map(async (w) => {
+          const resp = await fetchSrWeekReserves(guildId, w.id).catch(() => null);
+          return {
+            weekId: w.id,
+            weekStart: w.weekStart,
+            reserves: resp?.reserves ?? [],
+          };
+        }),
+      ),
+    ]).then(([nextAwards, nextHistory]) => {
+      if (cancelled) return;
+      setLootAwardsHistory(nextAwards.filter(isCountedLootAward));
+      setHistoricalReservesByWeek(nextHistory);
+      setHistoryLoadedForGuild(guildId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [guildId, historyLoadedForGuild, showByBoss, weeks]);
+
+  const lastDropByItemKey = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of lootAwardsHistory) {
+      const key = a.itemName.trim().toLowerCase();
+      const prev = map.get(key);
+      if (!prev || a.awardedAt > prev) {
+        map.set(key, a.awardedAt);
+      }
+    }
+    return map;
+  }, [lootAwardsHistory]);
+
+  const dryStreakByCharAndItem = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!activeWeek) return map;
+
+    const sortedHistory = [...historicalReservesByWeek].sort((a, b) =>
+      b.weekStart.localeCompare(a.weekStart),
+    );
+    // Track last date each player won each item so streak resets after a win
+    const lastWinByCharItem = new Map<string, string>();
+    for (const a of lootAwardsHistory) {
+      const charKey = a.characterName.trim().toLowerCase();
+      const itemKey = a.itemName.trim().toLowerCase();
+      const k = `${charKey}|${itemKey}`;
+      const prev = lastWinByCharItem.get(k);
+      if (!prev || a.awardedAt > prev) {
+        lastWinByCharItem.set(k, a.awardedAt.slice(0, 10));
+      }
+    }
+
+    for (const r of reserves) {
+      const charKey = r.characterName.trim().toLowerCase();
+      const itemKey = r.itemName.trim().toLowerCase();
+      const k = `${charKey}|${itemKey}`;
+      const lastWinDate = lastWinByCharItem.get(k) ?? null;
+
+      let streak = 0;
+      for (const weekEntry of sortedHistory) {
+        if (weekEntry.weekStart > activeWeek.weekStart) continue;
+        if (lastWinDate && weekEntry.weekStart < lastWinDate) break;
+        const reservedThatWeek = weekEntry.reserves.some(
+          (hr) =>
+            hr.characterName.trim().toLowerCase() === charKey &&
+            hr.itemName.trim().toLowerCase() === itemKey,
+        );
+        if (reservedThatWeek) streak += 1;
+        else if (weekEntry.weekId !== activeWeek.id) break;
+      }
+      if (streak > 0) map.set(k, streak);
+    }
+    return map;
+  }, [activeWeek, historicalReservesByWeek, lootAwardsHistory, reserves]);
+
   const reservesByBoss = useMemo(() => {
     const bossMap = new Map<
       string,
@@ -315,9 +417,11 @@ export function NativeSoftResPanel({
           {
             itemId: number;
             itemName: string;
+            lastDroppedAt: string | null;
             picks: Array<{
               reserve: NativeSoftReserve;
               blp: number;
+              streak: number;
               classColor: string;
             }>;
           }
@@ -337,14 +441,24 @@ export function NativeSoftResPanel({
       const itemKey = r.itemName.trim().toLowerCase();
       let itemEntry = bossEntry.itemsMap.get(itemKey);
       if (!itemEntry) {
-        itemEntry = { itemId: r.itemId, itemName: r.itemName, picks: [] };
+        itemEntry = {
+          itemId: r.itemId,
+          itemName: r.itemName,
+          lastDroppedAt: lastDropByItemKey.get(itemKey) ?? null,
+          picks: [],
+        };
         bossEntry.itemsMap.set(itemKey, itemEntry);
       }
       const cls = WOW_CLASSES[r.classId];
       const blp = blpByCharId.get(r.bnetCharacterId)?.bonusRoll ?? r.bonusRoll ?? 0;
+      const streak =
+        dryStreakByCharAndItem.get(
+          `${r.characterName.trim().toLowerCase()}|${itemKey}`,
+        ) ?? 0;
       itemEntry.picks.push({
         reserve: r,
         blp,
+        streak,
         classColor: cls?.color ?? '#f2f3f5',
       });
     }
@@ -360,6 +474,7 @@ export function NativeSoftResPanel({
             picks: [...item.picks].sort(
               (a, b) =>
                 b.blp - a.blp ||
+                b.streak - a.streak ||
                 a.reserve.characterName.localeCompare(b.reserve.characterName),
             ),
           }))
@@ -369,7 +484,7 @@ export function NativeSoftResPanel({
               a.itemName.localeCompare(b.itemName),
           ),
       }));
-  }, [blpByCharId, reserves]);
+  }, [blpByCharId, dryStreakByCharAndItem, lastDropByItemKey, reserves]);
 
   const myWeekReserves = useMemo(() => {
     if (!activeChar) return [];
@@ -1787,7 +1902,7 @@ export function NativeSoftResPanel({
                               key={`${boss.bossName}-${item.itemName}`}
                               className="space-y-1.5 px-2.5 py-2"
                             >
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <a
                                   href={`https://www.wowhead.com/forever/item=${item.itemId}`}
                                   target="_blank"
@@ -1796,15 +1911,27 @@ export function NativeSoftResPanel({
                                 >
                                   {item.itemName}
                                 </a>
-                                <span
-                                  className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                                    contested
-                                      ? 'border-amber-500/45 bg-amber-500/20 text-amber-200'
-                                      : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1]'
-                                  }`}
-                                >
-                                  {item.picks.length} SR
-                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  {historyLoadedForGuild === guildId && (
+                                    <span
+                                      className="rounded border border-[#3f4147]/70 bg-[#1e1f22] px-1.5 py-0.5 text-[9px] font-medium text-[#949ba4]"
+                                      title="Last recorded Hyjal Summit drop in Loot History"
+                                    >
+                                      {item.lastDroppedAt
+                                        ? `Last drop ${new Date(item.lastDroppedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                                        : 'No drop logged'}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                                      contested
+                                        ? 'border-amber-500/45 bg-amber-500/20 text-amber-200'
+                                        : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1]'
+                                    }`}
+                                  >
+                                    {item.picks.length} SR
+                                  </span>
+                                </div>
                               </div>
 
                               <div className="flex flex-wrap gap-1">
@@ -1829,6 +1956,14 @@ export function NativeSoftResPanel({
                                     >
                                       +{pick.blp}
                                     </span>
+                                    {pick.streak >= 2 && (
+                                      <span
+                                        className="rounded bg-amber-500/20 px-1 py-0.25 text-[9px] font-bold tabular-nums text-amber-300"
+                                        title={`Reserved ${pick.streak} weeks in a row without winning`}
+                                      >
+                                        {pick.streak}w
+                                      </span>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => void onOfficerDeleteReserve(pick.reserve.id)}

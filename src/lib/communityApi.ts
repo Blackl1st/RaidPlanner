@@ -5,6 +5,8 @@ import type {
   CraftRequestStatus,
   EquippedItemSummary,
   GuildAuditLogEntry,
+  PinnedRecipe,
+  RaidAbsence,
 } from '../types';
 
 interface DbAuditRow {
@@ -215,4 +217,250 @@ export async function rpcGetGuildAuditLog(
   });
   if (error) throw new Error(error.message);
   return Array.isArray(data) ? (data as GuildAuditLogEntry[]) : [];
+}
+
+// ============================================================================
+// Planned Absences / Vacation Calendar
+// ============================================================================
+interface DbAbsenceRow {
+  id: string;
+  guild_id: string;
+  user_id: string | null;
+  bnet_character_id: number | null;
+  character_name: string;
+  character_slug: string;
+  start_date: string;
+  end_date: string;
+  reason: string | null;
+  created_by_name: string | null;
+  added_by_officer: boolean;
+  created_at: string;
+}
+
+export async function fetchRaidAbsences(guildId: string): Promise<RaidAbsence[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from('raid_absences')
+    .select('*')
+    .eq('guild_id', guildId)
+    .order('start_date', { ascending: true });
+
+  if (error) return [];
+  return ((data ?? []) as DbAbsenceRow[]).map((r) => ({
+    id: r.id,
+    guildId: r.guild_id,
+    userId: r.user_id ?? null,
+    bnetCharacterId: r.bnet_character_id !== null ? Number(r.bnet_character_id) : null,
+    characterName: r.character_name,
+    characterSlug: r.character_slug,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    reason: r.reason ?? null,
+    createdByName: r.created_by_name ?? null,
+    addedByOfficer: Boolean(r.added_by_officer),
+    createdAt: r.created_at,
+  }));
+}
+
+export async function rpcSubmitRaidAbsence(params: {
+  guildId: string;
+  startDate: string;
+  endDate: string;
+  reason?: string;
+  bnetCharacterId?: number | null;
+  characterName?: string;
+  notifyDiscord?: boolean;
+}): Promise<string> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('submit_raid_absence', {
+    p_guild_id: params.guildId,
+    p_start_date: params.startDate,
+    p_end_date: params.endDate,
+    p_reason: params.reason ?? null,
+    p_bnet_character_id: params.bnetCharacterId ?? null,
+    p_character_name: params.characterName ?? null,
+    p_notify_discord: Boolean(params.notifyDiscord),
+  });
+  if (error) throw new Error(error.message);
+  return String(data ?? '');
+}
+
+export async function rpcOfficerSubmitRaidAbsence(params: {
+  guildId: string;
+  passcode: string;
+  bnetCharacterId?: number | null;
+  characterName: string;
+  startDate: string;
+  endDate: string;
+  reason?: string;
+  officerName?: string;
+  notifyDiscord?: boolean;
+}): Promise<string> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { data, error } = await client.rpc('officer_submit_raid_absence', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode,
+    p_bnet_character_id: params.bnetCharacterId ?? null,
+    p_character_name: params.characterName,
+    p_start_date: params.startDate,
+    p_end_date: params.endDate,
+    p_reason: params.reason ?? null,
+    p_officer_name: params.officerName ?? null,
+    p_notify_discord: Boolean(params.notifyDiscord),
+  });
+  if (error) throw new Error(error.message);
+  return String(data ?? '');
+}
+
+export async function rpcDeleteRaidAbsence(params: {
+  guildId: string;
+  passcode?: string;
+  absenceId: string;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('delete_raid_absence', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode ?? '',
+    p_absence_id: params.absenceId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ============================================================================
+// Private Per-User Pinned Recipes (RLS + localStorage fallback when signed out)
+// ============================================================================
+function getPinStorageKey(guildId: string): string {
+  return `rp_pinned_recipes_${guildId}`;
+}
+
+function readLocalPins(guildId: string): PinnedRecipe[] {
+  try {
+    const raw = window.localStorage.getItem(getPinStorageKey(guildId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is PinnedRecipe =>
+        Boolean(item) &&
+        typeof item.recipeKey === 'string' &&
+        typeof item.recipeName === 'string' &&
+        typeof item.professionName === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalPins(guildId: string, pins: PinnedRecipe[]): void {
+  try {
+    window.localStorage.setItem(getPinStorageKey(guildId), JSON.stringify(pins));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function fetchUserPinnedRecipes(
+  guildId: string,
+  signedIn: boolean,
+): Promise<PinnedRecipe[]> {
+  if (!signedIn) return readLocalPins(guildId);
+  const client = getSupabaseClient();
+  if (!client) return readLocalPins(guildId);
+  const { data: userData } = await client.auth.getUser();
+  if (!userData.user) return readLocalPins(guildId);
+  const { data, error } = await client
+    .from('user_pinned_recipes')
+    .select('recipe_key, recipe_name, profession_name')
+    .eq('guild_id', guildId)
+    .order('created_at', { ascending: false });
+
+  if (error) return readLocalPins(guildId);
+  return ((data ?? []) as Array<{
+    recipe_key: string;
+    recipe_name: string;
+    profession_name: string;
+  }>).map((r) => ({
+    recipeKey: r.recipe_key,
+    recipeName: r.recipe_name,
+    professionName: r.profession_name,
+  }));
+}
+
+export async function toggleUserPinnedRecipe(params: {
+  guildId: string;
+  signedIn: boolean;
+  recipe: PinnedRecipe;
+  currentlyPinned: boolean;
+  currentLocalPins: PinnedRecipe[];
+}): Promise<PinnedRecipe[]> {
+  const nextLocal = params.currentlyPinned
+    ? params.currentLocalPins.filter((p) => p.recipeKey !== params.recipe.recipeKey)
+    : [params.recipe, ...params.currentLocalPins.filter((p) => p.recipeKey !== params.recipe.recipeKey)];
+
+  if (!params.signedIn) {
+    writeLocalPins(params.guildId, nextLocal);
+    return nextLocal;
+  }
+
+  const client = getSupabaseClient();
+  if (!client) {
+    writeLocalPins(params.guildId, nextLocal);
+    return nextLocal;
+  }
+  const { data: userData } = await client.auth.getUser();
+  if (!userData.user) {
+    writeLocalPins(params.guildId, nextLocal);
+    return nextLocal;
+  }
+
+  if (params.currentlyPinned) {
+    const { error } = await client
+      .from('user_pinned_recipes')
+      .delete()
+      .eq('user_id', userData.user.id)
+      .eq('guild_id', params.guildId)
+      .eq('recipe_key', params.recipe.recipeKey);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await client.from('user_pinned_recipes').upsert(
+      {
+        user_id: userData.user.id,
+        guild_id: params.guildId,
+        recipe_key: params.recipe.recipeKey,
+        recipe_name: params.recipe.recipeName,
+        profession_name: params.recipe.professionName,
+      },
+      { onConflict: 'user_id,guild_id,recipe_key' },
+    );
+    if (error) throw new Error(error.message);
+  }
+  return nextLocal;
+}
+
+// ============================================================================
+// Guild Branding: Accent Color, Raid Schedule & Recruitment Badge (#10)
+// ============================================================================
+export async function rpcUpdateGuildBranding(params: {
+  guildId: string;
+  passcode: string;
+  accentColor: string;
+  raidSchedule?: string;
+  recruitmentStatus?: 'open' | 'selective' | 'closed' | '';
+  recruitmentNote?: string;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase is not configured.');
+  const { error } = await client.rpc('update_guild_branding', {
+    p_guild_id: params.guildId,
+    p_passcode: params.passcode,
+    p_accent_color: params.accentColor,
+    p_raid_schedule: params.raidSchedule?.trim() || null,
+    p_recruitment_status: params.recruitmentStatus || null,
+    p_recruitment_note: params.recruitmentNote?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
 }

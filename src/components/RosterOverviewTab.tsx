@@ -24,6 +24,7 @@ import {
 } from '../data/wowForever';
 import {
   fetchCharacterAudits,
+  fetchRaidAbsences,
   invokeSyncGuildAudits,
 } from '../lib/communityApi';
 import {
@@ -41,9 +42,11 @@ import {
 import type {
   BlpBalance,
   BnetAccountGroup,
+  BnetGuildStatus,
   CharacterAudit,
   CharacterProfession,
   LootAward,
+  RaidAbsence,
   RaidAttendanceSnapshot,
   Raider,
   RaidRole,
@@ -59,6 +62,7 @@ import {
 } from '../utils/raidAttendance';
 import { parseBulkRaiders } from '../utils/raidHelpers';
 import { CharacterProfileModal } from './CharacterProfileModal';
+import { RaidAbsencesPanel } from './RaidAbsencesPanel';
 import { RaidAttendancePanel } from './RaidAttendancePanel';
 import { RaidAuditPanel } from './RaidAuditPanel';
 import { RoleIcon } from './RoleIcon';
@@ -86,6 +90,8 @@ interface RosterOverviewTabProps {
   readOnly?: boolean;
   bnetRankLabels?: Record<string, string>;
   bnetAccountGroups?: BnetAccountGroup[];
+  bnetStatus?: BnetGuildStatus | null;
+  officerName?: string;
   onAddRaider: (raider: Omit<Raider, 'id'>) => void;
   onAddBulkRaiders: (raiders: Omit<Raider, 'id'>[]) => void;
   onUpdateRaider: (
@@ -126,6 +132,8 @@ export function RosterOverviewTab({
   readOnly = false,
   bnetRankLabels,
   bnetAccountGroups = [],
+  bnetStatus = null,
+  officerName = 'Officer',
   onAddRaider,
   onAddBulkRaiders,
   onUpdateRaider,
@@ -147,6 +155,7 @@ export function RosterOverviewTab({
   const [srWeeks, setSrWeeks] = useState<SrWeek[]>([]);
   const [professions, setProfessions] = useState<CharacterProfession[]>([]);
   const [audits, setAudits] = useState<CharacterAudit[]>([]);
+  const [absences, setAbsences] = useState<RaidAbsence[]>([]);
   const [syncingAudits, setSyncingAudits] = useState(false);
   const [auditSyncMessage, setAuditSyncMessage] = useState<string | null>(null);
   const [auditSyncError, setAuditSyncError] = useState<string | null>(null);
@@ -188,6 +197,7 @@ export function RosterOverviewTab({
       fetchSrWeeks(guildId).catch(() => ({ weeks: [] as SrWeek[], schemaMissing: false })),
       fetchCharacterProfessions(guildId).catch(() => [] as CharacterProfession[]),
       fetchCharacterAudits(guildId).catch(() => [] as CharacterAudit[]),
+      fetchRaidAbsences(guildId).catch(() => [] as RaidAbsence[]),
     ])
       .then(
         ([
@@ -197,6 +207,7 @@ export function RosterOverviewTab({
           nextWeeks,
           nextProfessions,
           nextAudits,
+          nextAbsences,
         ]) => {
           if (cancelled) return;
           setAwards(nextAwards);
@@ -205,6 +216,7 @@ export function RosterOverviewTab({
           setSrWeeks(nextWeeks.weeks);
           setProfessions(nextProfessions);
           setAudits(nextAudits);
+          setAbsences(nextAbsences);
         },
       )
       .catch(() => {
@@ -653,10 +665,10 @@ export function RosterOverviewTab({
   );
 
   return (
-    <div className="mx-auto max-w-[1720px] space-y-4 p-4 sm:p-6">
+    <div className="mx-auto max-w-[1720px] space-y-4 p-3 sm:p-6">
       {/* Sub-Tab Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1">
+        <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1">
           <button
             type="button"
             onClick={() => setSubTab('members')}
@@ -707,11 +719,28 @@ export function RosterOverviewTab({
       </div>
 
       {subTab === 'attendance' ? (
-        <RaidAttendancePanel
-          snapshots={attendanceSnapshots}
-          weeks={srWeeks}
-          raiders={raiders}
-        />
+        <div className="space-y-4">
+          {guildId && isSupabaseConfigured && (
+            <RaidAbsencesPanel
+              guildId={guildId}
+              absences={absences}
+              raiders={raiders}
+              bnetStatus={bnetStatus}
+              canEdit={!readOnly}
+              officerPasscode={officerPasscode}
+              officerName={officerName}
+              onAbsencesChanged={async () => {
+                const next = await fetchRaidAbsences(guildId);
+                setAbsences(next);
+              }}
+            />
+          )}
+          <RaidAttendancePanel
+            snapshots={attendanceSnapshots}
+            weeks={srWeeks}
+            raiders={raiders}
+          />
+        </div>
       ) : subTab === 'audit' ? (
         <RaidAuditPanel
           audits={audits}

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   fetchCharacterAudits,
   fetchCraftRequests,
+  fetchUserPinnedRecipes,
+  toggleUserPinnedRecipe,
 } from '../lib/communityApi';
 import {
   fetchCharacterProfessions,
@@ -22,6 +24,7 @@ import type {
   CraftRequest,
   DiscordUserLink,
   LootAward,
+  PinnedRecipe,
   Raider,
 } from '../types';
 import { isCountedLootAward } from '../utils/lootFilters';
@@ -57,6 +60,7 @@ export function CraftingTab({
   const [professions, setProfessions] = useState<CharacterProfession[]>([]);
   const [craftRequests, setCraftRequests] = useState<CraftRequest[]>([]);
   const [discordLinks, setDiscordLinks] = useState<DiscordUserLink[]>([]);
+  const [pinnedRecipes, setPinnedRecipes] = useState<PinnedRecipe[]>([]);
   const [syncingProfessions, setSyncingProfessions] = useState(false);
   const [profSyncMessage, setProfSyncMessage] = useState<string | null>(null);
   const [profSyncError, setProfSyncError] = useState<string | null>(null);
@@ -81,16 +85,41 @@ export function CraftingTab({
       fetchCharacterProfessions(guildId).catch(() => [] as CharacterProfession[]),
       fetchCraftRequests(guildId).catch(() => [] as CraftRequest[]),
       rpcGetDiscordUserLinks(guildId).catch(() => [] as DiscordUserLink[]),
-    ]).then(([nextProfessions, nextCraftRequests, nextDiscordLinks]) => {
+      fetchUserPinnedRecipes(guildId, Boolean(bnetStatus?.linked)).catch(
+        () => [] as PinnedRecipe[],
+      ),
+    ]).then(([nextProfessions, nextCraftRequests, nextDiscordLinks, nextPins]) => {
       if (cancelled) return;
       setProfessions(nextProfessions);
       setCraftRequests(nextCraftRequests);
       setDiscordLinks(nextDiscordLinks);
+      setPinnedRecipes(nextPins);
     });
     return () => {
       cancelled = true;
     };
-  }, [guildId, isSupabaseConfigured]);
+  }, [guildId, isSupabaseConfigured, bnetStatus?.linked]);
+
+  const handleTogglePin = async (recipe: PinnedRecipe) => {
+    const currentlyPinned = pinnedRecipes.some((p) => p.recipeKey === recipe.recipeKey);
+    const optimistic = currentlyPinned
+      ? pinnedRecipes.filter((p) => p.recipeKey !== recipe.recipeKey)
+      : [recipe, ...pinnedRecipes];
+    setPinnedRecipes(optimistic);
+    try {
+      const updated = await toggleUserPinnedRecipe({
+        guildId,
+        signedIn: Boolean(bnetStatus?.linked),
+        recipe,
+        currentlyPinned,
+        currentLocalPins: pinnedRecipes,
+      });
+      setPinnedRecipes(updated);
+    } catch {
+      // revert on error
+      setPinnedRecipes(pinnedRecipes);
+    }
+  };
 
   const handleSyncProfessions = async () => {
     if (!guildId) return;
@@ -278,7 +307,7 @@ export function CraftingTab({
   };
 
   return (
-    <div className="mx-auto max-w-[1720px] p-4 sm:p-6">
+    <div className="mx-auto max-w-[1720px] p-3 sm:p-6">
       <GuildRecipesPanel
         professions={professions}
         raiders={raiders}
@@ -290,6 +319,8 @@ export function CraftingTab({
         onSelectRaider={openCharacterProfile}
         craftRequests={craftRequests}
         discordLinks={discordLinks}
+        pinnedRecipes={pinnedRecipes}
+        onTogglePin={handleTogglePin}
         bnetStatus={bnetStatus}
         guildId={guildId}
         officerPasscode={officerPasscode}

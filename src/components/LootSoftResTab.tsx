@@ -563,14 +563,14 @@ export function LootSoftResTab({
   };
 
   return (
-    <div className="mx-auto max-w-[1720px] space-y-4 p-4 sm:p-6">
+    <div className="mx-auto max-w-[1720px] space-y-4 p-3 sm:p-6">
       {/* Sub-navigation: Weekly Soft-Res / Loot History / External Softres.it */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1.5">
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex w-full items-center gap-1 overflow-x-auto sm:w-auto">
           <button
             type="button"
             onClick={() => setSubTab('weekly')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'weekly'
                 ? 'bg-purple-600 text-white'
                 : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
@@ -581,7 +581,7 @@ export function LootSoftResTab({
           <button
             type="button"
             onClick={() => setSubTab('history')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'history'
                 ? 'bg-purple-600 text-white'
                 : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
@@ -597,7 +597,7 @@ export function LootSoftResTab({
           <button
             type="button"
             onClick={() => setSubTab('external')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'external'
                 ? 'bg-[#5865f2] text-white'
                 : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'

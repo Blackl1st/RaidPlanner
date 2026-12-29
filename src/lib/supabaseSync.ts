@@ -113,6 +113,10 @@ interface DbGuildRow {
   default_plan_id: string | null;
   discord_invite_url?: string | null;
   logo_url?: string | null;
+  accent_color?: string | null;
+  raid_schedule?: string | null;
+  recruitment_status?: 'open' | 'selective' | 'closed' | null;
+  recruitment_note?: string | null;
   hide_draft_public?: boolean | null;
   enable_softres?: boolean | null;
   auth_mode?: AuthMode | null;
@@ -318,7 +322,9 @@ export async function fetchAllGuilds(): Promise<GuildProfile[]> {
 
   const { data, error } = await client
     .from('guilds')
-    .select('id, name, server_name, default_plan_id, discord_invite_url, logo_url')
+    .select(
+      'id, name, server_name, default_plan_id, discord_invite_url, logo_url, accent_color, raid_schedule, recruitment_status, recruitment_note',
+    )
     .order('name', { ascending: true });
 
   if (error || !data || data.length === 0) {
@@ -332,6 +338,15 @@ export async function fetchAllGuilds(): Promise<GuildProfile[]> {
     defaultPlanId: row.default_plan_id?.trim() || 'default',
     discordInviteUrl: row.discord_invite_url ?? null,
     logoUrl: row.logo_url ?? null,
+    accentColor: row.accent_color ?? '#5865f2',
+    raidSchedule: row.raid_schedule ?? null,
+    recruitmentStatus:
+      row.recruitment_status === 'open' ||
+      row.recruitment_status === 'selective' ||
+      row.recruitment_status === 'closed'
+        ? row.recruitment_status
+        : null,
+    recruitmentNote: row.recruitment_note ?? null,
   }));
 }
 
@@ -425,6 +440,15 @@ export async function fetchCloudGuild(
     defaultPlanId: guildRow.default_plan_id?.trim() || 'default',
     discordInviteUrl: guildRow.discord_invite_url ?? null,
     logoUrl: guildRow.logo_url ?? null,
+    accentColor: guildRow.accent_color ?? '#5865f2',
+    raidSchedule: guildRow.raid_schedule ?? null,
+    recruitmentStatus:
+      guildRow.recruitment_status === 'open' ||
+      guildRow.recruitment_status === 'selective' ||
+      guildRow.recruitment_status === 'closed'
+        ? guildRow.recruitment_status
+        : null,
+    recruitmentNote: guildRow.recruitment_note ?? null,
     hideDraftPublic: Boolean(guildRow.hide_draft_public),
     enableSoftres: guildRow.enable_softres !== false,
     authMode:

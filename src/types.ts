@@ -179,6 +179,10 @@ export interface GuildProfile {
   defaultPlanId: string;
   discordInviteUrl?: string | null;
   logoUrl?: string | null;
+  accentColor?: string | null;
+  raidSchedule?: string | null;
+  recruitmentStatus?: 'open' | 'selective' | 'closed' | null;
+  recruitmentNote?: string | null;
   hideDraftPublic?: boolean;
   enableSoftres?: boolean;
   authMode?: AuthMode;
@@ -554,4 +558,25 @@ export interface GuildAuditLogEntry {
   targetName: string;
   details: Record<string, unknown>;
   createdAt: string;
+}
+
+export interface RaidAbsence {
+  id: string;
+  guildId: string;
+  userId: string | null;
+  bnetCharacterId: number | null;
+  characterName: string;
+  characterSlug: string;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+  createdByName: string | null;
+  addedByOfficer: boolean;
+  createdAt: string;
+}
+
+export interface PinnedRecipe {
+  recipeKey: string;
+  recipeName: string;
+  professionName: string;
 }

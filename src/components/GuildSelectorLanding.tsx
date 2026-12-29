@@ -189,12 +189,16 @@ export function GuildSelectorLanding({ onSelectGuild }: GuildSelectorLandingProp
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filteredGuilds.map((guild) => {
                 const routeSlug = getGuildRouteSlug(guild.id);
+                const accentHex = /^#[0-9a-fA-F]{6}$/.test(guild.accentColor ?? '')
+                  ? (guild.accentColor as string)
+                  : '#5865f2';
                 return (
                   <button
                     key={guild.id}
                     type="button"
                     onClick={() => onSelectGuild(routeSlug)}
-                    className="group flex flex-col justify-between rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4 text-left transition-all hover:border-[#5865f2] hover:bg-[#313338]"
+                    style={{ borderTopColor: accentHex }}
+                    className="group flex flex-col justify-between rounded-lg border border-[#3f4147] border-t-2 bg-[#2b2d31] p-4 text-left transition-all hover:border-[#5865f2] hover:bg-[#313338]"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-2.5">
@@ -217,6 +221,29 @@ export function GuildSelectorLanding({ onSelectGuild }: GuildSelectorLandingProp
                         /g/{routeSlug}
                       </span>
                     </div>
+
+                    {(guild.raidSchedule || guild.recruitmentStatus) && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                        {guild.raidSchedule && (
+                          <span className="rounded border border-[#3f4147]/80 bg-[#1e1f22] px-1.5 py-0.5 text-[#dbdee1]">
+                            {guild.raidSchedule}
+                          </span>
+                        )}
+                        {guild.recruitmentStatus && (
+                          <span
+                            className={`rounded border px-1.5 py-0.5 font-semibold uppercase ${
+                              guild.recruitmentStatus === 'open'
+                                ? 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]'
+                                : guild.recruitmentStatus === 'selective'
+                                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                  : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
+                            }`}
+                          >
+                            {guild.recruitmentStatus}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="mt-4 flex items-center justify-between border-t border-[#3f4147]/70 pt-2.5 text-xs">
                       <span className="text-[#949ba4]">Read-only &amp; Officer Lock</span>
