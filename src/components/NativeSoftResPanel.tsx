@@ -30,6 +30,7 @@ import {
   normalizeSlotCategory,
 } from '../data/foreverLootCatalog';
 import { WOW_CLASSES } from '../data/wowForever';
+import { useCharacterProfile } from '../lib/characterProfileContext';
 import { fetchLootAwards, fetchSrWeekReserves } from '../lib/softresApi';
 import { getGuildRouteSlug } from '../lib/supabaseSync';
 import type {
@@ -201,6 +202,7 @@ export function NativeSoftResPanel({
   onImportBaseline,
   onFinalizeWeekBlp,
 }: NativeSoftResPanelProps) {
+  const { openCharacterProfile } = useCharacterProfile();
   const [selectedCharId, setSelectedCharId] = useState<number | null>(null);
   const [raidFilter, setRaidFilter] = useState<string>('all');
   const [bossFilter, setBossFilter] = useState<string>('all');
@@ -1941,12 +1943,20 @@ export function NativeSoftResPanel({
                                     className="group inline-flex items-center gap-1 rounded border border-[#3f4147]/80 bg-[#2b2d31] py-0.5 pl-2 pr-1 text-[11px]"
                                     title={pick.reserve.note ?? undefined}
                                   >
-                                    <span
-                                      className="font-semibold"
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openCharacterProfile({
+                                          name: pick.reserve.characterName,
+                                          bnetCharacterId: pick.reserve.bnetCharacterId,
+                                          classId: pick.reserve.classId,
+                                        })
+                                      }
+                                      className="font-semibold hover:underline"
                                       style={{ color: pick.classColor }}
                                     >
                                       {pick.reserve.characterName}
-                                    </span>
+                                    </button>
                                     <span
                                       className={`rounded px-1 py-0.25 text-[9px] font-bold tabular-nums ${
                                         pick.blp > 0
@@ -2003,12 +2013,20 @@ export function NativeSoftResPanel({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="font-semibold"
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openCharacterProfile({
+                                name: r.characterName,
+                                bnetCharacterId: r.bnetCharacterId,
+                                classId: r.classId,
+                              })
+                            }
+                            className="font-semibold hover:underline"
                             style={{ color: cls?.color ?? '#f2f3f5' }}
                           >
                             {r.characterName}
-                          </span>
+                          </button>
                           {blp > 0 && (
                             <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
                               +{blp}
