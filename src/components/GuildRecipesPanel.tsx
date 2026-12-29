@@ -23,7 +23,11 @@ import {
   rpcSubmitCraftRequest,
   rpcUpdateCraftRequestStatus,
 } from '../lib/communityApi';
-import { getProfessionShortName } from '../lib/professionsApi';
+import {
+  fetchRecipeDetail,
+  getProfessionShortName,
+  type RecipeDetail,
+} from '../lib/professionsApi';
 import type {
   BnetGuildStatus,
   CharacterProfession,
@@ -295,6 +299,23 @@ export function GuildRecipesPanel({
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('active');
   const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [queueMessage, setQueueMessage] = useState<string | null>(null);
+
+  // On-demand Blizzard recipe detail cache (reagents / mats + crafted item ID)
+  const [recipeDetails, setRecipeDetails] = useState<Record<number, RecipeDetail | null>>({});
+  const [loadingRecipeIds, setLoadingRecipeIds] = useState<Record<number, boolean>>({});
+
+  const ensureRecipeDetail = (recipeId: number) => {
+    if (!Number.isInteger(recipeId) || recipeId <= 0) return;
+    if (recipeId in recipeDetails || loadingRecipeIds[recipeId]) return;
+    setLoadingRecipeIds((prev) => ({ ...prev, [recipeId]: true }));
+    void fetchRecipeDetail(recipeId)
+      .then((detail) => {
+        setRecipeDetails((prev) => ({ ...prev, [recipeId]: detail }));
+      })
+      .finally(() => {
+        setLoadingRecipeIds((prev) => ({ ...prev, [recipeId]: false }));
+      });
+  };
   const [queueError, setQueueError] = useState<string | null>(null);
 
   const lastSyncedLabel = useMemo(() => formatLastSynced(professions), [professions]);
@@ -445,6 +466,7 @@ export function GuildRecipesPanel({
 
   const openRequestModal = (row: AggregatedRecipeRow) => {
     setRequestModalRecipe(row);
+    if (row.recipeId > 0) ensureRecipeDetail(row.recipeId);
     setReqMatsReady(true);
     setReqNote('');
     setReqError(null);
@@ -1238,9 +1260,13 @@ export function GuildRecipesPanel({
                           >
                             <button
                               type="button"
-                              onClick={() =>
-                                setExpandedRecipeKey(isExpanded ? null : row.key)
-                              }
+                              onClick={() => {
+                                const nextKey = isExpanded ? null : row.key;
+                                setExpandedRecipeKey(nextKey);
+                                if (nextKey && row.recipeId > 0) {
+                                  ensureRecipeDetail(row.recipeId);
+                                }
+                              }}
                               className="flex min-w-0 flex-1 items-center gap-2.5 py-0.5 text-left"
                             >
                               {isExpanded ? (
@@ -1313,9 +1339,13 @@ export function GuildRecipesPanel({
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setExpandedRecipeKey(isExpanded ? null : row.key)
-                                }
+                                onClick={() => {
+                                  const nextKey = isExpanded ? null : row.key;
+                                  setExpandedRecipeKey(nextKey);
+                                  if (nextKey && row.recipeId > 0) {
+                                    ensureRecipeDetail(row.recipeId);
+                                  }
+                                }}
                                 className="rounded-full border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1] hover:border-[#5865f2]/60 sm:px-2.5"
                               >
                                 {crafterCount}{' '}
@@ -1326,8 +1356,72 @@ export function GuildRecipesPanel({
                             </div>
                           </div>
 
-                          {isExpanded && (
-                            <div className="border-t border-[#2d2f36]/40 bg-[#141517]/85 px-4 py-3 pl-10">
+                          {isExpanded && (() => {
+                            const detail = row.recipeId > 0 ? recipeDetails[row.recipeId] : undefined;
+                            const isLoadingDetail =
+                              row.recipeId > 0 && Boolean(loadingRecipeIds[row.recipeId]);
+                            return (
+                            <div className="space-y-3 border-t border-[#2d2f36]/40 bg-[#141517]/85 px-4 py-3 pl-10">
+                              {/* Materials Required (cached from Blizzard Recipe API) */}
+                              {row.recipeId > 0 && (
+                                <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3 py-2">
+                                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
+                                      Materials Required
+                                    </span>
+                                    {detail?.craftedItemId && (
+                                      <a
+                                        href={`https://www.wowhead.com/forever/item=${detail.craftedItemId}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-[10px] font-semibold text-[#8ea1e1] hover:text-white hover:underline"
+                                      >
+                                        View item on Wowhead ↗
+                                      </a>
+                                    )}
+                                  </div>
+                                  {isLoadingDetail ? (
+                                    <div className="text-[11px] text-[#7c828d]">
+                                      Loading reagents...
+                                    </div>
+                                  ) : detail && detail.reagents.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {detail.reagents.map((r) =>
+                                        r.itemId ? (
+                                          <a
+                                            key={`${row.recipeId}-${r.itemId}-${r.name}`}
+                                            href={`https://www.wowhead.com/forever/item=${r.itemId}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-md border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-[11px] text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
+                                          >
+                                            <span className="font-bold tabular-nums text-amber-300">
+                                              {r.quantity}×
+                                            </span>
+                                            <span>{r.name}</span>
+                                          </a>
+                                        ) : (
+                                          <span
+                                            key={`${row.recipeId}-${r.name}`}
+                                            className="inline-flex items-center gap-1 rounded-md border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-[11px] text-[#dbdee1]"
+                                          >
+                                            <span className="font-bold tabular-nums text-amber-300">
+                                              {r.quantity}×
+                                            </span>
+                                            <span>{r.name}</span>
+                                          </span>
+                                        ),
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="text-[11px] text-[#7c828d]">
+                                      No reagent data returned by Blizzard API.
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              <div>
                               <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
                                 Who can craft {row.recipeName}
                               </div>
@@ -1402,8 +1496,10 @@ export function GuildRecipesPanel({
                                   );
                                 })}
                               </div>
+                              </div>
                             </div>
-                          )}
+                            );
+                          })()}
                         </div>
                       );
                     })}
@@ -1800,6 +1896,38 @@ export function GuildRecipesPanel({
                     : 'guild crafters know'}{' '}
                   this pattern.
                 </p>
+                {requestModalRecipe.recipeId > 0 && (() => {
+                  const detail = recipeDetails[requestModalRecipe.recipeId];
+                  const loading = Boolean(loadingRecipeIds[requestModalRecipe.recipeId]);
+                  if (loading) {
+                    return (
+                      <div className="mt-2 border-t border-[#2d2f36]/70 pt-2 text-[11px] text-[#7c828d]">
+                        Loading material requirements...
+                      </div>
+                    );
+                  }
+                  if (!detail || detail.reagents.length === 0) return null;
+                  return (
+                    <div className="mt-2 space-y-1 border-t border-[#2d2f36]/70 pt-2">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
+                        Materials Required
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {detail.reagents.map((r) => (
+                          <span
+                            key={`modal-${r.itemId ?? r.name}-${r.name}`}
+                            className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-1.5 py-0.5 text-[10.5px] text-[#dbdee1]"
+                          >
+                            <span className="font-bold tabular-nums text-amber-300">
+                              {r.quantity}×
+                            </span>
+                            <span>{r.name}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {!bnetStatus?.linked ? (

@@ -101,3 +101,58 @@ export async function invokeSyncGuildProfessions(params: {
   }
   return data as { professions_synced: number; characters_checked: number };
 }
+
+export interface RecipeReagent {
+  itemId: number | null;
+  name: string;
+  quantity: number;
+}
+
+export interface RecipeDetail {
+  recipeId: number;
+  namespace: string;
+  name: string;
+  craftedItemId: number | null;
+  craftedItemName: string | null;
+  craftedQuantity: number | null;
+  description: string | null;
+  reagents: RecipeReagent[];
+  fetchedAt: string;
+}
+
+const recipeDetailMemCache = new Map<number, RecipeDetail | null>();
+const recipeDetailInFlight = new Map<number, Promise<RecipeDetail | null>>();
+
+export async function fetchRecipeDetail(recipeId: number): Promise<RecipeDetail | null> {
+  if (!Number.isInteger(recipeId) || recipeId <= 0) return null;
+  if (recipeDetailMemCache.has(recipeId)) {
+    return recipeDetailMemCache.get(recipeId) ?? null;
+  }
+  const existing = recipeDetailInFlight.get(recipeId);
+  if (existing) return existing;
+
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  const promise = (async (): Promise<RecipeDetail | null> => {
+    try {
+      const { data, error } = await client.functions.invoke('bnet-recipe-detail', {
+        body: { recipe_id: recipeId, region: 'us' },
+      });
+      if (error || !data || typeof data !== 'object' || !('detail' in data)) {
+        recipeDetailMemCache.set(recipeId, null);
+        return null;
+      }
+      const detail = (data as { detail: RecipeDetail }).detail;
+      recipeDetailMemCache.set(recipeId, detail);
+      return detail;
+    } catch {
+      return null;
+    } finally {
+      recipeDetailInFlight.delete(recipeId);
+    }
+  })();
+
+  recipeDetailInFlight.set(recipeId, promise);
+  return promise;
+}

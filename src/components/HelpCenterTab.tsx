@@ -166,7 +166,7 @@ const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
       'Promoted guild professions, known recipes, and the craft request queue out of Guild Roster into its own top-level Crafting tab.',
     highlights: [
       'Left sidebar lets you switch professions with one click.',
-      'Hover recipes and loot items for live Wowhead item tooltips.',
+      'Expand or request any recipe to view exact material requirements and live Wowhead links.',
       'Request Craft can selectively @mention matched Discord crafters from Raid-Helper signups.',
     ],
     icon: Hammer,
@@ -285,7 +285,7 @@ const RAIDER_FAQS: FaqEntry[] = [
     question: 'Can I inspect other players’ professions, gear, and item tooltips?',
     answer: [
       'Yes! Click almost any character name across Overview, Guild Roster, Soft-Res, Crafting, or Logs to open the standardized Character Profile modal with their portrait, BLP, counted loot, professions, and known recipes.',
-      'Hovering over recipe and loot item names displays live Wowhead item tooltips.',
+      'Expanding or requesting a recipe loads its exact material requirements and links to live Wowhead tooltips.',
     ],
   },
 ];
