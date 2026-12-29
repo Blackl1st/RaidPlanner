@@ -20,6 +20,7 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
+  Scale,
   ScrollText,
   Send,
   ShieldAlert,
@@ -48,6 +49,7 @@ import { RaidHelperModal } from './components/RaidHelperModal';
 import { RaidHistoryModal } from './components/RaidHistoryModal';
 import { RosterOverviewTab } from './components/RosterOverviewTab';
 import { RosterSidebar } from './components/RosterSidebar';
+import { SplitFairnessPanel } from './components/SplitFairnessPanel';
 import { isFlexActive, RAID_SIZE_META } from './data/wowForever';
 import {
   cacheBnetProviderToken,
@@ -344,6 +346,7 @@ function GuildPlannerWorkspace({
   const [activePresetId, setActivePresetId] = useState<string>(initial.activePresetId);
   const [history, setHistory] = useState<RaidHistoryEntry[]>(initial.history ?? []);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showSplitFairness, setShowSplitFairness] = useState(false);
 
   const activePreset = useMemo(
     () => presets.find((p) => p.id === activePresetId) ?? presets[0],
@@ -3004,6 +3007,20 @@ function GuildPlannerWorkspace({
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => setShowSplitFairness((v) => !v)}
+                title="Toggle 10m Split A/B Rotation & Bench Fairness Tracker"
+                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  showSplitFairness
+                    ? 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb] hover:bg-[#5865f2]/25'
+                    : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:bg-[#25272d] hover:text-[#dbdee1]'
+                }`}
+              >
+                <Scale size={13} />
+                <span className="hidden sm:inline">Split Fairness</span>
+              </button>
+
               {canEdit && isSupabaseConfigured && (
                 <button
                   type="button"
@@ -3405,6 +3422,18 @@ function GuildPlannerWorkspace({
                   }
                   onDragEnd={() => setDraggingPayload(null)}
                 />
+
+                {showSplitFairness && (
+                  <SplitFairnessPanel
+                    raiders={raiders}
+                    history={history}
+                    activeRaidSize={raidSize}
+                    assignedRaiderIds={new Set(assignedRaiderToRaidName.keys())}
+                    benchedNowIds={benchIdSet}
+                    onClose={() => setShowSplitFairness(false)}
+                    onOpenHistory={() => setShowHistoryModal(true)}
+                  />
+                )}
 
                 <div
                   className={`grid gap-4 ${
