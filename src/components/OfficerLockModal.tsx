@@ -161,6 +161,8 @@ const COMPANION_RELEASES_URL =
   'https://github.com/Blackl1st/RaidPlanner/releases';
 const ADDON_DOWNLOAD_URL =
   'https://github.com/Blackl1st/RaidPlanner/releases/latest/download/RaidPlannerSync.zip';
+const DISCORD_BOT_INVITE_URL =
+  'https://discord.com/oauth2/authorize?client_id=1587495371079159902&permissions=19456&scope=bot';
 
 const ALL_RANKS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -1934,15 +1936,26 @@ export function OfficerLockModal({
                               Posts Claim / Mark Done / Reopen buttons via the RaidPlanner bot (Cancel stays web-only). Replaces the plain webhook above when set.
                             </p>
                           </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                              guildCraftDiscordChannelId
-                                ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                                : 'bg-[#25272d] text-[#949ba4]'
-                            }`}
-                          >
-                            {guildCraftDiscordChannelId ? 'Active' : 'Optional'}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <a
+                              href={DISCORD_BOT_INVITE_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded border border-[#5865f2]/45 bg-[#5865f2]/15 px-2 py-0.5 text-[10px] font-semibold text-[#c9cdfb] hover:bg-[#5865f2]/25 hover:text-white"
+                            >
+                              Invite Bot
+                              <ExternalLink size={10} />
+                            </a>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                guildCraftDiscordChannelId
+                                  ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                                  : 'bg-[#25272d] text-[#949ba4]'
+                              }`}
+                            >
+                              {guildCraftDiscordChannelId ? 'Active' : 'Optional'}
+                            </span>
+                          </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <input
