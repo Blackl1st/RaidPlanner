@@ -31,6 +31,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminSupportModal } from './components/AdminSupportModal';
 import { BenchPanel } from './components/BenchPanel';
+import { GuildAuditLogModal } from './components/GuildAuditLogModal';
 import { GuildEmblem } from './components/GuildEmblem';
 import { GuildSelectorLanding } from './components/GuildSelectorLanding';
 import { LogsPanel } from './components/LogsPanel';
@@ -370,7 +371,7 @@ function GuildPlannerWorkspace({
     ) {
       return 'loot';
     }
-    if (tab === 'roster' || tab === 'attendance' || tab === 'recipes') return 'roster';
+    if (tab === 'roster' || tab === 'attendance' || tab === 'recipes' || tab === 'audit') return 'roster';
     if (tab === 'draft') return 'draft';
     if (tab === 'logs') return 'logs';
     return 'overview';
@@ -391,7 +392,7 @@ function GuildPlannerWorkspace({
       url.searchParams.set('tab', 'draft');
       url.searchParams.delete('week');
     } else if (activeTab === 'roster') {
-      if (currentTab !== 'attendance' && currentTab !== 'recipes') {
+      if (currentTab !== 'attendance' && currentTab !== 'recipes' && currentTab !== 'audit') {
         url.searchParams.set('tab', 'roster');
       }
       url.searchParams.delete('week');
@@ -430,6 +431,7 @@ function GuildPlannerWorkspace({
   const moreDraftMenuRef = useRef<HTMLDivElement | null>(null);
   const [isSiteAdmin, setIsSiteAdmin] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showGuildAuditLog, setShowGuildAuditLog] = useState(false);
   const [showTourModal, setShowTourModal] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const sp = new URLSearchParams(window.location.search);
@@ -2552,6 +2554,18 @@ function GuildPlannerWorkspace({
               </button>
             )}
 
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setShowGuildAuditLog(true)}
+                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
+                title="View Officer Audit Log"
+              >
+                <History size={13} className="text-purple-400" />
+                <span className="hidden sm:inline">Audit Log</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowTourModal(true)}
@@ -3099,6 +3113,7 @@ function GuildPlannerWorkspace({
             readOnly={!canEdit}
             bnetRankLabels={guildProfile.bnetRankLabels}
             bnetAccountGroups={bnetAccountGroups}
+            bnetStatus={bnetStatus}
             onAddRaider={handleAddRaider}
             onAddBulkRaiders={handleAddBulkRaiders}
             onUpdateRaider={handleUpdateRaider}
@@ -3429,6 +3444,16 @@ function GuildPlannerWorkspace({
         <AdminSupportModal
           isOpen={showAdminModal}
           onClose={() => setShowAdminModal(false)}
+        />
+      )}
+
+      {canEdit && (
+        <GuildAuditLogModal
+          isOpen={showGuildAuditLog}
+          guildId={guildProfile.id}
+          guildName={guildProfile.name}
+          officerPasscode={officerPasscode}
+          onClose={() => setShowGuildAuditLog(false)}
         />
       )}
 

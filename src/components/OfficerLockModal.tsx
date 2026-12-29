@@ -19,7 +19,11 @@ import {
   Webhook,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  rpcHasCraftDiscordWebhook,
+  rpcSetCraftDiscordWebhook,
+} from '../lib/communityApi';
 import {
   getGuildShareUrl,
   invokeFetchDiscordGuildIcon,
@@ -233,6 +237,40 @@ export function OfficerLockModal({
   const [webhookInput, setWebhookInput] = useState('');
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
+
+  // Craft Requests Discord webhook state
+  const [craftWebhookInput, setCraftWebhookInput] = useState('');
+  const [savingCraftWebhook, setSavingCraftWebhook] = useState(false);
+  const [craftWebhookStatus, setCraftWebhookStatus] = useState<{
+    guildId: string;
+    configured: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !isUnlocked || activeTab !== 'integrations' || !guildId) {
+      return;
+    }
+    let cancelled = false;
+    rpcHasCraftDiscordWebhook(guildId)
+      .then((configured) => {
+        if (!cancelled) {
+          setCraftWebhookStatus({ guildId, configured });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCraftWebhookStatus({ guildId, configured: false });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, guildId, isOpen, isUnlocked]);
+
+  const hasCraftDiscordWebhook =
+    craftWebhookStatus?.guildId === guildId
+      ? craftWebhookStatus.configured
+      : null;
 
   // Raid-Helper API key & auto-event sync state
   const [raidHelperKeyInput, setRaidHelperKeyInput] = useState('');
@@ -1474,6 +1512,114 @@ export function OfficerLockModal({
                         >
                           <Send size={12} />
                           {testingWebhook ? 'Sending...' : 'Send Test Embed'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Craft Requests Discord Webhook */}
+                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Webhook size={14} className="text-amber-400" />
+                        <span className="font-semibold text-[#f2f3f5]">
+                          Craft Requests Discord Webhook
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          hasCraftDiscordWebhook
+                            ? 'bg-[#23a559]/15 text-[#6ee7a0]'
+                            : 'bg-[#313338] text-[#949ba4]'
+                        }`}
+                      >
+                        {hasCraftDiscordWebhook === null
+                          ? 'Checking...'
+                          : hasCraftDiscordWebhook
+                            ? 'Configured'
+                            : 'Not set'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#949ba4]">
+                      Optional separate channel webhook for guild craft request notifications. Stored privately on the server.
+                    </p>
+                    <input
+                      type="password"
+                      value={craftWebhookInput}
+                      onChange={(e) => setCraftWebhookInput(e.target.value)}
+                      placeholder={
+                        hasCraftDiscordWebhook
+                          ? 'Paste new URL to replace'
+                          : 'https://discord.com/api/webhooks/...'
+                      }
+                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingCraftWebhook || !craftWebhookInput.trim()}
+                        onClick={async () => {
+                          setAuthError(null);
+                          setStatusMessage(null);
+                          setSavingCraftWebhook(true);
+                          try {
+                            const saved = await rpcSetCraftDiscordWebhook(
+                              guildId,
+                              officerPasscode ?? '',
+                              craftWebhookInput.trim(),
+                            );
+                            setCraftWebhookInput('');
+                            setCraftWebhookStatus({ guildId, configured: saved });
+                            setStatusMessage(
+                              saved
+                                ? 'Craft Requests Discord webhook saved privately.'
+                                : 'Craft Requests Discord webhook cleared.',
+                            );
+                          } catch (err) {
+                            setAuthError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to save craft Discord webhook.',
+                            );
+                          } finally {
+                            setSavingCraftWebhook(false);
+                          }
+                        }}
+                        className="rounded bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
+                      >
+                        {savingCraftWebhook ? 'Saving...' : 'Save Craft Webhook'}
+                      </button>
+
+                      {hasCraftDiscordWebhook && (
+                        <button
+                          type="button"
+                          disabled={savingCraftWebhook}
+                          onClick={async () => {
+                            setAuthError(null);
+                            setStatusMessage(null);
+                            setSavingCraftWebhook(true);
+                            try {
+                              await rpcSetCraftDiscordWebhook(
+                                guildId,
+                                officerPasscode ?? '',
+                                '',
+                              );
+                              setCraftWebhookInput('');
+                              setCraftWebhookStatus({ guildId, configured: false });
+                              setStatusMessage('Craft Requests Discord webhook cleared.');
+                            } catch (err) {
+                              setAuthError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to clear craft Discord webhook.',
+                              );
+                            } finally {
+                              setSavingCraftWebhook(false);
+                            }
+                          }}
+                          className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                        >
+                          Clear
                         </button>
                       )}
                     </div>

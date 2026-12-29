@@ -205,6 +205,7 @@ export function NativeSoftResPanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [reservesViewMode, setReservesViewMode] = useState<'list' | 'boss'>('list');
   const [copiedGargul, setCopiedGargul] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [lockAtInput, setLockAtInput] = useState('');
@@ -301,6 +302,74 @@ export function NativeSoftResPanel({
 
   const reserves = useMemo(() => reservesResponse?.reserves ?? [], [reservesResponse]);
   const reservesHidden = Boolean(reservesResponse?.hidden && !canEdit);
+  const showByBoss = canEdit && !reservesHidden && reservesViewMode === 'boss';
+
+  const reservesByBoss = useMemo(() => {
+    const bossMap = new Map<
+      string,
+      {
+        bossName: string;
+        totalReserves: number;
+        itemsMap: Map<
+          string,
+          {
+            itemId: number;
+            itemName: string;
+            picks: Array<{
+              reserve: NativeSoftReserve;
+              blp: number;
+              classColor: string;
+            }>;
+          }
+        >;
+      }
+    >();
+
+    for (const r of reserves) {
+      const bossName = r.bossName?.trim() || 'Unknown Boss';
+      let bossEntry = bossMap.get(bossName);
+      if (!bossEntry) {
+        bossEntry = { bossName, totalReserves: 0, itemsMap: new Map() };
+        bossMap.set(bossName, bossEntry);
+      }
+      bossEntry.totalReserves += 1;
+
+      const itemKey = r.itemName.trim().toLowerCase();
+      let itemEntry = bossEntry.itemsMap.get(itemKey);
+      if (!itemEntry) {
+        itemEntry = { itemId: r.itemId, itemName: r.itemName, picks: [] };
+        bossEntry.itemsMap.set(itemKey, itemEntry);
+      }
+      const cls = WOW_CLASSES[r.classId];
+      const blp = blpByCharId.get(r.bnetCharacterId)?.bonusRoll ?? r.bonusRoll ?? 0;
+      itemEntry.picks.push({
+        reserve: r,
+        blp,
+        classColor: cls?.color ?? '#f2f3f5',
+      });
+    }
+
+    return Array.from(bossMap.values())
+      .sort((a, b) => a.bossName.localeCompare(b.bossName))
+      .map((boss) => ({
+        bossName: boss.bossName,
+        totalReserves: boss.totalReserves,
+        items: Array.from(boss.itemsMap.values())
+          .map((item) => ({
+            ...item,
+            picks: [...item.picks].sort(
+              (a, b) =>
+                b.blp - a.blp ||
+                a.reserve.characterName.localeCompare(b.reserve.characterName),
+            ),
+          }))
+          .sort(
+            (a, b) =>
+              b.picks.length - a.picks.length ||
+              a.itemName.localeCompare(b.itemName),
+          ),
+      }));
+  }, [blpByCharId, reserves]);
 
   const myWeekReserves = useMemo(() => {
     if (!activeChar) return [];
@@ -1645,17 +1714,45 @@ export function NativeSoftResPanel({
 
             {/* Submitted Reserves Summary */}
             <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 lg:col-span-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
                   {reservesHidden
                     ? 'Your Reserves (Others Hidden)'
                     : `Submitted Reserves (${reserves.length})`}
                 </h3>
-                {reservesResponse && reservesHidden && (
-                  <span className="text-[11px] text-[#949ba4]">
-                    {reservesResponse.total_count} total guild picks
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {reservesResponse && reservesHidden && (
+                    <span className="text-[11px] text-[#949ba4]">
+                      {reservesResponse.total_count} total guild picks
+                    </span>
+                  )}
+                  {canEdit && !reservesHidden && (
+                    <div className="inline-flex rounded-md border border-[#3f4147] bg-[#1e1f22] p-0.5 text-[10px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setReservesViewMode('list')}
+                        className={`rounded px-2 py-0.5 transition-colors ${
+                          reservesViewMode === 'list'
+                            ? 'bg-[#5865f2] text-white'
+                            : 'text-[#949ba4] hover:text-white'
+                        }`}
+                      >
+                        List
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReservesViewMode('boss')}
+                        className={`rounded px-2 py-0.5 transition-colors ${
+                          reservesViewMode === 'boss'
+                            ? 'bg-[#5865f2] text-white'
+                            : 'text-[#949ba4] hover:text-white'
+                        }`}
+                      >
+                        By Boss
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {reservesHidden && (
@@ -1666,6 +1763,97 @@ export function NativeSoftResPanel({
                 </div>
               )}
 
+              {showByBoss ? (
+                <div className="max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
+                  {reservesByBoss.map((boss) => (
+                    <div
+                      key={boss.bossName}
+                      className="overflow-hidden rounded-lg border border-[#3f4147]/80 bg-[#1e1f22]/75"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-[#3f4147]/60 bg-[#232428] px-2.5 py-1.5">
+                        <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#dbdee1]">
+                          {boss.bossName}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-[#313338] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#b5bac1]">
+                          {boss.totalReserves} SR
+                        </span>
+                      </div>
+
+                      <div className="divide-y divide-[#3f4147]/45">
+                        {boss.items.map((item) => {
+                          const contested = item.picks.length >= 2;
+                          return (
+                            <div
+                              key={`${boss.bossName}-${item.itemName}`}
+                              className="space-y-1.5 px-2.5 py-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <a
+                                  href={`https://www.wowhead.com/forever/item=${item.itemId}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="min-w-0 truncate text-xs font-semibold text-[#c084fc] hover:underline"
+                                >
+                                  {item.itemName}
+                                </a>
+                                <span
+                                  className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                                    contested
+                                      ? 'border-amber-500/45 bg-amber-500/20 text-amber-200'
+                                      : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1]'
+                                  }`}
+                                >
+                                  {item.picks.length} SR
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap gap-1">
+                                {item.picks.map((pick) => (
+                                  <span
+                                    key={pick.reserve.id}
+                                    className="group inline-flex items-center gap-1 rounded border border-[#3f4147]/80 bg-[#2b2d31] py-0.5 pl-2 pr-1 text-[11px]"
+                                    title={pick.reserve.note ?? undefined}
+                                  >
+                                    <span
+                                      className="font-semibold"
+                                      style={{ color: pick.classColor }}
+                                    >
+                                      {pick.reserve.characterName}
+                                    </span>
+                                    <span
+                                      className={`rounded px-1 py-0.25 text-[9px] font-bold tabular-nums ${
+                                        pick.blp > 0
+                                          ? 'bg-purple-500/25 text-purple-200'
+                                          : 'bg-[#1e1f22] text-[#7c828d]'
+                                      }`}
+                                    >
+                                      +{pick.blp}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => void onOfficerDeleteReserve(pick.reserve.id)}
+                                      className="rounded p-0.5 text-[#949ba4] opacity-0 transition-opacity hover:bg-[#383a40] hover:text-[#fda4af] focus:opacity-100 group-hover:opacity-100"
+                                      title={`Remove ${pick.reserve.characterName}'s reserve`}
+                                      aria-label={`Remove ${pick.reserve.characterName}'s reserve`}
+                                    >
+                                      <X size={10} />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {reservesByBoss.length === 0 && (
+                    <p className="py-8 text-center text-xs text-[#949ba4]">
+                      No soft reserves submitted for this week yet.
+                    </p>
+                  )}
+                </div>
+              ) : (
               <div className="max-h-[480px] space-y-1.5 overflow-y-auto pr-1">
                 {reserves.map((r) => {
                   const cls = WOW_CLASSES[r.classId];
@@ -1735,6 +1923,7 @@ export function NativeSoftResPanel({
                   </p>
                 )}
               </div>
+              )}
 
               {!reservesHidden && reserves.length > 0 && (
                 <button

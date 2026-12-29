@@ -1,17 +1,34 @@
 import {
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   Hammer,
+  Inbox,
   RefreshCw,
+  RotateCcw,
   Search,
+  Sparkles,
   UserRound,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { WOW_CLASSES } from '../data/wowForever';
+import {
+  rpcSubmitCraftRequest,
+  rpcUpdateCraftRequestStatus,
+} from '../lib/communityApi';
 import { getProfessionShortName } from '../lib/professionsApi';
-import type { CharacterProfession, Raider, WowClassId } from '../types';
+import type {
+  BnetGuildStatus,
+  CharacterProfession,
+  CraftRequest,
+  CraftRequestStatus,
+  Raider,
+  WowClassId,
+} from '../types';
 
 export interface GuildRecipesPanelProps {
   professions: CharacterProfession[];
@@ -22,9 +39,15 @@ export interface GuildRecipesPanelProps {
   syncError: string | null;
   onSyncProfessions: () => void;
   onSelectRaider?: (raider: Raider) => void;
+  craftRequests?: CraftRequest[];
+  bnetStatus?: BnetGuildStatus | null;
+  guildId?: string;
+  officerPasscode?: string;
+  onCraftRequestsUpdated?: () => Promise<void> | void;
 }
 
-type ViewMode = 'recipe' | 'crafter';
+type ViewMode = 'recipe' | 'crafter' | 'queue';
+type QueueFilter = 'active' | CraftRequestStatus;
 
 const MAX_RECIPES_DISPLAYED = 180;
 
@@ -140,6 +163,45 @@ function getClassColor(classId: WowClassId | null | undefined): string {
   return WOW_CLASSES[classId]?.color ?? '#dbdee1';
 }
 
+function formatShortTimestamp(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return '';
+  return new Date(ms).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function getRequestStatusMeta(status: CraftRequestStatus): {
+  label: string;
+  className: string;
+} {
+  switch (status) {
+    case 'open':
+      return {
+        label: 'Open',
+        className: 'border-[#5865f2]/40 bg-[#5865f2]/15 text-[#c9cdfb]',
+      };
+    case 'claimed':
+      return {
+        label: 'Claimed',
+        className: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+      };
+    case 'completed':
+      return {
+        label: 'Completed',
+        className: 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]',
+      };
+    case 'cancelled':
+      return {
+        label: 'Cancelled',
+        className: 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]',
+      };
+  }
+}
+
 interface SidebarProfessionItem {
   name: string;
   isPrimary: boolean;
@@ -196,6 +258,11 @@ export function GuildRecipesPanel({
   syncError,
   onSyncProfessions,
   onSelectRaider,
+  craftRequests = [],
+  bnetStatus = null,
+  guildId,
+  officerPasscode = '',
+  onCraftRequestsUpdated,
 }: GuildRecipesPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('recipe');
@@ -203,7 +270,167 @@ export function GuildRecipesPanel({
   const [expandedRecipeKey, setExpandedRecipeKey] = useState<string | null>(null);
   const [expandedCrafterKey, setExpandedCrafterKey] = useState<string | null>(null);
 
+  // Craft request modal state
+  const [requestModalRecipe, setRequestModalRecipe] =
+    useState<AggregatedRecipeRow | null>(null);
+  const [reqMatsReady, setReqMatsReady] = useState(true);
+  const [reqNote, setReqNote] = useState('');
+  const [reqCharId, setReqCharId] = useState<string>('');
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [reqError, setReqError] = useState<string | null>(null);
+
+  // Craft queue state
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>('active');
+  const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
+  const [queueMessage, setQueueMessage] = useState<string | null>(null);
+  const [queueError, setQueueError] = useState<string | null>(null);
+
   const lastSyncedLabel = useMemo(() => formatLastSynced(professions), [professions]);
+
+  const activeRequestCount = useMemo(
+    () =>
+      craftRequests.filter(
+        (r) => r.status === 'open' || r.status === 'claimed',
+      ).length,
+    [craftRequests],
+  );
+
+  const queueCounts = useMemo(() => {
+    const counts = {
+      active: 0,
+      open: 0,
+      claimed: 0,
+      completed: 0,
+      cancelled: 0,
+    };
+    for (const r of craftRequests) {
+      counts[r.status] += 1;
+      if (r.status === 'open' || r.status === 'claimed') {
+        counts.active += 1;
+      }
+    }
+    return counts;
+  }, [craftRequests]);
+
+  const filteredQueueRequests = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return craftRequests.filter((r) => {
+      if (queueFilter === 'active') {
+        if (r.status !== 'open' && r.status !== 'claimed') return false;
+      } else if (r.status !== queueFilter) {
+        return false;
+      }
+      if (
+        selectedProfession !== 'all' &&
+        r.professionName.toLowerCase() !== selectedProfession.toLowerCase()
+      ) {
+        return false;
+      }
+      if (q) {
+        return (
+          r.recipeName.toLowerCase().includes(q) ||
+          r.professionName.toLowerCase().includes(q) ||
+          r.requesterName.toLowerCase().includes(q) ||
+          (r.note?.toLowerCase().includes(q) ?? false) ||
+          (r.claimedByName?.toLowerCase().includes(q) ?? false)
+        );
+      }
+      return true;
+    });
+  }, [craftRequests, queueFilter, searchQuery, selectedProfession]);
+
+  const bnetChars = bnetStatus?.matching_characters ?? [];
+  const defaultBnetChar = bnetChars[0] ?? null;
+
+  const openRequestModal = (row: AggregatedRecipeRow) => {
+    setRequestModalRecipe(row);
+    setReqMatsReady(true);
+    setReqNote('');
+    setReqError(null);
+    setReqCharId(
+      defaultBnetChar ? String(defaultBnetChar.bnet_character_id) : '',
+    );
+  };
+
+  const closeRequestModal = () => {
+    if (reqSubmitting) return;
+    setRequestModalRecipe(null);
+    setReqError(null);
+  };
+
+  const handleSubmitCraftRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!guildId || !requestModalRecipe || !bnetStatus?.linked) return;
+
+    const chosenChar =
+      bnetChars.find((c) => String(c.bnet_character_id) === reqCharId) ??
+      defaultBnetChar;
+
+    setReqSubmitting(true);
+    setReqError(null);
+    setQueueMessage(null);
+    setQueueError(null);
+
+    try {
+      await rpcSubmitCraftRequest({
+        guildId,
+        recipeId:
+          requestModalRecipe.recipeId > 0
+            ? requestModalRecipe.recipeId
+            : null,
+        recipeName: requestModalRecipe.recipeName,
+        professionName: requestModalRecipe.professionName,
+        matsReady: reqMatsReady,
+        note: reqNote.trim() || undefined,
+        requesterBnetCharId: chosenChar?.bnet_character_id ?? null,
+        requesterName:
+          chosenChar?.display_name ?? bnetStatus.battletag ?? undefined,
+      });
+      await onCraftRequestsUpdated?.();
+      setQueueMessage(
+        `Craft request submitted for ${requestModalRecipe.recipeName}.`,
+      );
+      setRequestModalRecipe(null);
+      setReqNote('');
+    } catch (err) {
+      setReqError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to submit craft request.',
+      );
+    } finally {
+      setReqSubmitting(false);
+    }
+  };
+
+  const handleUpdateRequestStatus = async (
+    request: CraftRequest,
+    status: CraftRequestStatus,
+  ) => {
+    if (!guildId) return;
+    setQueueBusyId(request.id);
+    setQueueError(null);
+    setQueueMessage(null);
+    try {
+      await rpcUpdateCraftRequestStatus({
+        guildId,
+        passcode: officerPasscode,
+        requestId: request.id,
+        status,
+        actorName:
+          defaultBnetChar?.display_name ?? bnetStatus?.battletag ?? undefined,
+      });
+      await onCraftRequestsUpdated?.();
+    } catch (err) {
+      setQueueError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to update craft request status.',
+      );
+    } finally {
+      setQueueBusyId(null);
+    }
+  };
 
   const raiderLookup = useMemo(() => {
     const byBnetId = new Map<number, Raider>();
@@ -451,7 +678,7 @@ export function GuildRecipesPanel({
     setExpandedCrafterKey(null);
   };
 
-  if (professions.length === 0) {
+  if (professions.length === 0 && craftRequests.length === 0) {
     return (
       <div className="space-y-3">
         {syncMessage && (
@@ -499,6 +726,32 @@ export function GuildRecipesPanel({
       {syncError && (
         <div className="rounded-lg border border-[#f23f42]/40 bg-[#f23f42]/10 px-3 py-2 text-xs text-[#fda4af]">
           {syncError}
+        </div>
+      )}
+      {queueMessage && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#23a559]/40 bg-[#23a559]/10 px-3 py-2 text-xs text-[#6ee7a0]">
+          <span>{queueMessage}</span>
+          <button
+            type="button"
+            onClick={() => setQueueMessage(null)}
+            aria-label="Dismiss notification"
+            className="rounded p-0.5 text-[#6ee7a0]/80 hover:text-white"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+      {queueError && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#f23f42]/40 bg-[#f23f42]/10 px-3 py-2 text-xs text-[#fda4af]">
+          <span>{queueError}</span>
+          <button
+            type="button"
+            onClick={() => setQueueError(null)}
+            aria-label="Dismiss error"
+            className="rounded p-0.5 text-[#fda4af]/80 hover:text-white"
+          >
+            <X size={12} />
+          </button>
         </div>
       )}
 
@@ -631,7 +884,9 @@ export function GuildRecipesPanel({
               <span className="shrink-0 rounded-full border border-[#3f4147] bg-[#1e1f22] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
                 {viewMode === 'recipe'
                   ? `${recipeRows.length} recipes`
-                  : `${crafterRows.length} crafters`}
+                  : viewMode === 'crafter'
+                    ? `${crafterRows.length} crafters`
+                    : `${filteredQueueRequests.length} requests`}
               </span>
             </div>
 
@@ -685,6 +940,29 @@ export function GuildRecipesPanel({
                   <Users size={11} />
                   By Crafter
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('queue')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors ${
+                    viewMode === 'queue'
+                      ? 'bg-amber-500/90 text-[#1e1f22]'
+                      : 'text-[#949ba4] hover:text-white'
+                  }`}
+                >
+                  <Inbox size={11} />
+                  <span>Craft Queue</span>
+                  {activeRequestCount > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0 text-[10px] font-bold tabular-nums leading-4 ${
+                        viewMode === 'queue'
+                          ? 'bg-[#1e1f22]/25 text-[#1e1f22]'
+                          : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {activeRequestCount}
+                    </span>
+                  )}
+                </button>
               </div>
 
               {canEdit && (
@@ -724,18 +1002,20 @@ export function GuildRecipesPanel({
 
                       return (
                         <div key={row.key}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedRecipeKey(isExpanded ? null : row.key)
-                            }
-                            className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
+                          <div
+                            className={`flex w-full items-center justify-between gap-2 px-4 py-2 transition-colors ${
                               isExpanded
                                 ? 'bg-[#313338]'
                                 : 'hover:bg-[#313338]/70'
                             }`}
                           >
-                            <div className="flex min-w-0 items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedRecipeKey(isExpanded ? null : row.key)
+                              }
+                              className="flex min-w-0 flex-1 items-center gap-2.5 py-0.5 text-left"
+                            >
                               {isExpanded ? (
                                 <ChevronDown
                                   size={14}
@@ -757,15 +1037,34 @@ export function GuildRecipesPanel({
                                   {getProfessionShortName(row.professionName)}
                                 </span>
                               )}
-                            </div>
+                            </button>
 
                             <div className="flex shrink-0 items-center gap-2">
-                              <span className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1]">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openRequestModal(row);
+                                }}
+                                disabled={!guildId}
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-500/45 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 transition-colors hover:border-amber-400/70 hover:bg-amber-500/20 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
+                                title={`Request ${row.recipeName} from guild crafters`}
+                              >
+                                <Sparkles size={10} />
+                                Request Craft
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedRecipeKey(isExpanded ? null : row.key)
+                                }
+                                className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1] hover:border-[#5865f2]/60"
+                              >
                                 {crafterCount}{' '}
                                 {crafterCount === 1 ? 'crafter' : 'crafters'}
-                              </span>
+                              </button>
                             </div>
-                          </button>
+                          </div>
 
                           {isExpanded && (
                             <div className="border-t border-[#3f4147]/40 bg-[#1e1f22]/85 px-4 py-3 pl-10">
@@ -860,7 +1159,7 @@ export function GuildRecipesPanel({
                 </>
               )}
             </div>
-          ) : (
+          ) : viewMode === 'crafter' ? (
             /* BY CRAFTER VIEW — clean accordion cards with aligned 2-col recipe list */
             <div className="space-y-2">
               {crafterRows.length === 0 ? (
@@ -999,9 +1298,334 @@ export function GuildRecipesPanel({
                 })
               )}
             </div>
+          ) : (
+            /* CRAFT QUEUE VIEW */
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'active', label: 'Active', count: queueCounts.active },
+                      { id: 'open', label: 'Open', count: queueCounts.open },
+                      { id: 'claimed', label: 'Claimed', count: queueCounts.claimed },
+                      { id: 'completed', label: 'Completed', count: queueCounts.completed },
+                      { id: 'cancelled', label: 'Cancelled', count: queueCounts.cancelled },
+                    ] as Array<{ id: QueueFilter; label: string; count: number }>
+                  ).map((pill) => {
+                    const active = queueFilter === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setQueueFilter(pill.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
+                            : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
+                        }`}
+                      >
+                        <span>{pill.label}</span>
+                        <span className="rounded-full bg-black/25 px-1.5 text-[10px] tabular-nums">
+                          {pill.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {onCraftRequestsUpdated && (
+                  <button
+                    type="button"
+                    onClick={() => void onCraftRequestsUpdated()}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
+                  >
+                    <RefreshCw size={11} />
+                    Refresh
+                  </button>
+                )}
+              </div>
+
+              {filteredQueueRequests.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center">
+                  <Inbox size={26} className="mx-auto mb-2 text-[#7c828d]" />
+                  <p className="text-sm font-semibold text-[#f2f3f5]">
+                    No {queueFilter === 'active' ? 'active' : queueFilter} craft requests
+                  </p>
+                  <p className="mx-auto mt-1 max-w-md text-xs text-[#949ba4]">
+                    Switch to By Recipe and click Request Craft on any pattern to add it to the queue.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredQueueRequests.map((req) => {
+                    const theme = getProfessionTheme(req.professionName);
+                    const statusMeta = getRequestStatusMeta(req.status);
+                    const isBusy = queueBusyId === req.id;
+
+                    return (
+                      <div
+                        key={req.id}
+                        className="rounded-xl border border-[#3f4147] bg-[#2b2d31] p-3.5 transition-colors hover:border-[#4e5058]"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate text-[13px] font-bold text-[#f2f3f5]">
+                                {req.recipeName}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${theme.badge}`}
+                              >
+                                {getProfessionShortName(req.professionName)}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusMeta.className}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  req.matsReady
+                                    ? 'border-[#23a559]/40 bg-[#23a559]/10 text-[#6ee7a0]'
+                                    : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                                }`}
+                              >
+                                {req.matsReady ? 'Mats Ready' : 'Gathering'}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#949ba4]">
+                              <span>
+                                Requested by{' '}
+                                <strong className="font-semibold text-[#dbdee1]">
+                                  {req.requesterName}
+                                </strong>
+                              </span>
+                              {req.claimedByName && req.status === 'claimed' && (
+                                <span>
+                                  Claimed by{' '}
+                                  <strong className="font-semibold text-amber-300">
+                                    {req.claimedByName}
+                                  </strong>
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1">
+                                <Clock size={10} />
+                                {formatShortTimestamp(req.createdAt)}
+                              </span>
+                            </div>
+
+                            {req.note && (
+                              <p className="rounded-md border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#dbdee1]">
+                                {req.note}
+                              </p>
+                            )}
+                          </div>
+
+                          {guildId && (
+                            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                              {req.status === 'open' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleUpdateRequestStatus(req, 'claimed')
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                                >
+                                  <Hammer size={11} />
+                                  Claim
+                                </button>
+                              )}
+                              {(req.status === 'open' || req.status === 'claimed') && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleUpdateRequestStatus(req, 'completed')
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#23a559]/45 bg-[#23a559]/15 px-2.5 py-1 text-[11px] font-semibold text-[#6ee7a0] hover:bg-[#23a559]/25 disabled:opacity-50"
+                                >
+                                  <CheckCircle2 size={11} />
+                                  Mark Done
+                                </button>
+                              )}
+                              {req.status !== 'open' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleUpdateRequestStatus(req, 'open')
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
+                                >
+                                  <RotateCcw size={11} />
+                                  Reopen
+                                </button>
+                              )}
+                              {(req.status === 'open' || req.status === 'claimed') && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleUpdateRequestStatus(req, 'cancelled')
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#fda4af] hover:border-[#f23f42]/50 hover:bg-[#f23f42]/10 disabled:opacity-50"
+                                >
+                                  <XCircle size={11} />
+                                  Cancel
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </section>
       </div>
+
+      {/* Craft Request Modal */}
+      {requestModalRecipe && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={closeRequestModal}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#3f4147] px-4 py-3">
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-[#f2f3f5]">
+                  <Sparkles size={15} className="shrink-0 text-amber-300" />
+                  <span className="truncate">Request Craft</span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeRequestModal}
+                aria-label="Close request modal"
+                className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitCraftRequest} className="space-y-4 p-4">
+              <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-bold text-[#f2f3f5]">
+                    {requestModalRecipe.recipeName}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                      getProfessionTheme(requestModalRecipe.professionName).badge
+                    }`}
+                  >
+                    {requestModalRecipe.professionName}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#949ba4]">
+                  {requestModalRecipe.crafters.length}{' '}
+                  {requestModalRecipe.crafters.length === 1
+                    ? 'guild crafter knows'
+                    : 'guild crafters know'}{' '}
+                  this pattern.
+                </p>
+              </div>
+
+              {!bnetStatus?.linked ? (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
+                  Please sign in with Battle.net (via Settings &amp; Sync) to submit a guild craft request so crafters know who to message in-game.
+                </div>
+              ) : (
+                <>
+                  {bnetChars.length > 0 && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[#b5bac1]">
+                        Character
+                      </label>
+                      <select
+                        value={reqCharId}
+                        onChange={(e) => setReqCharId(e.target.value)}
+                        className="w-full rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                      >
+                        {bnetChars.map((ch) => (
+                          <option
+                            key={ch.bnet_character_id}
+                            value={String(ch.bnet_character_id)}
+                          >
+                            {ch.display_name} (Lv {ch.level})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs text-[#dbdee1]">
+                    <input
+                      type="checkbox"
+                      checked={reqMatsReady}
+                      onChange={(e) => setReqMatsReady(e.target.checked)}
+                      className="rounded border-[#3f4147] bg-[#2b2d31]"
+                    />
+                    <span>
+                      <strong className="text-[#f2f3f5]">Materials Ready</strong>{' '}
+                      <span className="text-[#949ba4]">
+                        — I have the mats in my bags
+                      </span>
+                    </span>
+                  </label>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-[#b5bac1]">
+                      Note <span className="font-normal text-[#7c828d]">(optional)</span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={280}
+                      value={reqNote}
+                      onChange={(e) => setReqNote(e.target.value)}
+                      placeholder="Will tip, online after 7pm"
+                      className="w-full resize-none rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+
+              {reqError && (
+                <div className="rounded-lg border border-[#f23f42]/45 bg-[#f23f42]/10 px-3 py-2 text-xs text-[#fda4af]">
+                  {reqError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closeRequestModal}
+                  disabled={reqSubmitting}
+                  className="rounded-lg border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!bnetStatus?.linked || reqSubmitting || !guildId}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#5865f2] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Sparkles size={12} />
+                  {reqSubmitting ? 'Submitting...' : 'Submit Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

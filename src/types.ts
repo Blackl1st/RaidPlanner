@@ -502,3 +502,56 @@ export interface CharacterProfession {
   knownRecipes: KnownRecipe[];
   syncedAt: string;
 }
+
+export interface EquippedItemSummary {
+  slot: string;
+  slotLabel: string;
+  itemId: number | null;
+  name: string;
+  itemLevel: number | null;
+  quality: string;
+  enchanted: boolean;
+  enchantText: string;
+}
+
+export interface CharacterAudit {
+  guildId: string;
+  bnetCharacterId: number;
+  characterSlug: string;
+  characterName: string;
+  avatarUrl: string | null;
+  raceName: string;
+  averageItemLevel: number | null;
+  lastLoginAt: string | null;
+  missingEnchants: string[];
+  equippedSummary: EquippedItemSummary[];
+  syncedAt: string;
+}
+
+export type CraftRequestStatus = 'open' | 'claimed' | 'completed' | 'cancelled';
+
+export interface CraftRequest {
+  id: string;
+  guildId: string;
+  recipeId: number | null;
+  recipeName: string;
+  professionName: string;
+  requesterUserId: string | null;
+  requesterBnetCharId: number | null;
+  requesterName: string;
+  matsReady: boolean;
+  note: string | null;
+  status: CraftRequestStatus;
+  claimedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GuildAuditLogEntry {
+  id: string;
+  actorName: string;
+  action: string;
+  targetName: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}

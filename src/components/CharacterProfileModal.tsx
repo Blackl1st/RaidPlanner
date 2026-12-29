@@ -34,6 +34,7 @@ export interface CharacterProfileModalData {
 
 interface CharacterProfileModalProps {
   character: CharacterProfileModalData;
+  avatarUrl?: string | null;
   awards: LootAward[];
   professions?: CharacterProfession[];
   canEdit: boolean;
@@ -112,6 +113,7 @@ function formatFullDate(iso: string | null | undefined): string {
 
 export function CharacterProfileModal({
   character,
+  avatarUrl,
   awards,
   professions,
   canEdit,
@@ -135,6 +137,7 @@ export function CharacterProfileModal({
     null,
   );
   const [recipeSearch, setRecipeSearch] = useState('');
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   const sortedProfessions = useMemo(() => {
     if (!professions || professions.length === 0) return [];
@@ -180,34 +183,44 @@ export function CharacterProfileModal({
       >
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[#3f4147] bg-[#2b2d31] px-5 py-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3
-                className="text-lg font-bold"
-                style={{ color: getClassColor(character.classId) }}
-              >
-                {character.name}
-              </h3>
-              {character.classId && (
-                <span className="text-xs font-medium text-[#949ba4]">
-                  {WOW_CLASSES[character.classId].name}
-                </span>
-              )}
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  character.bonusRoll > 0
-                    ? 'border-[#a855f7]/45 bg-[#a855f7]/15 text-[#d8b4fe]'
-                    : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1]'
-                }`}
-              >
-                <Award size={11} />+{character.bonusRoll} BLP
-              </span>
-            </div>
-            {character.blpReason && (
-              <p className="text-[11px] text-[#949ba4]">
-                Last BLP note: {character.blpReason}
-              </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {avatarUrl && failedAvatarUrl !== avatarUrl && (
+              <img
+                src={avatarUrl}
+                alt={character.name}
+                onError={() => setFailedAvatarUrl(avatarUrl)}
+                className="h-12 w-12 shrink-0 rounded-lg border border-[#3f4147] bg-[#1e1f22] object-cover"
+              />
             )}
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3
+                  className="text-lg font-bold"
+                  style={{ color: getClassColor(character.classId) }}
+                >
+                  {character.name}
+                </h3>
+                {character.classId && (
+                  <span className="text-xs font-medium text-[#949ba4]">
+                    {WOW_CLASSES[character.classId].name}
+                  </span>
+                )}
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    character.bonusRoll > 0
+                      ? 'border-[#a855f7]/45 bg-[#a855f7]/15 text-[#d8b4fe]'
+                      : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1]'
+                  }`}
+                >
+                  <Award size={11} />+{character.bonusRoll} BLP
+                </span>
+              </div>
+              {character.blpReason && (
+                <p className="text-[11px] text-[#949ba4]">
+                  Last BLP note: {character.blpReason}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
