@@ -199,11 +199,11 @@ export function OnboardingTourModal({
       onClick={() => handleClose(true)}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31] shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#3f4147] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[#2d2f36] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <HelpCircle size={17} className="text-[#5865f2]" />
             <h3 className="text-sm font-bold text-[#f2f3f5]">
@@ -217,7 +217,7 @@ export function OnboardingTourModal({
           <button
             type="button"
             onClick={() => handleClose(true)}
-            className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
+            className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-[#f2f3f5]"
             aria-label="Close guide"
           >
             <X size={16} />
@@ -241,7 +241,7 @@ export function OnboardingTourModal({
                     setRole('raider');
                     setStepIndex(0);
                   }}
-                  className="group flex flex-col items-start gap-2 rounded-xl border border-[#3f4147] bg-[#1e1f22] p-4 text-left transition-all hover:border-[#5865f2] hover:bg-[#5865f2]/10"
+                  className="group flex flex-col items-start gap-2 rounded-xl border border-[#2d2f36] bg-[#141517] p-4 text-left transition-all hover:border-[#5865f2] hover:bg-[#5865f2]/10"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#5865f2]/15 text-[#8ea1e1] group-hover:bg-[#5865f2]/25">
                     <CalendarPlus size={20} />
@@ -264,7 +264,7 @@ export function OnboardingTourModal({
                     setRole('officer');
                     setStepIndex(0);
                   }}
-                  className="group flex flex-col items-start gap-2 rounded-xl border border-[#3f4147] bg-[#1e1f22] p-4 text-left transition-all hover:border-[#23a559] hover:bg-[#23a559]/10"
+                  className="group flex flex-col items-start gap-2 rounded-xl border border-[#2d2f36] bg-[#141517] p-4 text-left transition-all hover:border-[#23a559] hover:bg-[#23a559]/10"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#23a559]/15 text-[#6ee7a0] group-hover:bg-[#23a559]/25">
                     <ShieldCheck size={20} />
@@ -296,7 +296,7 @@ export function OnboardingTourModal({
             currentStep && (
               <div className="space-y-4">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#2d2f36] bg-[#141517]">
                     {currentStep.icon}
                   </div>
                   <div>
@@ -307,7 +307,7 @@ export function OnboardingTourModal({
                   </div>
                 </div>
 
-                <ul className="space-y-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs leading-relaxed text-[#dbdee1]">
+                <ul className="space-y-2 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs leading-relaxed text-[#dbdee1]">
                   {currentStep.points.map((pt, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-[#23a559]" />
@@ -337,7 +337,7 @@ export function OnboardingTourModal({
                 )}
 
                 {/* Progress dots + nav */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#3f4147] pt-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2d2f36] pt-3.5">
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -359,7 +359,7 @@ export function OnboardingTourModal({
                           className={`h-1.5 rounded-full transition-all ${
                             idx === stepIndex
                               ? 'w-5 bg-[#5865f2]'
-                              : 'w-1.5 bg-[#3f4147] hover:bg-[#6d7480]'
+                              : 'w-1.5 bg-[#2d2f36] hover:bg-[#6d7480]'
                           }`}
                         />
                       ))}
@@ -371,7 +371,7 @@ export function OnboardingTourModal({
                       type="button"
                       disabled={stepIndex === 0}
                       onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
-                      className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36] disabled:opacity-40"
                     >
                       <ArrowLeft size={12} />
                       Back

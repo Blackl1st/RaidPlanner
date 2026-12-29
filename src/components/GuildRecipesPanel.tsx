@@ -141,7 +141,7 @@ function getProfessionTheme(professionName: string): ProfessionTheme {
     default:
       return {
         dot: '#949ba4',
-        badge: 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1]',
+        badge: 'border-[#2d2f36] bg-[#141517] text-[#b5bac1]',
         bar: 'bg-[#5865f2]',
         activeRow: 'border-[#5865f2]/60 bg-[#5865f2]/15 text-white',
       };
@@ -204,7 +204,7 @@ function getRequestStatusMeta(status: CraftRequestStatus): {
     case 'cancelled':
       return {
         label: 'Cancelled',
-        className: 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]',
+        className: 'border-[#2d2f36] bg-[#141517] text-[#949ba4]',
       };
   }
 }
@@ -856,7 +856,7 @@ export function GuildRecipesPanel({
             {syncError}
           </div>
         )}
-        <div className="rounded-xl border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center">
+        <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#1e1f22]/60 p-10 text-center">
           <Hammer size={28} className="mx-auto mb-2.5 text-[#5865f2]" />
           <p className="text-sm font-semibold text-[#f2f3f5]">
             No professions synced yet
@@ -923,7 +923,7 @@ export function GuildRecipesPanel({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         {/* Left Profession Sidebar (desktop vertical list, mobile horizontal scroll) */}
         <aside className="shrink-0 lg:w-64">
-          <div className="rounded-xl border border-[#3f4147] bg-[#2b2d31] p-2.5">
+          <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-2.5">
             <div className="mb-1.5 hidden items-center justify-between px-2 pt-0.5 lg:flex">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#949ba4]">
                 Professions
@@ -940,7 +940,7 @@ export function GuildRecipesPanel({
                 className={`flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors lg:w-full ${
                   selectedProfession === 'all'
                     ? 'border-[#5865f2]/60 bg-[#5865f2]/15 font-semibold text-white'
-                    : 'border-transparent text-[#b5bac1] hover:bg-[#313338] hover:text-white'
+                    : 'border-transparent text-[#b5bac1] hover:bg-[#25272d] hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-2 truncate">
@@ -968,7 +968,7 @@ export function GuildRecipesPanel({
                         className={`flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full ${
                           isActive
                             ? `${theme.activeRow} font-semibold`
-                            : 'border-transparent text-[#b5bac1] hover:bg-[#313338] hover:text-white'
+                            : 'border-transparent text-[#b5bac1] hover:bg-[#25272d] hover:text-white'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
@@ -1012,7 +1012,7 @@ export function GuildRecipesPanel({
                         className={`flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full ${
                           isActive
                             ? `${theme.activeRow} font-semibold`
-                            : 'border-transparent text-[#949ba4] hover:bg-[#313338] hover:text-white'
+                            : 'border-transparent text-[#949ba4] hover:bg-[#25272d] hover:text-white'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
@@ -1037,7 +1037,7 @@ export function GuildRecipesPanel({
         {/* Main Right Workspace */}
         <section className="min-w-0 flex-1 space-y-3">
           {/* Header & Controls Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3f4147] bg-[#2b2d31] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2d2f36] bg-[#1e1f22] px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -1046,7 +1046,7 @@ export function GuildRecipesPanel({
               <h3 className="truncate text-sm font-bold text-[#f2f3f5]">
                 {activeHeading}
               </h3>
-              <span className="shrink-0 rounded-full border border-[#3f4147] bg-[#1e1f22] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
+              <span className="shrink-0 rounded-full border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
                 {viewMode === 'recipe'
                   ? `${recipeRows.length} recipes`
                   : viewMode === 'crafter'
@@ -1066,7 +1066,7 @@ export function GuildRecipesPanel({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search recipe or crafter..."
-                  className="w-full rounded-lg border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-7 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                  className="w-full rounded-lg border border-[#2d2f36] bg-[#141517] py-1.5 pl-8 pr-7 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                 />
                 {searchQuery && (
                   <button
@@ -1080,7 +1080,7 @@ export function GuildRecipesPanel({
                 )}
               </div>
 
-              <div className="inline-flex rounded-lg border border-[#3f4147] bg-[#1e1f22] p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-lg border border-[#2d2f36] bg-[#141517] p-0.5 text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setViewMode('recipe')}
@@ -1110,7 +1110,7 @@ export function GuildRecipesPanel({
                   onClick={() => setViewMode('queue')}
                   className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors ${
                     viewMode === 'queue'
-                      ? 'bg-amber-500/90 text-[#1e1f22]'
+                      ? 'bg-amber-500/90 text-[#141517]'
                       : 'text-[#949ba4] hover:text-white'
                   }`}
                 >
@@ -1120,7 +1120,7 @@ export function GuildRecipesPanel({
                     <span
                       className={`rounded-full px-1.5 py-0 text-[10px] font-bold tabular-nums leading-4 ${
                         viewMode === 'queue'
-                          ? 'bg-[#1e1f22]/25 text-[#1e1f22]'
+                          ? 'bg-[#141517]/25 text-[#141517]'
                           : 'bg-amber-500/20 text-amber-300'
                       }`}
                     >
@@ -1136,7 +1136,7 @@ export function GuildRecipesPanel({
                   disabled={syncing}
                   onClick={onSyncProfessions}
                   title="Refresh professions & known recipes from Battle.net"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
                 >
                   <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
                   {syncing ? 'Syncing...' : 'Sync'}
@@ -1147,7 +1147,7 @@ export function GuildRecipesPanel({
 
           {/* PRIVATE PINNED RECIPES STRIP */}
           {viewMode === 'recipe' && onTogglePin && pinnedRecipes.length > 0 && (
-            <div className="rounded-xl border border-amber-500/30 bg-[#2b2d31] p-3">
+            <div className="rounded-xl border border-amber-500/30 bg-[#1e1f22] p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   <Pin size={12} />
@@ -1176,7 +1176,7 @@ export function GuildRecipesPanel({
                   return (
                     <div
                       key={pin.recipeKey}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-semibold text-[#f2f3f5]">
@@ -1204,7 +1204,7 @@ export function GuildRecipesPanel({
                         <button
                           type="button"
                           onClick={() => onTogglePin(pin)}
-                          className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-white"
+                          className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-white"
                           title="Unpin recipe"
                           aria-label={`Unpin ${pin.recipeName}`}
                         >
@@ -1220,19 +1220,19 @@ export function GuildRecipesPanel({
 
           {/* BY RECIPE VIEW — clean expandable table (no cluttered name wall) */}
           {viewMode === 'recipe' ? (
-            <div className="overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31]">
+            <div className="overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22]">
               {recipeRows.length === 0 ? (
                 <div className="p-10 text-center text-xs text-[#949ba4]">
                   No recipes match your current search.
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[#3f4147] bg-[#1e1f22] px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[#2d2f36] bg-[#141517] px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
                     <span>Recipe / Pattern</span>
                     <span className="pr-5 text-right">Guild Crafters</span>
                   </div>
 
-                  <div className="max-h-[640px] divide-y divide-[#3f4147]/50 overflow-y-auto">
+                  <div className="max-h-[640px] divide-y divide-[#2d2f36]/50 overflow-y-auto">
                     {displayedRecipes.map((row) => {
                       const isExpanded = expandedRecipeKey === row.key;
                       const theme = getProfessionTheme(row.professionName);
@@ -1243,8 +1243,8 @@ export function GuildRecipesPanel({
                           <div
                             className={`flex w-full items-center justify-between gap-2 px-4 py-2 transition-colors ${
                               isExpanded
-                                ? 'bg-[#313338]'
-                                : 'hover:bg-[#313338]/70'
+                                ? 'bg-[#25272d]'
+                                : 'hover:bg-[#25272d]/70'
                             }`}
                           >
                             <button
@@ -1292,7 +1292,7 @@ export function GuildRecipesPanel({
                                   className={`rounded-md border p-1 transition-colors ${
                                     pinnedKeySet.has(row.key)
                                       ? 'border-amber-500/55 bg-amber-500/20 text-amber-300'
-                                      : 'border-transparent text-[#7c828d] hover:border-[#3f4147] hover:bg-[#1e1f22] hover:text-[#dbdee1]'
+                                      : 'border-transparent text-[#7c828d] hover:border-[#2d2f36] hover:bg-[#141517] hover:text-[#dbdee1]'
                                   }`}
                                   title={
                                     pinnedKeySet.has(row.key)
@@ -1327,7 +1327,7 @@ export function GuildRecipesPanel({
                                 onClick={() =>
                                   setExpandedRecipeKey(isExpanded ? null : row.key)
                                 }
-                                className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1] hover:border-[#5865f2]/60 sm:px-2.5"
+                                className="rounded-full border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#dbdee1] hover:border-[#5865f2]/60 sm:px-2.5"
                               >
                                 {crafterCount}{' '}
                                 <span className="hidden sm:inline">
@@ -1338,7 +1338,7 @@ export function GuildRecipesPanel({
                           </div>
 
                           {isExpanded && (
-                            <div className="border-t border-[#3f4147]/40 bg-[#1e1f22]/85 px-4 py-3 pl-10">
+                            <div className="border-t border-[#2d2f36]/40 bg-[#141517]/85 px-4 py-3 pl-10">
                               <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
                                 Who can craft {row.recipeName}
                               </div>
@@ -1369,9 +1369,9 @@ export function GuildRecipesPanel({
                                           onSelectRaider(crafter.raider);
                                         }
                                       }}
-                                      className={`flex items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-2 text-left transition-colors ${
+                                      className={`flex items-center justify-between gap-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3 py-2 text-left transition-colors ${
                                         clickable
-                                          ? 'hover:border-[#5865f2]/60 hover:bg-[#313338]'
+                                          ? 'hover:border-[#5865f2]/60 hover:bg-[#25272d]'
                                           : 'cursor-default'
                                       }`}
                                     >
@@ -1387,7 +1387,7 @@ export function GuildRecipesPanel({
                                           {crafter.characterName}
                                         </div>
                                         <div className="mt-1 flex items-center gap-2">
-                                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1e1f22]">
+                                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#141517]">
                                             <div
                                               className={`h-full rounded-full ${
                                                 pct >= 100
@@ -1421,7 +1421,7 @@ export function GuildRecipesPanel({
                   </div>
 
                   {recipeRows.length > MAX_RECIPES_DISPLAYED && (
-                    <div className="border-t border-[#3f4147] bg-[#1e1f22] px-4 py-2 text-center text-[11px] text-[#949ba4]">
+                    <div className="border-t border-[#2d2f36] bg-[#141517] px-4 py-2 text-center text-[11px] text-[#949ba4]">
                       Showing first {MAX_RECIPES_DISPLAYED} of{' '}
                       {recipeRows.length} recipes — use the search box or pick a
                       profession on the left to narrow results.
@@ -1434,7 +1434,7 @@ export function GuildRecipesPanel({
             /* BY CRAFTER VIEW — clean accordion cards with aligned 2-col recipe list */
             <div className="space-y-2">
               {crafterRows.length === 0 ? (
-                <div className="rounded-xl border border-[#3f4147] bg-[#2b2d31] p-10 text-center text-xs text-[#949ba4]">
+                <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-10 text-center text-xs text-[#949ba4]">
                   No crafters match your current search.
                 </div>
               ) : (
@@ -1447,9 +1447,9 @@ export function GuildRecipesPanel({
                   return (
                     <div
                       key={crafter.key}
-                      className="overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31]"
+                      className="overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22]"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-[#313338]/70">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-[#25272d]/70">
                         <button
                           type="button"
                           onClick={() =>
@@ -1497,7 +1497,7 @@ export function GuildRecipesPanel({
                         </button>
 
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className="rounded-full bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[#b5bac1]">
+                          <span className="rounded-full bg-[#141517] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[#b5bac1]">
                             {crafter.recipes.length} recipes
                           </span>
                           {clickable && (
@@ -1508,7 +1508,7 @@ export function GuildRecipesPanel({
                                   onSelectRaider(crafter.raider);
                                 }
                               }}
-                              className="rounded-md border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
+                              className="rounded-md border border-[#2d2f36] bg-[#141517] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
                             >
                               Profile
                             </button>
@@ -1517,13 +1517,13 @@ export function GuildRecipesPanel({
                       </div>
 
                       {isOpen && (
-                        <div className="border-t border-[#3f4147] bg-[#1e1f22]">
+                        <div className="border-t border-[#2d2f36] bg-[#141517]">
                           {crafter.recipes.length === 0 ? (
                             <div className="px-4 py-5 text-center text-xs text-[#949ba4]">
                               No known recipes synced yet.
                             </div>
                           ) : (
-                            <ul className="grid max-h-72 grid-cols-1 divide-y divide-[#3f4147]/35 overflow-y-auto sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+                            <ul className="grid max-h-72 grid-cols-1 divide-y divide-[#2d2f36]/35 overflow-y-auto sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                               {crafter.recipes.map((recipe, idx) => {
                                 const theme = getProfessionTheme(
                                   recipe.professionName,
@@ -1531,13 +1531,13 @@ export function GuildRecipesPanel({
                                 return (
                                   <li
                                     key={recipe.key}
-                                    className={`flex items-center justify-between gap-2 px-4 py-1.5 text-xs text-[#dbdee1] hover:bg-[#2b2d31]/70 ${
+                                    className={`flex items-center justify-between gap-2 px-4 py-1.5 text-xs text-[#dbdee1] hover:bg-[#1e1f22]/70 ${
                                       idx >= 3
-                                        ? 'lg:border-t lg:border-[#3f4147]/35'
+                                        ? 'lg:border-t lg:border-[#2d2f36]/35'
                                         : ''
                                     } ${
                                       idx >= 2
-                                        ? 'sm:border-t sm:border-[#3f4147]/35'
+                                        ? 'sm:border-t sm:border-[#2d2f36]/35'
                                         : ''
                                     }`}
                                   >
@@ -1572,7 +1572,7 @@ export function GuildRecipesPanel({
           ) : (
             /* CRAFT QUEUE VIEW */
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2d2f36] bg-[#1e1f22] px-3.5 py-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
@@ -1592,7 +1592,7 @@ export function GuildRecipesPanel({
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                           active
                             ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
-                            : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
+                            : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#dbdee1]'
                         }`}
                       >
                         <span>{pill.label}</span>
@@ -1608,7 +1608,7 @@ export function GuildRecipesPanel({
                   <button
                     type="button"
                     onClick={() => void onCraftRequestsUpdated()}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white"
                   >
                     <RefreshCw size={11} />
                     Refresh
@@ -1617,7 +1617,7 @@ export function GuildRecipesPanel({
               </div>
 
               {filteredQueueRequests.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center">
+                <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#1e1f22]/60 p-10 text-center">
                   <Inbox size={26} className="mx-auto mb-2 text-[#7c828d]" />
                   <p className="text-sm font-semibold text-[#f2f3f5]">
                     No {queueFilter === 'active' ? 'active' : queueFilter} craft requests
@@ -1636,7 +1636,7 @@ export function GuildRecipesPanel({
                     return (
                       <div
                         key={req.id}
-                        className="rounded-xl border border-[#3f4147] bg-[#2b2d31] p-3.5 transition-colors hover:border-[#4e5058]"
+                        className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-3.5 transition-colors hover:border-[#4e5058]"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1 space-y-1.5">
@@ -1687,7 +1687,7 @@ export function GuildRecipesPanel({
                             </div>
 
                             {req.note && (
-                              <p className="rounded-md border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#dbdee1]">
+                              <p className="rounded-md border border-[#2d2f36]/70 bg-[#141517] px-2.5 py-1.5 text-xs text-[#dbdee1]">
                                 {req.note}
                               </p>
                             )}
@@ -1728,7 +1728,7 @@ export function GuildRecipesPanel({
                                   onClick={() =>
                                     void handleUpdateRequestStatus(req, 'open')
                                   }
-                                  className="inline-flex items-center gap-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:border-[#5865f2]/60 hover:text-white disabled:opacity-50"
                                 >
                                   <RotateCcw size={11} />
                                   Reopen
@@ -1741,7 +1741,7 @@ export function GuildRecipesPanel({
                                   onClick={() =>
                                     void handleUpdateRequestStatus(req, 'cancelled')
                                   }
-                                  className="inline-flex items-center gap-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-[11px] font-medium text-[#fda4af] hover:border-[#f23f42]/50 hover:bg-[#f23f42]/10 disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1 text-[11px] font-medium text-[#fda4af] hover:border-[#f23f42]/50 hover:bg-[#f23f42]/10 disabled:opacity-50"
                                 >
                                   <XCircle size={11} />
                                   Cancel
@@ -1767,10 +1767,10 @@ export function GuildRecipesPanel({
           onClick={closeRequestModal}
         >
           <div
-            className="w-full max-w-md overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31] shadow-2xl"
+            className="w-full max-w-md overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#3f4147] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 border-b border-[#2d2f36] px-4 py-3">
               <div className="min-w-0">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-[#f2f3f5]">
                   <Sparkles size={15} className="shrink-0 text-amber-300" />
@@ -1781,14 +1781,14 @@ export function GuildRecipesPanel({
                 type="button"
                 onClick={closeRequestModal}
                 aria-label="Close request modal"
-                className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-white"
+                className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-white"
               >
                 <X size={16} />
               </button>
             </div>
 
             <form onSubmit={handleSubmitCraftRequest} className="space-y-4 p-4">
-              <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5">
+              <div className="rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-bold text-[#f2f3f5]">
                     {requestModalRecipe.recipeName}
@@ -1824,7 +1824,7 @@ export function GuildRecipesPanel({
                       <select
                         value={reqCharId}
                         onChange={(e) => setReqCharId(e.target.value)}
-                        className="w-full rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="w-full rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       >
                         {bnetChars.map((ch) => (
                           <option
@@ -1838,12 +1838,12 @@ export function GuildRecipesPanel({
                     </div>
                   )}
 
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs text-[#dbdee1]">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2.5 text-xs text-[#dbdee1]">
                     <input
                       type="checkbox"
                       checked={reqMatsReady}
                       onChange={(e) => setReqMatsReady(e.target.checked)}
-                      className="rounded border-[#3f4147] bg-[#2b2d31]"
+                      className="rounded border-[#2d2f36] bg-[#1e1f22]"
                     />
                     <span>
                       <strong className="text-[#f2f3f5]">Materials Ready</strong>{' '}
@@ -1854,7 +1854,7 @@ export function GuildRecipesPanel({
                   </label>
 
                   {requestModalRecipe.crafters.length > 0 && (
-                    <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5">
+                    <div className="rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2.5">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold text-[#b5bac1]">
                           Ping Crafters in Discord
@@ -1902,7 +1902,7 @@ export function GuildRecipesPanel({
                             return (
                               <label
                                 key={crafter.discordUserId}
-                                className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#3f4147]/70 bg-[#2b2d31] px-2.5 py-1.5 text-xs hover:border-[#5865f2]/50"
+                                className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#2d2f36]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs hover:border-[#5865f2]/50"
                               >
                                 <span className="flex min-w-0 items-center gap-2">
                                   <input
@@ -1911,7 +1911,7 @@ export function GuildRecipesPanel({
                                     onChange={() =>
                                       toggleMentionId(crafter.discordUserId)
                                     }
-                                    className="rounded border-[#3f4147] bg-[#1e1f22]"
+                                    className="rounded border-[#2d2f36] bg-[#141517]"
                                   />
                                   <span
                                     className="truncate font-semibold"
@@ -1932,7 +1932,7 @@ export function GuildRecipesPanel({
                       )}
 
                       {modalCrafterMentions.unlinked.length > 0 && (
-                        <div className="mt-2 border-t border-[#3f4147]/60 pt-1.5 text-[10px] text-[#7c828d]">
+                        <div className="mt-2 border-t border-[#2d2f36]/60 pt-1.5 text-[10px] text-[#7c828d]">
                           {modalCrafterMentions.unlinked
                             .map((c) => c.characterName)
                             .join(', ')}{' '}
@@ -1959,7 +1959,7 @@ export function GuildRecipesPanel({
                       value={reqNote}
                       onChange={(e) => setReqNote(e.target.value)}
                       placeholder="Will tip, online after 7pm"
-                      className="w-full resize-none rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                      className="w-full resize-none rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                     />
                   </div>
                 </>
@@ -1976,7 +1976,7 @@ export function GuildRecipesPanel({
                   type="button"
                   onClick={closeRequestModal}
                   disabled={reqSubmitting}
-                  className="rounded-lg border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-50"
+                  className="rounded-lg border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36] disabled:opacity-50"
                 >
                   Cancel
                 </button>

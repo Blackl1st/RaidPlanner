@@ -195,7 +195,7 @@ function CharacterAvatar({ name, avatarUrl, classId }: CharacterAvatarProps) {
         src={avatarUrl}
         alt={name}
         onError={() => setFailedUrl(avatarUrl)}
-        className="h-8 w-8 shrink-0 rounded-lg border border-[#3f4147] bg-[#1e1f22] object-cover"
+        className="h-8 w-8 shrink-0 rounded-lg border border-[#2d2f36] bg-[#141517] object-cover"
         loading="lazy"
       />
     );
@@ -203,7 +203,7 @@ function CharacterAvatar({ name, avatarUrl, classId }: CharacterAvatarProps) {
 
   return (
     <div
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3f4147] bg-[#1e1f22] text-xs font-bold"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#2d2f36] bg-[#141517] text-xs font-bold"
       style={{ color: classColor }}
       aria-hidden="true"
     >
@@ -394,7 +394,7 @@ export function RaidAuditPanel({
             {syncError}
           </div>
         )}
-        <div className="rounded-xl border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center">
+        <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#1e1f22]/60 p-10 text-center">
           <Shield size={28} className="mx-auto mb-2.5 text-[#5865f2]" />
           <p className="text-sm font-semibold text-[#f2f3f5]">
             No raid readiness audits synced yet
@@ -425,7 +425,7 @@ export function RaidAuditPanel({
       {/* Top Summary Strip + Officer Sync */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
         <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-xl border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+          <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-[11px] text-[#949ba4]">
               <span>Audited</span>
               {lastSyncedLabel && (
@@ -457,7 +457,7 @@ export function RaidAuditPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+          <div className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] px-3.5 py-2.5">
             <div className="flex items-center gap-1.5 text-[11px] text-[#949ba4]">
               <Shield size={12} className="text-sky-400" />
               Ony Attuned
@@ -499,7 +499,7 @@ export function RaidAuditPanel({
       )}
 
       {/* Search, Filter Pills & Sort Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#3f4147] bg-[#2b2d31] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1 sm:w-60 sm:flex-none">
             <Search
@@ -511,7 +511,7 @@ export function RaidAuditPanel({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search character, class, slot..."
-              className="w-full rounded-lg border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-7 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+              className="w-full rounded-lg border border-[#2d2f36] bg-[#141517] py-1.5 pl-8 pr-7 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -547,13 +547,13 @@ export function RaidAuditPanel({
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                     isActive
                       ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
-                      : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1] hover:border-[#5865f2]/50 hover:text-white'
+                      : 'border-[#2d2f36] bg-[#141517] text-[#b5bac1] hover:border-[#5865f2]/50 hover:text-white'
                   }`}
                 >
                   <span>{pill.label}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.25 text-[10px] tabular-nums ${
-                      isActive ? 'bg-[#5865f2]/35 text-white' : 'bg-[#2b2d31] text-[#949ba4]'
+                      isActive ? 'bg-[#5865f2]/35 text-white' : 'bg-[#1e1f22] text-[#949ba4]'
                     }`}
                   >
                     {pill.count}
@@ -570,7 +570,7 @@ export function RaidAuditPanel({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as AuditSort)}
             style={{ colorScheme: 'dark' }}
-            className="rounded-lg border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+            className="rounded-lg border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
           >
             <option value="name">Name</option>
             <option value="missing_enchants">Missing Enchants</option>
@@ -581,7 +581,7 @@ export function RaidAuditPanel({
       </div>
 
       {/* Audit Table */}
-      <div className="overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31]">
+      <div className="overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22]">
         {filteredRows.length === 0 ? (
           <div className="p-10 text-center text-xs text-[#949ba4]">
             No characters match your current search or filter.
@@ -590,7 +590,7 @@ export function RaidAuditPanel({
           <div className="overflow-x-auto">
             <div className="min-w-[760px]">
               {/* Header */}
-              <div className="grid grid-cols-[minmax(200px,1.5fr)_72px_minmax(220px,2fr)_56px_100px_68px] items-center gap-3 border-b border-[#3f4147] bg-[#1e1f22] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
+              <div className="grid grid-cols-[minmax(200px,1.5fr)_72px_minmax(220px,2fr)_56px_100px_68px] items-center gap-3 border-b border-[#2d2f36] bg-[#141517] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
                 <span>Character</span>
                 <span className="text-right">iLvl</span>
                 <span>Enchants</span>
@@ -600,7 +600,7 @@ export function RaidAuditPanel({
               </div>
 
               {/* Rows */}
-              <div className="divide-y divide-[#3f4147]/50">
+              <div className="divide-y divide-[#2d2f36]/50">
                 {filteredRows.map((row) => {
                   const isExpanded = expandedKey === row.key;
                   const classColor = getClassColor(row.classId);
@@ -623,7 +623,7 @@ export function RaidAuditPanel({
                           }
                         }}
                         className={`grid cursor-pointer grid-cols-[minmax(200px,1.5fr)_72px_minmax(220px,2fr)_56px_100px_68px] items-center gap-3 px-4 py-2.5 text-xs transition-colors ${
-                          isExpanded ? 'bg-[#313338]' : 'hover:bg-[#313338]/70'
+                          isExpanded ? 'bg-[#25272d]' : 'hover:bg-[#25272d]/70'
                         }`}
                       >
                         {/* Character */}
@@ -748,7 +748,7 @@ export function RaidAuditPanel({
 
                       {/* Expanded Equipped Gear Summary */}
                       {isExpanded && (
-                        <div className="border-t border-[#3f4147]/50 bg-[#1e1f22]/90 px-4 py-3.5 sm:pl-12">
+                        <div className="border-t border-[#2d2f36]/50 bg-[#141517]/90 px-4 py-3.5 sm:pl-12">
                           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
                               Equipped Gear — {row.audit.characterName}
@@ -760,7 +760,7 @@ export function RaidAuditPanel({
                           </div>
 
                           {row.audit.equippedSummary.length === 0 ? (
-                            <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/50 px-4 py-5 text-center text-xs text-[#949ba4]">
+                            <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#1e1f22]/50 px-4 py-5 text-center text-xs text-[#949ba4]">
                               No equipped gear details were returned for this character.
                             </div>
                           ) : (
@@ -772,7 +772,7 @@ export function RaidAuditPanel({
                                 return (
                                   <div
                                     key={`${row.key}-${item.slot}-${idx}`}
-                                    className="flex flex-col gap-1 rounded-lg border border-[#3f4147]/80 bg-[#2b2d31] px-3 py-2 text-xs"
+                                    className="flex flex-col gap-1 rounded-lg border border-[#2d2f36]/80 bg-[#1e1f22] px-3 py-2 text-xs"
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <span className="text-[10px] font-semibold uppercase tracking-wide text-[#949ba4]">

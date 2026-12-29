@@ -511,7 +511,7 @@ export function OfficerLockModal({
   ];
 
   const bnetAccountCard = (
-    <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3.5 text-xs">
+    <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck
@@ -524,7 +524,7 @@ export function OfficerLockModal({
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                 bnetStatus.is_officer
                   ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                  : 'bg-[#313338] text-[#949ba4]'
+                  : 'bg-[#25272d] text-[#949ba4]'
               }`}
             >
               {bnetStatus.is_officer ? 'Verified Officer' : 'Member'}
@@ -538,7 +538,7 @@ export function OfficerLockModal({
               type="button"
               disabled={bnetBusy}
               onClick={() => void onBnetReverify()}
-              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#2c2e36] disabled:opacity-50"
             >
               <RefreshCw size={11} className={bnetBusy ? 'animate-spin' : ''} />
               Re-verify
@@ -547,7 +547,7 @@ export function OfficerLockModal({
               type="button"
               disabled={bnetBusy}
               onClick={() => void onBnetSignOut()}
-              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#fda4af] hover:bg-[#2c2e36] disabled:opacity-50"
             >
               <LogOut size={11} />
               Sign out
@@ -578,7 +578,7 @@ export function OfficerLockModal({
               {bnetStatus.matching_characters.map((ch) => (
                 <span
                   key={ch.bnet_character_id}
-                  className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[10px] text-[#dbdee1]"
+                  className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-0.5 text-[10px] text-[#dbdee1]"
                 >
                   {ch.display_name} · Lv {ch.level} ·{' '}
                   {bnetRankLabels?.[String(ch.guild_rank)] ?? `R${ch.guild_rank}`}
@@ -605,13 +605,13 @@ export function OfficerLockModal({
       onClick={onClose}
     >
       <div
-        className={`flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31] shadow-2xl sm:max-h-[calc(100vh-2rem)] ${
+        className={`flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22] shadow-2xl sm:max-h-[calc(100vh-2rem)] ${
           isConfigured && isUnlocked ? 'max-w-2xl' : 'max-w-md'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fixed Header */}
-        <div className="shrink-0 border-b border-[#3f4147] px-4 py-3 sm:px-5">
+        <div className="shrink-0 border-b border-[#2d2f36] px-4 py-3 sm:px-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -671,7 +671,7 @@ export function OfficerLockModal({
                       // ignore
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                  className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
                   title="Copy shareable guild link"
                 >
                   {copiedGuildUrl ? (
@@ -687,7 +687,7 @@ export function OfficerLockModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded p-1.5 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
+                className="rounded p-1.5 text-[#949ba4] hover:bg-[#25272d] hover:text-[#f2f3f5]"
                 aria-label="Close settings"
               >
                 <X size={16} />
@@ -735,7 +735,7 @@ export function OfficerLockModal({
                 </li>
                 <li>
                   Open <strong>SQL Editor</strong> in Supabase and run{' '}
-                  <code className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[#f2f3f5]">
+                  <code className="rounded bg-[#141517] px-1.5 py-0.5 text-[#f2f3f5]">
                     supabase/schema.sql
                   </code>{' '}
                   (remember to replace <code className="text-[#fda4af]">'ChangeMe123!'</code>{' '}
@@ -745,7 +745,7 @@ export function OfficerLockModal({
                   Add these environment variables in{' '}
                   <strong>Cloudflare Workers → Settings → Variables</strong> (and{' '}
                   <code className="text-[#f2f3f5]">.env.local</code> for local dev):
-                  <pre className="mt-1.5 overflow-x-auto rounded border border-[#3f4147] bg-[#1e1f22] p-2.5 font-mono text-[11px] text-[#c9cdfb]">
+                  <pre className="mt-1.5 overflow-x-auto rounded border border-[#2d2f36] bg-[#141517] p-2.5 font-mono text-[11px] text-[#c9cdfb]">
                     {`VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co\nVITE_SUPABASE_ANON_KEY=your_anon_key`}
                   </pre>
                 </li>
@@ -805,7 +805,7 @@ export function OfficerLockModal({
                           value={nameInput}
                           onChange={(e) => setNameInput(e.target.value)}
                           placeholder="e.g. Thorgar"
-                          className="w-full rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="w-full rounded border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         />
                       </div>
 
@@ -818,7 +818,7 @@ export function OfficerLockModal({
                           value={passcodeInput}
                           onChange={(e) => setPasscodeInput(e.target.value)}
                           placeholder="Enter guild officer passcode"
-                          className="w-full rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="w-full rounded border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         />
                       </div>
 
@@ -827,7 +827,7 @@ export function OfficerLockModal({
                           type="checkbox"
                           checked={remember}
                           onChange={(e) => setRemember(e.target.checked)}
-                          className="rounded border-[#3f4147] bg-[#1e1f22]"
+                          className="rounded border-[#2d2f36] bg-[#141517]"
                         />
                         Remember on this browser
                       </label>
@@ -849,7 +849,7 @@ export function OfficerLockModal({
                     <div className="text-xs">
                       <div className="flex items-center gap-2 font-bold text-[#6ee7a0]">
                         <span>Officer Editing Unlocked</span>
-                        <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                        <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
                           {authModeLabel}
                         </span>
                       </div>
@@ -860,7 +860,7 @@ export function OfficerLockModal({
                     <button
                       type="button"
                       onClick={onLock}
-                      className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] hover:bg-[#383a40]"
+                      className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] hover:bg-[#2c2e36]"
                     >
                       <Lock size={12} />
                       Lock (Read-Only)
@@ -869,7 +869,7 @@ export function OfficerLockModal({
 
                   {bnetAccountCard}
 
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[#3f4147] pt-3">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-[#2d2f36] pt-3">
                     {localRaiderCount > 0 && (
                       <button
                         type="button"
@@ -887,7 +887,7 @@ export function OfficerLockModal({
                       <button
                         type="button"
                         onClick={() => setShowChangePass((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                        className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
                       >
                         <KeyRound size={13} />
                         Change Officer Passcode
@@ -898,21 +898,21 @@ export function OfficerLockModal({
                   {showChangePass && authMode !== 'bnet' && (
                     <form
                       onSubmit={handlePasscodeChangeSubmit}
-                      className="grid grid-cols-1 gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3 sm:grid-cols-2"
+                      className="grid grid-cols-1 gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] p-3 sm:grid-cols-2"
                     >
                       <input
                         type="password"
                         value={currentPass}
                         onChange={(e) => setCurrentPass(e.target.value)}
                         placeholder="Current passcode"
-                        className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       />
                       <input
                         type="password"
                         value={newPass}
                         onChange={(e) => setNewPass(e.target.value)}
                         placeholder="New passcode (min 4 chars)"
-                        className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       />
                       <div className="sm:col-span-2">
                         <button
@@ -929,7 +929,7 @@ export function OfficerLockModal({
               ) : effectiveTab === 'sync' && bnetGuildSlug ? (
                 <div className="space-y-4 text-xs">
                   {/* Blizzard Roster Sync */}
-                  <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3.5">
+                  <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#f2f3f5]">
                         Blizzard Roster Sync ({bnetGuildSlug})
@@ -948,14 +948,14 @@ export function OfficerLockModal({
                           <button
                             type="button"
                             onClick={() => setSyncRanksInput([...ALL_RANKS])}
-                            className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium text-[#dbdee1] hover:bg-[#383a40]"
+                            className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-0.5 text-[10px] font-medium text-[#dbdee1] hover:bg-[#2c2e36]"
                           >
                             All Ranks
                           </button>
                           <button
                             type="button"
                             onClick={() => setSyncRanksInput([])}
-                            className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium text-[#949ba4] hover:bg-[#383a40] hover:text-[#dbdee1]"
+                            className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-0.5 text-[10px] font-medium text-[#949ba4] hover:bg-[#2c2e36] hover:text-[#dbdee1]"
                           >
                             Clear
                           </button>
@@ -971,7 +971,7 @@ export function OfficerLockModal({
                               className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition-colors ${
                                 checked
                                   ? 'border-[#5865f2] bg-[#5865f2]/15 text-[#f2f3f5]'
-                                  : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4] hover:text-[#dbdee1]'
+                                  : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
                               }`}
                             >
                               <input
@@ -1009,7 +1009,7 @@ export function OfficerLockModal({
                               Math.min(60, Math.max(1, Number(e.target.value) || 60)),
                             )
                           }
-                          className="w-16 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-xs text-[#f2f3f5]"
+                          className="w-16 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5]"
                         />
                       </div>
 
@@ -1040,7 +1040,7 @@ export function OfficerLockModal({
                               setSyncingRoster(false);
                             }
                           }}
-                          className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                          className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36] disabled:opacity-50"
                         >
                           {syncingRoster ? 'Syncing...' : 'Refresh Snapshot'}
                         </button>
@@ -1079,7 +1079,7 @@ export function OfficerLockModal({
                   </div>
 
                   {/* Officer Auth Mode & Rank Labels */}
-                  <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3.5">
+                  <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5">
                     <div className="font-semibold text-[#f2f3f5]">
                       Officer Auth Mode &amp; Rank Labels
                     </div>
@@ -1092,7 +1092,7 @@ export function OfficerLockModal({
                         <select
                           value={authModeInput}
                           onChange={(e) => setAuthModeInput(e.target.value as AuthMode)}
-                          className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         >
                           <option value="passcode">Passcode Only</option>
                           <option value="hybrid">Hybrid (BNet OR Passcode)</option>
@@ -1114,7 +1114,7 @@ export function OfficerLockModal({
                                 className={`flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] transition-colors ${
                                   checked
                                     ? 'border-[#23a559] bg-[#23a559]/15 text-[#f2f3f5]'
-                                    : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4] hover:text-[#dbdee1]'
+                                    : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
                                 }`}
                               >
                                 <input
@@ -1160,7 +1160,7 @@ export function OfficerLockModal({
                                 }))
                               }
                               placeholder={`Rank ${rank}`}
-                              className="min-w-0 flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                              className="min-w-0 flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                             />
                           </div>
                         ))}
@@ -1240,7 +1240,7 @@ export function OfficerLockModal({
                       setSavingGuildProfile(false);
                     }
                   }}
-                  className="space-y-4 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs"
+                  className="space-y-4 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs"
                 >
                   <div>
                     <div className="font-semibold text-[#f2f3f5]">
@@ -1261,7 +1261,7 @@ export function OfficerLockModal({
                         value={guildNameInput}
                         onChange={(e) => setGuildNameInput(e.target.value)}
                         placeholder="e.g. <Smilers>"
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1273,18 +1273,18 @@ export function OfficerLockModal({
                         value={guildServerInput}
                         onChange={(e) => setGuildServerInput(e.target.value)}
                         placeholder="e.g. WoW: Forever"
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2 border-t border-[#3f4147] pt-3">
+                  <div className="space-y-2 border-t border-[#2d2f36] pt-3">
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
                       <input
                         type="checkbox"
                         checked={guildHideDraftInput}
                         onChange={(e) => setGuildHideDraftInput(e.target.checked)}
-                        className="rounded border-[#3f4147] bg-[#2b2d31]"
+                        className="rounded border-[#2d2f36] bg-[#1e1f22]"
                       />
                       <span>Hide Raid Draft splits &amp; bench from Read-Only viewers</span>
                     </label>
@@ -1293,7 +1293,7 @@ export function OfficerLockModal({
                         type="checkbox"
                         checked={guildEnableSoftresInput}
                         onChange={(e) => setGuildEnableSoftresInput(e.target.checked)}
-                        className="rounded border-[#3f4147] bg-[#2b2d31]"
+                        className="rounded border-[#2d2f36] bg-[#1e1f22]"
                       />
                       <span>Enable Loot &amp; Soft-Res tab</span>
                     </label>
@@ -1308,7 +1308,7 @@ export function OfficerLockModal({
                   </button>
 
                   {/* Guild Branding (Discord Server Icon from Invite Link) */}
-                  <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                  <div className="space-y-2.5 border-t border-[#2d2f36] pt-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <div className="font-semibold text-[#f2f3f5]">
@@ -1324,7 +1324,7 @@ export function OfficerLockModal({
                         <img
                           src={guildLogoUrl}
                           alt={`${guildName} icon`}
-                          className="h-10 w-10 shrink-0 rounded-lg border border-[#f7cf73]/40 bg-[#2b2d31] object-cover"
+                          className="h-10 w-10 shrink-0 rounded-lg border border-[#f7cf73]/40 bg-[#1e1f22] object-cover"
                         />
                       )}
                     </div>
@@ -1334,7 +1334,7 @@ export function OfficerLockModal({
                         value={discordInviteInput}
                         onChange={(e) => setDiscordInviteInput(e.target.value)}
                         placeholder="https://discord.gg/..."
-                        className="min-w-[200px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="min-w-[200px] flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -1395,7 +1395,7 @@ export function OfficerLockModal({
                               setFetchingGuildLogo(false);
                             }
                           }}
-                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:border-[#f23f42]/60 hover:text-[#fda4af] disabled:opacity-50"
+                          className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:border-[#f23f42]/60 hover:text-[#fda4af] disabled:opacity-50"
                         >
                           Clear
                         </button>
@@ -1404,7 +1404,7 @@ export function OfficerLockModal({
                   </div>
 
                   {/* Theme Accent, Raid Schedule & Recruitment Card */}
-                  <div className="space-y-3 border-t border-[#3f4147] pt-3">
+                  <div className="space-y-3 border-t border-[#2d2f36] pt-3">
                     <div>
                       <div className="font-semibold text-[#f2f3f5]">
                         Accent Color &amp; Raid Schedule
@@ -1433,7 +1433,7 @@ export function OfficerLockModal({
                         type="color"
                         value={/^#[0-9a-fA-F]{6}$/.test(accentColorInput) ? accentColorInput : '#5865f2'}
                         onChange={(e) => setAccentColorInput(e.target.value)}
-                        className="h-7 w-9 cursor-pointer rounded border border-[#3f4147] bg-[#2b2d31]"
+                        className="h-7 w-9 cursor-pointer rounded border border-[#2d2f36] bg-[#1e1f22]"
                         aria-label="Custom accent color"
                       />
                       <span className="font-mono text-[11px] text-[#949ba4]">
@@ -1452,7 +1452,7 @@ export function OfficerLockModal({
                           value={raidScheduleInput}
                           onChange={(e) => setRaidScheduleInput(e.target.value)}
                           placeholder="Tue / Wed · 8:00–11:00 PM EST"
-                          className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                          className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -1466,7 +1466,7 @@ export function OfficerLockModal({
                               e.target.value as 'open' | 'selective' | 'closed' | '',
                             )
                           }
-                          className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         >
                           <option value="">Hidden</option>
                           <option value="open">Open</option>
@@ -1486,7 +1486,7 @@ export function OfficerLockModal({
                         value={recruitmentNoteInput}
                         onChange={(e) => setRecruitmentNoteInput(e.target.value)}
                         placeholder="e.g. Looking for Resto Shaman & Balance Druid"
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                     </div>
 
@@ -1525,7 +1525,7 @@ export function OfficerLockModal({
               ) : (
                 <div className="space-y-3 text-xs">
                   {/* Integrations Sub-Tab Strip */}
-                  <div className="flex w-full flex-wrap gap-1 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-1">
+                  <div className="flex w-full flex-wrap gap-1 rounded-lg border border-[#2d2f36] bg-[#141517] p-1">
                     {(
                       [
                         {
@@ -1571,7 +1571,7 @@ export function OfficerLockModal({
                           className={`flex min-w-[96px] flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                             active
                               ? 'bg-[#5865f2] text-white'
-                              : 'text-[#b5bac1] hover:bg-[#2b2d31] hover:text-white'
+                              : 'text-[#b5bac1] hover:bg-[#1e1f22] hover:text-white'
                           }`}
                         >
                           {sub.dot !== undefined && (
@@ -1595,7 +1595,7 @@ export function OfficerLockModal({
                                   ? 'bg-black/25 text-white'
                                   : sub.configured
                                     ? 'bg-[#23a559]/20 text-[#6ee7a0]'
-                                    : 'bg-[#313338] text-[#949ba4]'
+                                    : 'bg-[#25272d] text-[#949ba4]'
                               }`}
                             >
                               {sub.badge}
@@ -1608,7 +1608,7 @@ export function OfficerLockModal({
 
                   {/* DISCORD SUB-TAB: Unified Compact Webhooks Card */}
                   {integrationsSubTab === 'discord' && (
-                    <div className="divide-y divide-[#3f4147]/70 rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                    <div className="divide-y divide-[#2d2f36]/70 rounded-lg border border-[#2d2f36] bg-[#141517]">
                       {/* Row 1: Main Raid & SR Webhook */}
                       <div className="space-y-2 p-3.5">
                         <div className="flex items-center justify-between gap-2">
@@ -1625,7 +1625,7 @@ export function OfficerLockModal({
                             className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                               hasDiscordWebhook
                                 ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                                : 'bg-[#313338] text-[#949ba4]'
+                                : 'bg-[#25272d] text-[#949ba4]'
                             }`}
                           >
                             {hasDiscordWebhook ? 'Configured' : 'Not set'}
@@ -1641,7 +1641,7 @@ export function OfficerLockModal({
                                 ? 'Paste new URL to replace...'
                                 : 'https://discord.com/api/webhooks/...'
                             }
-                            className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="min-w-[180px] flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                           <button
                             type="button"
@@ -1694,7 +1694,7 @@ export function OfficerLockModal({
                                     setTestingWebhook(false);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#2c2e36] disabled:opacity-50"
                               >
                                 <Send size={11} />
                                 {testingWebhook ? 'Sending...' : 'Test'}
@@ -1720,7 +1720,7 @@ export function OfficerLockModal({
                                     setSavingWebhook(false);
                                   }
                                 }}
-                                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                                className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#2c2e36] disabled:opacity-50"
                               >
                                 Clear
                               </button>
@@ -1745,7 +1745,7 @@ export function OfficerLockModal({
                             className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                               hasCraftDiscordWebhook
                                 ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                                : 'bg-[#313338] text-[#949ba4]'
+                                : 'bg-[#25272d] text-[#949ba4]'
                             }`}
                           >
                             {hasCraftDiscordWebhook === null
@@ -1765,7 +1765,7 @@ export function OfficerLockModal({
                                 ? 'Paste new URL to replace...'
                                 : 'https://discord.com/api/webhooks/...'
                             }
-                            className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="min-w-[180px] flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                           <button
                             type="button"
@@ -1827,7 +1827,7 @@ export function OfficerLockModal({
                                     setTestingCraftWebhook(false);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#2c2e36] disabled:opacity-50"
                               >
                                 <Send size={11} />
                                 {testingCraftWebhook ? 'Sending...' : 'Test'}
@@ -1858,7 +1858,7 @@ export function OfficerLockModal({
                                     setSavingCraftWebhook(false);
                                   }
                                 }}
-                                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                                className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#2c2e36] disabled:opacity-50"
                               >
                                 Clear
                               </button>
@@ -1883,7 +1883,7 @@ export function OfficerLockModal({
                             className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                               hasAbsenceDiscordWebhook
                                 ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                                : 'bg-[#313338] text-[#949ba4]'
+                                : 'bg-[#25272d] text-[#949ba4]'
                             }`}
                           >
                             {hasAbsenceDiscordWebhook === null
@@ -1903,7 +1903,7 @@ export function OfficerLockModal({
                                 ? 'Paste new URL to replace...'
                                 : 'https://discord.com/api/webhooks/...'
                             }
-                            className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="min-w-[180px] flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                           <button
                             type="button"
@@ -1965,7 +1965,7 @@ export function OfficerLockModal({
                                     setTestingAbsenceWebhook(false);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-medium text-[#f2f3f5] hover:bg-[#2c2e36] disabled:opacity-50"
                               >
                                 <Send size={11} />
                                 {testingAbsenceWebhook ? 'Sending...' : 'Test'}
@@ -1996,7 +1996,7 @@ export function OfficerLockModal({
                                     setSavingAbsenceWebhook(false);
                                   }
                                 }}
-                                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#383a40] disabled:opacity-50"
+                                className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] font-medium text-[#fda4af] hover:bg-[#2c2e36] disabled:opacity-50"
                               >
                                 Clear
                               </button>
@@ -2011,7 +2011,7 @@ export function OfficerLockModal({
                   {integrationsSubTab === 'raidhelper' && (
                   <>
                   {/* Raid-Helper Discord Bot & Auto-Draft Sync */}
-                  <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                  <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold text-[#f2f3f5]">
@@ -2027,7 +2027,7 @@ export function OfficerLockModal({
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           hasRaidHelperApiKey
                             ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                            : 'bg-[#313338] text-[#949ba4]'
+                            : 'bg-[#25272d] text-[#949ba4]'
                         }`}
                       >
                         {hasRaidHelperApiKey ? 'API Key Saved' : 'No API Key'}
@@ -2049,7 +2049,7 @@ export function OfficerLockModal({
                               ? 'Paste new key to replace, or leave blank to clear'
                               : 'Paste Raid-Helper API key'
                           }
-                          className="min-w-[180px] flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="min-w-[180px] flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -2091,7 +2091,7 @@ export function OfficerLockModal({
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                    <div className="space-y-2.5 border-t border-[#2d2f36] pt-3">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-[11px] text-[#b5bac1]">
@@ -2102,7 +2102,7 @@ export function OfficerLockModal({
                             value={rhServerIdInput}
                             onChange={(e) => setRhServerIdInput(e.target.value)}
                             placeholder="Right-click server → Copy ID"
-                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                         </div>
                         <div>
@@ -2114,7 +2114,7 @@ export function OfficerLockModal({
                             value={rhChannelIdInput}
                             onChange={(e) => setRhChannelIdInput(e.target.value)}
                             placeholder="Filter to one channel"
-                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -2124,7 +2124,7 @@ export function OfficerLockModal({
                           type="checkbox"
                           checked={rhAutoSyncInput}
                           onChange={(e) => setRhAutoSyncInput(e.target.checked)}
-                          className="rounded border-[#3f4147] bg-[#2b2d31]"
+                          className="rounded border-[#2d2f36] bg-[#1e1f22]"
                         />
                         <span>
                           Automatically create drafts for upcoming events every 30 min
@@ -2196,7 +2196,7 @@ export function OfficerLockModal({
                   </>
                   )}
                   {integrationsSubTab === 'wcl' && (
-                  <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                  <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold text-[#f2f3f5]">
@@ -2212,7 +2212,7 @@ export function OfficerLockModal({
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           hasWclCredentials
                             ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                            : 'bg-[#313338] text-[#949ba4]'
+                            : 'bg-[#25272d] text-[#949ba4]'
                         }`}
                       >
                         {hasWclCredentials ? 'Credentials Saved' : 'Not set'}
@@ -2233,7 +2233,7 @@ export function OfficerLockModal({
                           placeholder={
                             hasWclCredentials ? 'New Client ID (blank to clear)' : 'WCL Client ID'
                           }
-                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         />
                         <input
                           type="password"
@@ -2244,7 +2244,7 @@ export function OfficerLockModal({
                               ? 'New Client Secret (blank to clear)'
                               : 'WCL Client Secret'
                           }
-                          className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                          className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                         />
                       </div>
                       <button
@@ -2288,7 +2288,7 @@ export function OfficerLockModal({
                       </button>
                     </div>
 
-                    <div className="space-y-2.5 border-t border-[#3f4147] pt-3">
+                    <div className="space-y-2.5 border-t border-[#2d2f36] pt-3">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-[11px] text-[#b5bac1]">
@@ -2299,7 +2299,7 @@ export function OfficerLockModal({
                             value={wclGuildInput}
                             onChange={(e) => setWclGuildInput(e.target.value)}
                             placeholder="e.g. Smilers"
-                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                         </div>
                         <div>
@@ -2311,7 +2311,7 @@ export function OfficerLockModal({
                             value={wclServerInput}
                             onChange={(e) => setWclServerInput(e.target.value)}
                             placeholder="e.g. forever or server-slug"
-                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           />
                         </div>
                         <div>
@@ -2320,7 +2320,7 @@ export function OfficerLockModal({
                             value={wclRegionInput}
                             onChange={(e) => setWclRegionInput(e.target.value)}
                             style={{ colorScheme: 'dark' }}
-                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           >
                             <option value="us">US</option>
                             <option value="eu">EU</option>
@@ -2336,7 +2336,7 @@ export function OfficerLockModal({
                             value={wclHostInput}
                             onChange={(e) => setWclHostInput(e.target.value)}
                             style={{ colorScheme: 'dark' }}
-                            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           >
                             <option value="forever.warcraftlogs.com">forever.warcraftlogs.com</option>
                             <option value="classic.warcraftlogs.com">classic.warcraftlogs.com</option>
@@ -2352,7 +2352,7 @@ export function OfficerLockModal({
                             type="checkbox"
                             checked={wclParsesPublicInput}
                             onChange={(e) => setWclParsesPublicInput(e.target.checked)}
-                            className="rounded border-[#3f4147] bg-[#2b2d31]"
+                            className="rounded border-[#2d2f36] bg-[#1e1f22]"
                           />
                           <span>Show Parse Rankings / DPS Leaderboard to raiders</span>
                         </label>
@@ -2361,7 +2361,7 @@ export function OfficerLockModal({
                             type="checkbox"
                             checked={wclConsumablesPublicInput}
                             onChange={(e) => setWclConsumablesPublicInput(e.target.checked)}
-                            className="rounded border-[#3f4147] bg-[#2b2d31]"
+                            className="rounded border-[#2d2f36] bg-[#1e1f22]"
                           />
                           <span>Show Consumable / Buff Checks to raiders</span>
                         </label>
@@ -2434,7 +2434,7 @@ export function OfficerLockModal({
                   {integrationsSubTab === 'gargul' && (
                   <div className="space-y-3">
                   {/* Companion Downloads */}
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                  <div className="space-y-2.5 rounded-lg border border-[#2d2f36] bg-[#141517] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Download size={14} className="text-[#23a559]" />
@@ -2497,7 +2497,7 @@ export function OfficerLockModal({
                     </p>
                   </div>
 
-                  <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4">
+                  <div className="space-y-2.5 rounded-lg border border-[#2d2f36] bg-[#141517] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold text-[#f2f3f5]">
@@ -2513,10 +2513,10 @@ export function OfficerLockModal({
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           !bnetStatus?.linked || !bnetStatus.is_officer
-                            ? 'bg-[#313338] text-[#949ba4]'
+                            ? 'bg-[#25272d] text-[#949ba4]'
                             : hasSyncToken
                               ? 'bg-[#23a559]/15 text-[#6ee7a0]'
-                              : 'bg-[#313338] text-[#949ba4]'
+                              : 'bg-[#25272d] text-[#949ba4]'
                         }`}
                       >
                         {!bnetStatus?.linked
@@ -2541,7 +2541,7 @@ export function OfficerLockModal({
                     </p>
 
                     {!bnetStatus?.linked ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 text-[11px] text-[#b5bac1]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#2d2f36] bg-[#1e1f22] p-2.5 text-[11px] text-[#b5bac1]">
                         <span>
                           Sign in with a verified Battle.net officer account to generate your own
                           sync token.
@@ -2557,7 +2557,7 @@ export function OfficerLockModal({
                         </button>
                       </div>
                     ) : !bnetStatus.is_officer ? (
-                      <div className="rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 text-[11px] text-[#fda4af]">
+                      <div className="rounded border border-[#2d2f36] bg-[#1e1f22] p-2.5 text-[11px] text-[#fda4af]">
                         Only verified Battle.net officers can generate or manage a Desktop Sync
                         Token.
                       </div>

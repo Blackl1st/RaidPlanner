@@ -2482,9 +2482,9 @@ function GuildPlannerWorkspace({
 
   if (guildNotFound) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#1e1f22] p-6 text-[#f2f3f5]">
-        <div className="w-full max-w-md rounded-lg border border-[#3f4147] bg-[#2b2d31] p-6 text-center shadow-2xl">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#3f4147] bg-[#1e1f22]">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#141517] p-6 text-[#f2f3f5]">
+        <div className="w-full max-w-md rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-6 text-center shadow-2xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#2d2f36] bg-[#141517]">
             <GuildEmblem size={30} />
           </div>
           <h1 className="mt-4 text-base font-bold text-[#f2f3f5]">
@@ -2492,7 +2492,7 @@ function GuildPlannerWorkspace({
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-[#b5bac1]">
             No guild has been provisioned for slug{' '}
-            <code className="rounded bg-[#1e1f22] px-1.5 py-0.5 font-mono text-[#c9cdfb]">
+            <code className="rounded bg-[#141517] px-1.5 py-0.5 font-mono text-[#c9cdfb]">
               {guildId}
             </code>
             .
@@ -2500,7 +2500,7 @@ function GuildPlannerWorkspace({
           <p className="mt-2 text-[11px] text-[#949ba4]">
             Site admins can create this guild in Supabase SQL Editor with:
           </p>
-          <pre className="mt-2 overflow-x-auto rounded border border-[#3f4147] bg-[#1e1f22] p-2.5 text-left font-mono text-[11px] text-[#c9cdfb]">
+          <pre className="mt-2 overflow-x-auto rounded border border-[#2d2f36] bg-[#141517] p-2.5 text-left font-mono text-[11px] text-[#c9cdfb]">
             {`SELECT public.provision_guild('${guildId}', '<Guild Name>', 'OfficerPass123!');`}
           </pre>
           <button
@@ -2524,15 +2524,15 @@ function GuildPlannerWorkspace({
       raiders={raiders}
       canEdit={canEdit}
     >
-    <div className="flex min-h-screen flex-col bg-[#1e1f22] text-[#f2f3f5]">
+    <div className="flex min-h-screen flex-col bg-[#141517] text-[#f2f3f5]">
       {/* Top Command Bar */}
-      <header className="border-b border-[#3f4147] bg-[#2b2d31]">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#141517]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onBackToGuilds}
-              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-white"
+              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-[11px] font-medium text-[#b5bac1] transition-colors hover:bg-[#25272d] hover:text-white"
               title="Switch guild"
             >
               <ArrowLeft size={12} />
@@ -2572,7 +2572,7 @@ function GuildPlannerWorkspace({
               <button
                 type="button"
                 onClick={() => setShowGuildAuditLog(true)}
-                className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
+                className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#25272d] hover:text-[#f2f3f5]"
                 title="View Officer Audit Log"
               >
                 <History size={13} className="text-purple-400" />
@@ -2583,7 +2583,7 @@ function GuildPlannerWorkspace({
             <button
               type="button"
               onClick={() => setShowTourModal(true)}
-              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
+              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#25272d] hover:text-[#f2f3f5]"
               title="Open Quick-Start Guide"
             >
               <HelpCircle size={13} className="text-[#5865f2]" />
@@ -2593,7 +2593,7 @@ function GuildPlannerWorkspace({
             <button
               type="button"
               onClick={() => setShowOfficerModal(true)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
+              className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] transition-colors hover:bg-[#25272d] hover:text-[#f2f3f5]"
               title={
                 !isSupabaseConfigured
                   ? 'Running in Local Mode — click to set up Supabase multi-officer sync'
@@ -2619,7 +2619,7 @@ function GuildPlannerWorkspace({
                 </>
               )}
               {isSupabaseConfigured && (
-                <span className="ml-0.5 inline-flex items-center gap-1 rounded bg-[#2b2d31] px-1.5 py-0.5 text-[10px] font-semibold text-[#dbdee1] tabular-nums">
+                <span className="ml-0.5 inline-flex items-center gap-1 rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-semibold text-[#dbdee1] tabular-nums">
                   <Cloud
                     size={10}
                     className={
@@ -2638,7 +2638,7 @@ function GuildPlannerWorkspace({
         </div>
 
         {/* Clean Navigation Tabs Bar */}
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-2 border-t border-[#3f4147] px-3 sm:gap-4 sm:px-6">
+        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-3 sm:gap-4 sm:px-6">
           <div className="flex w-full items-center gap-3 overflow-x-auto sm:w-auto sm:gap-4">
             <button
               type="button"
@@ -2663,7 +2663,7 @@ function GuildPlannerWorkspace({
             >
               <LayoutGrid size={13} />
               Raid Draft
-              <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
+              <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
                 {draftHiddenForViewer ? 'Hidden' : `${totalDrafted}/${totalSlots}`}
               </span>
             </button>
@@ -2678,7 +2678,7 @@ function GuildPlannerWorkspace({
             >
               <Users size={13} />
               Guild Roster
-              <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
+              <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1] tabular-nums">
                 {raiders.length}
               </span>
             </button>
@@ -2742,7 +2742,7 @@ function GuildPlannerWorkspace({
 
       {/* Contextual Raid Draft Toolbar (shown ONLY on the Raid Draft tab) */}
       {effectiveActiveTab === 'draft' && (
-        <div className="border-b border-[#3f4147] bg-[#232428]">
+        <div className="border-b border-[#2d2f36] bg-[#1a1b1f]">
           <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-6">
             {/* Left: Raid Night + Size + Split count */}
             <div className="flex flex-wrap items-center gap-2">
@@ -2760,7 +2760,7 @@ function GuildPlannerWorkspace({
                     onChange={(e) => setDraftPresetName(e.target.value)}
                     onBlur={handleCommitPresetRename}
                     autoFocus
-                    className="w-40 rounded border border-[#5865f2] bg-[#1e1f22] px-2 py-1 text-xs font-semibold text-[#f2f3f5] outline-none"
+                    className="w-40 rounded border border-[#5865f2] bg-[#141517] px-2 py-1 text-xs font-semibold text-[#f2f3f5] outline-none"
                   />
                   <button
                     type="submit"
@@ -2776,7 +2776,7 @@ function GuildPlannerWorkspace({
                     setActivePresetId(e.target.value);
                     setSelectedPoolRaiderId(null);
                   }}
-                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                  className="rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   title="Switch between saved raid night drafts"
                 >
                   {presets.map((p) => (
@@ -2795,7 +2795,7 @@ function GuildPlannerWorkspace({
                       setDraftPresetName(activePreset.name);
                       setEditingPresetName(true);
                     }}
-                    className="rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-[#f2f3f5]"
+                    className="rounded border border-[#2d2f36] bg-[#1e1f22] p-1.5 text-[#b5bac1] hover:bg-[#2c2e36] hover:text-[#f2f3f5]"
                     title="Rename current raid night"
                   >
                     <Edit3 size={12} />
@@ -2803,7 +2803,7 @@ function GuildPlannerWorkspace({
                   <button
                     type="button"
                     onClick={handleCreatePreset}
-                    className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                    className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
                     title="Create a new raid night"
                   >
                     <Plus size={12} />
@@ -2813,7 +2813,7 @@ function GuildPlannerWorkspace({
                     <button
                       type="button"
                       onClick={handleDeletePreset}
-                      className="rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#b5bac1] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
+                      className="rounded border border-[#2d2f36] bg-[#1e1f22] p-1.5 text-[#b5bac1] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
                       title="Delete this raid night"
                     >
                       <Trash2 size={12} />
@@ -2822,9 +2822,9 @@ function GuildPlannerWorkspace({
                 </div>
               )}
 
-              <div className="hidden h-4 w-px bg-[#3f4147] sm:block" />
+              <div className="hidden h-4 w-px bg-[#2d2f36] sm:block" />
 
-              <div className="inline-flex items-center rounded border border-[#3f4147] bg-[#1e1f22] p-0.5">
+              <div className="inline-flex items-center rounded border border-[#2d2f36] bg-[#141517] p-0.5">
                 {([10, 20, 40] as RaidSize[]).map((size) => {
                   const meta = RAID_SIZE_META[size];
                   const active = raidSize === size;
@@ -2847,12 +2847,12 @@ function GuildPlannerWorkspace({
                 })}
               </div>
 
-              <div className="inline-flex items-center overflow-hidden rounded border border-[#3f4147] bg-[#1e1f22]">
+              <div className="inline-flex items-center overflow-hidden rounded border border-[#2d2f36] bg-[#141517]">
                 <button
                   type="button"
                   onClick={() => handleChangeGroupCount(groupCount - 1)}
                   disabled={!canEdit || groupCount <= 1}
-                  className="border-r border-[#3f4147] px-1.5 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
+                  className="border-r border-[#2d2f36] px-1.5 py-1 text-xs text-[#b5bac1] hover:bg-[#25272d] hover:text-white disabled:opacity-35"
                   title="Remove raid split"
                 >
                   <Minus size={11} />
@@ -2864,7 +2864,7 @@ function GuildPlannerWorkspace({
                   type="button"
                   onClick={() => handleChangeGroupCount(groupCount + 1)}
                   disabled={!canEdit || groupCount >= 8}
-                  className="border-l border-[#3f4147] px-1.5 py-1 text-xs text-[#b5bac1] hover:bg-[#313338] hover:text-white disabled:opacity-35"
+                  className="border-l border-[#2d2f36] px-1.5 py-1 text-xs text-[#b5bac1] hover:bg-[#25272d] hover:text-white disabled:opacity-35"
                   title="Add raid split"
                 >
                   <Plus size={11} />
@@ -2878,7 +2878,7 @@ function GuildPlannerWorkspace({
                 <button
                   type="button"
                   onClick={() => setShowRaidHelperModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
                   title="Sync Raid-Helper Discord signups"
                 >
                   <CalendarPlus size={13} className="text-[#5865f2]" />
@@ -2895,7 +2895,7 @@ function GuildPlannerWorkspace({
               )}
 
               {canEdit && (
-                <div className="inline-flex overflow-hidden rounded border border-[#3f4147] bg-[#2b2d31]">
+                <div className="inline-flex overflow-hidden rounded border border-[#2d2f36] bg-[#1e1f22]">
                   <button
                     type="button"
                     onClick={handleAutoBalance}
@@ -2905,7 +2905,7 @@ function GuildPlannerWorkspace({
                         ? 'Balance splits by missing buffs and WCL Best Perf. Avg'
                         : 'Balance splits by missing raid buffs'
                     }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40] disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36] disabled:opacity-40"
                   >
                     <Shuffle size={13} />
                     Auto-Balance
@@ -2915,10 +2915,10 @@ function GuildPlannerWorkspace({
                       type="button"
                       onClick={() => setAutoBalanceUseWcl((v) => !v)}
                       title="Include WCL Best Perf. Avg when balancing within each role (on by default)"
-                      className={`border-l border-[#3f4147] px-2 py-1.5 text-[10px] font-semibold transition-colors ${
+                      className={`border-l border-[#2d2f36] px-2 py-1.5 text-[10px] font-semibold transition-colors ${
                         autoBalanceUseWcl
                           ? 'bg-[#5865f2]/20 text-[#c9cdfb] hover:bg-[#5865f2]/30'
-                          : 'text-[#949ba4] hover:bg-[#383a40] hover:text-[#dbdee1]'
+                          : 'text-[#949ba4] hover:bg-[#2c2e36] hover:text-[#dbdee1]'
                       }`}
                     >
                       WCL {autoBalanceUseWcl ? '✓' : 'Off'}
@@ -2954,7 +2954,7 @@ function GuildPlannerWorkspace({
                 <button
                   type="button"
                   onClick={() => setShowMoreDraftMenu((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] hover:bg-[#383a40] hover:text-white"
+                  className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs font-medium text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white"
                 >
                   <MoreHorizontal size={14} />
                   <span>More</span>
@@ -2962,7 +2962,7 @@ function GuildPlannerWorkspace({
                 </button>
 
                 {showMoreDraftMenu && (
-                  <div className="absolute right-0 top-full z-40 mt-1.5 w-52 overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31] py-1 text-xs shadow-2xl">
+                  <div className="absolute right-0 top-full z-40 mt-1.5 w-52 overflow-hidden rounded-lg border border-[#2d2f36] bg-[#1e1f22] py-1 text-xs shadow-2xl">
                     {canEdit && (
                       <button
                         type="button"
@@ -2970,7 +2970,7 @@ function GuildPlannerWorkspace({
                           setShowMoreDraftMenu(false);
                           handleToggleHideDraft();
                         }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40]"
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#2c2e36]"
                       >
                         {hideDraftPublic ? (
                           <Eye size={13} className="text-amber-300" />
@@ -2987,14 +2987,14 @@ function GuildPlannerWorkspace({
                         setShowMoreDraftMenu(false);
                         setShowHistoryModal(true);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40]"
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-[#dbdee1] hover:bg-[#2c2e36]"
                     >
                       <span className="inline-flex items-center gap-2">
                         <History size={13} className="text-[#949ba4]" />
                         Raid History
                       </span>
                       {history.length > 0 && (
-                        <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#b5bac1]">
+                        <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] tabular-nums text-[#b5bac1]">
                           {history.length}
                         </span>
                       )}
@@ -3007,7 +3007,7 @@ function GuildPlannerWorkspace({
                           setShowMoreDraftMenu(false);
                           openExportModal();
                         }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40]"
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#2c2e36]"
                       >
                         <Download size={13} className="text-[#949ba4]" />
                         Import / Export JSON
@@ -3016,7 +3016,7 @@ function GuildPlannerWorkspace({
 
                     {canEdit && (
                       <>
-                        <div className="my-1 border-t border-[#3f4147]" />
+                        <div className="my-1 border-t border-[#2d2f36]" />
                         <button
                           type="button"
                           disabled={totalDrafted === 0 && benchIds.length === 0}
@@ -3024,7 +3024,7 @@ function GuildPlannerWorkspace({
                             setShowMoreDraftMenu(false);
                             handleClearAllDrafts();
                           }}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#383a40] disabled:opacity-40"
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[#dbdee1] hover:bg-[#2c2e36] disabled:opacity-40"
                         >
                           <Eraser size={13} className="text-[#949ba4]" />
                           Clear Draft Slots
@@ -3061,7 +3061,7 @@ function GuildPlannerWorkspace({
       {altWarning && (
         <div
           role="alert"
-          className="fixed left-1/2 top-4 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-lg border border-amber-400/60 bg-[#2b2d31] px-4 py-2.5 text-xs font-medium text-amber-200 shadow-2xl shadow-black/60"
+          className="fixed left-1/2 top-4 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-lg border border-amber-400/60 bg-[#1e1f22] px-4 py-2.5 text-xs font-medium text-amber-200 shadow-2xl shadow-black/60"
         >
           <ShieldAlert size={16} className="shrink-0 text-amber-400" />
           <span>{altWarning}</span>
@@ -3222,7 +3222,7 @@ function GuildPlannerWorkspace({
           {/* Raid Splits Workspace */}
           <div className="space-y-3.5">
             {draftHiddenForViewer ? (
-              <div className="flex flex-col items-center justify-center rounded-lg border border-[#3f4147] bg-[#2b2d31] px-6 py-16 text-center">
+              <div className="flex flex-col items-center justify-center rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-6 py-16 text-center">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300">
                   <EyeOff size={22} />
                 </div>
@@ -3246,7 +3246,7 @@ function GuildPlannerWorkspace({
                   <button
                     type="button"
                     onClick={() => setActiveTab('roster')}
-                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-4 py-2 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                    className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-4 py-2 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
                   >
                     <Users size={13} />
                     View Guild Roster
@@ -3256,7 +3256,7 @@ function GuildPlannerWorkspace({
             ) : (
               <>
                 {!canEdit && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2 text-xs text-[#dbdee1]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3.5 py-2 text-xs text-[#dbdee1]">
                     <div className="flex items-center gap-2">
                       <Lock size={13} className="text-[#5865f2]" />
                       <span>
@@ -3275,7 +3275,7 @@ function GuildPlannerWorkspace({
                 )}
 
                 {canEdit && raiders.length === 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3.5 py-2.5">
                     <div className="flex items-center gap-2 text-xs text-[#dbdee1]">
                       <ShieldAlert size={15} className="shrink-0 text-[#5865f2]" />
                       <span>
@@ -3506,17 +3506,17 @@ function GuildPlannerWorkspace({
           onClick={() => setShowImportExport(false)}
         >
           <div
-            className="w-full max-w-xl rounded-lg border border-[#3f4147] bg-[#2b2d31] p-5 shadow-2xl"
+            className="w-full max-w-xl rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#3f4147] pb-3">
+            <div className="flex items-center justify-between border-b border-[#2d2f36] pb-3">
               <h3 className="text-sm font-bold text-[#f2f3f5]">
                 {canEdit ? 'Import / Export Raid Plan JSON' : 'Export Raid Plan JSON'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowImportExport(false)}
-                className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
+                className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-[#f2f3f5]"
               >
                 <X size={16} />
               </button>
@@ -3527,7 +3527,7 @@ function GuildPlannerWorkspace({
               readOnly={!canEdit}
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
-              className="mt-3 w-full rounded border border-[#3f4147] bg-[#1e1f22] p-3 font-mono text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="mt-3 w-full rounded border border-[#2d2f36] bg-[#141517] p-3 font-mono text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
 
             {jsonError && (
@@ -3538,7 +3538,7 @@ function GuildPlannerWorkspace({
               <button
                 type="button"
                 onClick={handleCopyJson}
-                className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
               >
                 {copiedNotice ? 'Copied!' : 'Copy JSON'}
               </button>
@@ -3556,7 +3556,7 @@ function GuildPlannerWorkspace({
           </div>
         </div>
       )}
-      <footer className="mx-auto w-full max-w-[1720px] border-t border-[#3f4147]/70 px-4 py-3 text-center text-[11px] text-[#949ba4] sm:px-6">
+      <footer className="mx-auto w-full max-w-[1720px] border-t border-[#2d2f36]/70 px-4 py-3 text-center text-[11px] text-[#949ba4] sm:px-6">
         <strong className="text-[#dbdee1]">{guildProfile.name}</strong> ·{' '}
         {guildProfile.serverName} · Guild Raid Planner
       </footer>

@@ -690,13 +690,13 @@ export function NativeSoftResPanel({
   return (
     <div className="space-y-4">
       {/* Week Switcher & Officer Create Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={activeWeekIndex === -1 || activeWeekIndex >= weeks.length - 1}
             onClick={() => onSelectWeek(weeks[activeWeekIndex + 1].id)}
-            className="rounded border border-[#3f4147] bg-[#1e1f22] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-white disabled:opacity-35"
+            className="rounded border border-[#2d2f36] bg-[#141517] p-1.5 text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white disabled:opacity-35"
             title="Previous raid week"
           >
             <ChevronLeft size={14} />
@@ -706,7 +706,7 @@ export function NativeSoftResPanel({
             <select
               value={activeWeek?.id ?? ''}
               onChange={(e) => onSelectWeek(e.target.value)}
-              className="rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="rounded border border-[#2d2f36] bg-[#141517] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             >
               {weeks.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -724,7 +724,7 @@ export function NativeSoftResPanel({
             type="button"
             disabled={activeWeekIndex <= 0}
             onClick={() => onSelectWeek(weeks[activeWeekIndex - 1].id)}
-            className="rounded border border-[#3f4147] bg-[#1e1f22] p-1.5 text-[#b5bac1] hover:bg-[#383a40] hover:text-white disabled:opacity-35"
+            className="rounded border border-[#2d2f36] bg-[#141517] p-1.5 text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white disabled:opacity-35"
             title="Next raid week"
           >
             <ChevronRight size={14} />
@@ -742,7 +742,7 @@ export function NativeSoftResPanel({
                 setStatusMessage(`Copied direct link: ${directSrUrl}`);
                 setTimeout(() => setCopiedLink(false), 2000);
               }}
-              className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+              className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
               title="Copy direct link to this week's Soft-Res page"
             >
               {copiedLink ? <Check size={13} className="text-[#6ee7a0]" /> : <Link2 size={13} />}
@@ -808,7 +808,7 @@ export function NativeSoftResPanel({
                   );
                   setShowWeekSettings((v) => !v);
                 }}
-                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
               >
                 <Settings2 size={13} />
                 Week Rules
@@ -827,7 +827,7 @@ export function NativeSoftResPanel({
                 className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium ${
                   activeWeek.locked
                     ? 'border-amber-500/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-                    : 'border-[#3f4147] bg-[#313338] text-[#f2f3f5] hover:bg-[#383a40]'
+                    : 'border-[#2d2f36] bg-[#25272d] text-[#f2f3f5] hover:bg-[#2c2e36]'
                 }`}
               >
                 {activeWeek.locked ? <Lock size={13} /> : <Unlock size={13} />}
@@ -852,7 +852,7 @@ export function NativeSoftResPanel({
                 className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium ${
                   activeWeek.hideReservesFromRaiders
                     ? 'border-[#5865f2]/50 bg-[#5865f2]/15 text-[#c9cdfb]'
-                    : 'border-[#3f4147] bg-[#313338] text-[#f2f3f5] hover:bg-[#383a40]'
+                    : 'border-[#2d2f36] bg-[#25272d] text-[#f2f3f5] hover:bg-[#2c2e36]'
                 }`}
               >
                 {activeWeek.hideReservesFromRaiders ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -861,7 +861,7 @@ export function NativeSoftResPanel({
               <button
                 type="button"
                 onClick={() => setShowBaselineImport((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
                 title="Import Softres.it / Gargul string straight into this raid week"
               >
                 <Upload size={13} />
@@ -976,7 +976,7 @@ export function NativeSoftResPanel({
               );
             }
           }}
-          className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs"
+          className="space-y-2.5 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs"
         >
           <div className="font-semibold text-[#f2f3f5]">
             Import Softres.it / Gargul String into {activeWeek.label}
@@ -990,7 +990,7 @@ export function NativeSoftResPanel({
             onChange={(e) => setBaselineInput(e.target.value)}
             rows={4}
             placeholder="Paste eNqt... Gargul export string, JSON, or CSV here"
-            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 font-mono text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] p-2.5 font-mono text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
           />
           <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#dbdee1]">
             <label className="flex cursor-pointer items-center gap-1.5">
@@ -1021,7 +1021,7 @@ export function NativeSoftResPanel({
             <button
               type="button"
               onClick={() => setShowBaselineImport(false)}
-              className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1] hover:bg-[#383a40]"
+              className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-[#dbdee1] hover:bg-[#2c2e36]"
             >
               Cancel
             </button>
@@ -1055,7 +1055,7 @@ export function NativeSoftResPanel({
               setActionError(err instanceof Error ? err.message : 'Failed to create week.');
             }
           }}
-          className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs"
+          className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs"
         >
           <div className="font-semibold text-[#f2f3f5]">Create Weekly Soft-Res Session</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1064,7 +1064,7 @@ export function NativeSoftResPanel({
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
               placeholder="e.g. Week of Dec 29, 2026"
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5]"
             />
             <input
               type="date"
@@ -1073,13 +1073,13 @@ export function NativeSoftResPanel({
                 setNewWeekStart(e.target.value);
                 setNewLabel(formatWeekLabel(e.target.value));
               }}
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5]"
             />
             <div className="flex items-center gap-2">
               <select
                 value={newMaxSr}
                 onChange={(e) => setNewMaxSr(Number(e.target.value))}
-                className="flex-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+                className="flex-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5]"
               >
                 <option value={1}>1 SR / week</option>
                 <option value={2}>2 SR / week</option>
@@ -1093,7 +1093,7 @@ export function NativeSoftResPanel({
                   max={50}
                   value={newBlpAmount}
                   onChange={(e) => setNewBlpAmount(Number(e.target.value) || 0)}
-                  className="w-14 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[#f2f3f5]"
+                  className="w-14 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-[#f2f3f5]"
                 />
               </label>
             </div>
@@ -1109,7 +1109,7 @@ export function NativeSoftResPanel({
                   className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] ${
                     checked
                       ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
-                      : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                      : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4]'
                   }`}
                 >
                   <input
@@ -1157,7 +1157,7 @@ export function NativeSoftResPanel({
             <button
               type="button"
               onClick={() => setShowNewWeekForm(false)}
-              className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1] hover:bg-[#383a40]"
+              className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-[#dbdee1] hover:bg-[#2c2e36]"
             >
               Cancel
             </button>
@@ -1167,7 +1167,7 @@ export function NativeSoftResPanel({
 
       {/* Officer Week Rules Panel */}
       {showWeekSettings && activeWeek && canEdit && (
-        <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs">
+        <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-[#f2f3f5]">
               Rules for {activeWeek.label}
@@ -1229,7 +1229,7 @@ export function NativeSoftResPanel({
               onChange={(e) =>
                 void onUpdateWeek({ weekId: activeWeek.id, maxReserves: Number(e.target.value) })
               }
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1 text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1 text-[#f2f3f5]"
             >
               <option value={1}>1 SR / week</option>
               <option value={2}>2 SR / week</option>
@@ -1261,7 +1261,7 @@ export function NativeSoftResPanel({
                     className={`rounded border px-2 py-1 text-[11px] font-medium ${
                       enabled
                         ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
-                        : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                        : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4]'
                     }`}
                   >
                     {enabled ? '✓ ' : ''}
@@ -1277,14 +1277,14 @@ export function NativeSoftResPanel({
           </p>
 
           {/* Per-Week Auto-Lock Time */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#3f4147] pt-3">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#2d2f36] pt-3">
             <Clock size={13} className="text-[#5865f2]" />
             <span className="font-semibold text-[#f2f3f5]">Auto-Lock at Raid Time:</span>
             <input
               type="datetime-local"
               value={lockAtInput}
               onChange={(e) => setLockAtInput(e.target.value)}
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-xs text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5]"
             />
             <button
               type="button"
@@ -1313,7 +1313,7 @@ export function NativeSoftResPanel({
                   await onSetWeekLockAt(activeWeek.id, null);
                   setStatusMessage('Cleared auto-lock time.');
                 }}
-                className="rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] text-[#b5bac1] hover:text-white"
+                className="rounded border border-[#2d2f36] bg-[#25272d] px-2 py-1 text-[11px] text-[#b5bac1] hover:text-white"
               >
                 Clear
               </button>
@@ -1321,7 +1321,7 @@ export function NativeSoftResPanel({
           </div>
 
           {/* Weekly Tuesday Auto-Create, Carry-Over & Discord @Role Ping */}
-          <div className="space-y-2 border-t border-[#3f4147] pt-3">
+          <div className="space-y-2 border-t border-[#2d2f36] pt-3">
             <div className="font-semibold text-[#f2f3f5]">
               Tuesday Auto-Rollover &amp; Discord Ping
             </div>
@@ -1349,12 +1349,12 @@ export function NativeSoftResPanel({
                 value={autoRoleId}
                 onChange={(e) => setAutoRoleId(e.target.value)}
                 placeholder="Discord Role ID for @Raider ping"
-                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
+                className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
               />
               <select
                 value={autoLockDay}
                 onChange={(e) => setAutoLockDay(Number(e.target.value))}
-                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
+                className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
               >
                 <option value={2}>Locks Tuesday</option>
                 <option value={3}>Locks Wednesday</option>
@@ -1368,7 +1368,7 @@ export function NativeSoftResPanel({
                 type="time"
                 value={autoLockTime}
                 onChange={(e) => setAutoLockTime(e.target.value)}
-                className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
+                className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px] text-[#f2f3f5]"
               />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1387,7 +1387,7 @@ export function NativeSoftResPanel({
                     className={`rounded border px-2 py-0.5 text-[10px] ${
                       checked
                         ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
-                        : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                        : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4]'
                     }`}
                   >
                     {checked ? '✓ ' : ''}
@@ -1426,7 +1426,7 @@ export function NativeSoftResPanel({
       )}
 
       {!activeWeek ? (
-        <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/50 p-10 text-center text-sm text-[#949ba4]">
+        <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#1e1f22]/50 p-10 text-center text-sm text-[#949ba4]">
           {canEdit
             ? 'Click "New Week" above to open your first weekly Soft-Res session.'
             : 'No weekly Soft-Res session is open yet. Check back once an officer opens this week!'}
@@ -1438,7 +1438,7 @@ export function NativeSoftResPanel({
             <span className="rounded bg-[#5865f2]/20 px-2 py-1 font-semibold text-[#c9cdfb]">
               {activeWeek.maxReserves} SR / week
             </span>
-            <span className="rounded bg-[#313338] px-2 py-1 text-[#dbdee1]">
+            <span className="rounded bg-[#25272d] px-2 py-1 text-[#dbdee1]">
               {activeWeek.allowDoubleReserve ? 'Double-Res Allowed' : 'No Double-Res'}
             </span>
             <span className="rounded bg-purple-500/20 px-2 py-1 font-medium text-purple-200">
@@ -1449,7 +1449,7 @@ export function NativeSoftResPanel({
               return (
                 <span
                   key={rid}
-                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[#b5bac1]"
+                  className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-[#b5bac1]"
                 >
                   {found?.name ?? rid}
                 </span>
@@ -1465,7 +1465,7 @@ export function NativeSoftResPanel({
                 className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium ${
                   isWeekEffectivelyLocked
                     ? 'bg-[#f23f42]/20 text-[#fda4af]'
-                    : 'bg-[#1e1f22] text-[#dbdee1]'
+                    : 'bg-[#141517] text-[#dbdee1]'
                 }`}
               >
                 <Clock size={11} />
@@ -1500,7 +1500,7 @@ export function NativeSoftResPanel({
                   return (
                     <span
                       key={id}
-                      className="inline-flex items-center gap-1.5 rounded border border-amber-500/40 bg-[#1e1f22] px-2 py-1 text-[11px] text-amber-100"
+                      className="inline-flex items-center gap-1.5 rounded border border-amber-500/40 bg-[#141517] px-2 py-1 text-[11px] text-amber-100"
                     >
                       <a
                         href={`https://www.wowhead.com/forever/item=${id}`}
@@ -1531,7 +1531,7 @@ export function NativeSoftResPanel({
           )}
 
           {/* Player Battle.net Selection Card */}
-          <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-xs">
+          <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5 text-xs">
             {!bnetStatus?.linked && !(canEdit && selectableChars.length > 0) ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-[#dbdee1]">
@@ -1564,7 +1564,7 @@ export function NativeSoftResPanel({
                     value={activeChar?.bnet_character_id ?? ''}
                     onChange={(e) => setSelectedCharId(Number(e.target.value))}
                     style={{ colorScheme: 'dark' }}
-                    className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 font-semibold text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 font-semibold text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   >
                     {myChars.length > 0 && (
                       <optgroup label={canEdit ? 'Your Characters' : 'Characters'}>
@@ -1572,7 +1572,7 @@ export function NativeSoftResPanel({
                           <option
                             key={ch.bnet_character_id}
                             value={ch.bnet_character_id}
-                            className="bg-[#1e1f22] text-[#f2f3f5]"
+                            className="bg-[#141517] text-[#f2f3f5]"
                           >
                             {ch.display_name} (Lv {ch.level})
                           </option>
@@ -1585,7 +1585,7 @@ export function NativeSoftResPanel({
                           <option
                             key={ch.bnet_character_id}
                             value={ch.bnet_character_id}
-                            className="bg-[#1e1f22] text-[#f2f3f5]"
+                            className="bg-[#141517] text-[#f2f3f5]"
                           >
                             {ch.display_name}
                           </option>
@@ -1649,7 +1649,7 @@ export function NativeSoftResPanel({
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Loot Catalog Picker */}
-            <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 lg:col-span-7">
+            <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5 lg:col-span-7">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[160px] flex-1">
                   <Search
@@ -1661,7 +1661,7 @@ export function NativeSoftResPanel({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search item, boss, armor type, or ID..."
-                    className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded border border-[#2d2f36] bg-[#141517] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
                 <select
@@ -1670,7 +1670,7 @@ export function NativeSoftResPanel({
                     setRaidFilter(e.target.value);
                     setBossFilter('all');
                   }}
-                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                  className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1.5 text-xs text-[#f2f3f5]"
                 >
                   <option value="all">All Enabled Raids</option>
                   {FOREVER_RAID_LOOT_CATALOG.filter((r) =>
@@ -1684,7 +1684,7 @@ export function NativeSoftResPanel({
                 <select
                   value={bossFilter}
                   onChange={(e) => setBossFilter(e.target.value)}
-                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                  className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1.5 text-xs text-[#f2f3f5]"
                 >
                   <option value="all">All Bosses</option>
                   {availableBosses.map((b) => (
@@ -1696,7 +1696,7 @@ export function NativeSoftResPanel({
                 <select
                   value={slotFilter}
                   onChange={(e) => setSlotFilter(e.target.value)}
-                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                  className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1.5 text-xs text-[#f2f3f5]"
                 >
                   <option value="all">All Slots</option>
                   {availableSlots.map((s) => (
@@ -1727,7 +1727,7 @@ export function NativeSoftResPanel({
                           ? 'border-amber-500/35 bg-amber-500/5'
                           : myPicks.length > 0
                             ? 'border-purple-500/45 bg-purple-500/10'
-                            : 'border-[#3f4147]/70 bg-[#1e1f22]/70 hover:bg-[#313338]'
+                            : 'border-[#2d2f36]/70 bg-[#141517]/70 hover:bg-[#25272d]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -1756,7 +1756,7 @@ export function NativeSoftResPanel({
                             </span>
                           )}
                           {!reservesHidden && totalPicks > 0 && (
-                            <span className="rounded bg-[#313338] px-1.5 py-0.5 text-[10px] text-[#949ba4]">
+                            <span className="rounded bg-[#25272d] px-1.5 py-0.5 text-[10px] text-[#949ba4]">
                               {totalPicks} SR
                             </span>
                           )}
@@ -1775,7 +1775,7 @@ export function NativeSoftResPanel({
                             className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-semibold ${
                               isHr
                                 ? 'border-amber-500/60 bg-amber-500/25 text-amber-100'
-                                : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1] hover:border-amber-500/40 hover:text-amber-200'
+                                : 'border-[#2d2f36] bg-[#1e1f22] text-[#b5bac1] hover:border-amber-500/40 hover:text-amber-200'
                             }`}
                             title={isHr ? 'Remove Hard Reserve' : 'Hard Reserve this item'}
                           >
@@ -1830,7 +1830,7 @@ export function NativeSoftResPanel({
             </div>
 
             {/* Submitted Reserves Summary */}
-            <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 lg:col-span-5">
+            <div className="space-y-2.5 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
                   {reservesHidden
@@ -1844,7 +1844,7 @@ export function NativeSoftResPanel({
                     </span>
                   )}
                   {canEdit && !reservesHidden && (
-                    <div className="inline-flex rounded-md border border-[#3f4147] bg-[#1e1f22] p-0.5 text-[10px] font-semibold">
+                    <div className="inline-flex rounded-md border border-[#2d2f36] bg-[#141517] p-0.5 text-[10px] font-semibold">
                       <button
                         type="button"
                         onClick={() => setReservesViewMode('list')}
@@ -1885,18 +1885,18 @@ export function NativeSoftResPanel({
                   {reservesByBoss.map((boss) => (
                     <div
                       key={boss.bossName}
-                      className="overflow-hidden rounded-lg border border-[#3f4147]/80 bg-[#1e1f22]/75"
+                      className="overflow-hidden rounded-lg border border-[#2d2f36]/80 bg-[#141517]/75"
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-[#3f4147]/60 bg-[#232428] px-2.5 py-1.5">
+                      <div className="flex items-center justify-between gap-2 border-b border-[#2d2f36]/60 bg-[#1a1b1f] px-2.5 py-1.5">
                         <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#dbdee1]">
                           {boss.bossName}
                         </span>
-                        <span className="shrink-0 rounded-full bg-[#313338] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#b5bac1]">
+                        <span className="shrink-0 rounded-full bg-[#25272d] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#b5bac1]">
                           {boss.totalReserves} SR
                         </span>
                       </div>
 
-                      <div className="divide-y divide-[#3f4147]/45">
+                      <div className="divide-y divide-[#2d2f36]/45">
                         {boss.items.map((item) => {
                           const contested = item.picks.length >= 2;
                           return (
@@ -1916,7 +1916,7 @@ export function NativeSoftResPanel({
                                 <div className="flex shrink-0 items-center gap-1.5">
                                   {historyLoadedForGuild === guildId && (
                                     <span
-                                      className="rounded border border-[#3f4147]/70 bg-[#1e1f22] px-1.5 py-0.5 text-[9px] font-medium text-[#949ba4]"
+                                      className="rounded border border-[#2d2f36]/70 bg-[#141517] px-1.5 py-0.5 text-[9px] font-medium text-[#949ba4]"
                                       title="Last recorded Hyjal Summit drop in Loot History"
                                     >
                                       {item.lastDroppedAt
@@ -1928,7 +1928,7 @@ export function NativeSoftResPanel({
                                     className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                                       contested
                                         ? 'border-amber-500/45 bg-amber-500/20 text-amber-200'
-                                        : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1]'
+                                        : 'border-[#2d2f36] bg-[#1e1f22] text-[#b5bac1]'
                                     }`}
                                   >
                                     {item.picks.length} SR
@@ -1940,7 +1940,7 @@ export function NativeSoftResPanel({
                                 {item.picks.map((pick) => (
                                   <span
                                     key={pick.reserve.id}
-                                    className="group inline-flex items-center gap-1 rounded border border-[#3f4147]/80 bg-[#2b2d31] py-0.5 pl-2 pr-1 text-[11px]"
+                                    className="group inline-flex items-center gap-1 rounded border border-[#2d2f36]/80 bg-[#1e1f22] py-0.5 pl-2 pr-1 text-[11px]"
                                     title={pick.reserve.note ?? undefined}
                                   >
                                     <button
@@ -1961,7 +1961,7 @@ export function NativeSoftResPanel({
                                       className={`rounded px-1 py-0.25 text-[9px] font-bold tabular-nums ${
                                         pick.blp > 0
                                           ? 'bg-purple-500/25 text-purple-200'
-                                          : 'bg-[#1e1f22] text-[#7c828d]'
+                                          : 'bg-[#141517] text-[#7c828d]'
                                       }`}
                                     >
                                       +{pick.blp}
@@ -1977,7 +1977,7 @@ export function NativeSoftResPanel({
                                     <button
                                       type="button"
                                       onClick={() => void onOfficerDeleteReserve(pick.reserve.id)}
-                                      className="rounded p-0.5 text-[#949ba4] opacity-0 transition-opacity hover:bg-[#383a40] hover:text-[#fda4af] focus:opacity-100 group-hover:opacity-100"
+                                      className="rounded p-0.5 text-[#949ba4] opacity-0 transition-opacity hover:bg-[#2c2e36] hover:text-[#fda4af] focus:opacity-100 group-hover:opacity-100"
                                       title={`Remove ${pick.reserve.characterName}'s reserve`}
                                       aria-label={`Remove ${pick.reserve.characterName}'s reserve`}
                                     >
@@ -2009,7 +2009,7 @@ export function NativeSoftResPanel({
                   return (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/70 bg-[#1e1f22]/70 px-2.5 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/70 bg-[#141517]/70 px-2.5 py-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -2059,7 +2059,7 @@ export function NativeSoftResPanel({
                               ? onOfficerDeleteReserve(r.id)
                               : onDeleteMyReserve(r.id))
                           }
-                          className="rounded p-1 text-[#949ba4] hover:bg-[#383a40] hover:text-[#fda4af]"
+                          className="rounded p-1 text-[#949ba4] hover:bg-[#2c2e36] hover:text-[#fda4af]"
                           title="Remove reserve"
                         >
                           <Trash2 size={12} />
@@ -2088,7 +2088,7 @@ export function NativeSoftResPanel({
                     await navigator.clipboard.writeText(text);
                     setStatusMessage('Copied reserves summary to clipboard.');
                   }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40]"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36]"
                 >
                   <Copy size={12} />
                   Copy Reserves List

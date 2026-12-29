@@ -181,7 +181,7 @@ export function RaidAttendancePanel({
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={sizeFilter}
@@ -190,7 +190,7 @@ export function RaidAttendancePanel({
               setInstanceFilter('all');
             }}
             style={{ colorScheme: 'dark' }}
-            className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+            className="rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
           >
             <option value="20m">20-Man Raids</option>
             <option value="20m_plus">20m+ (Excl. 10m)</option>
@@ -201,7 +201,7 @@ export function RaidAttendancePanel({
             value={weekFilter}
             onChange={(e) => setWeekFilter(e.target.value)}
             style={{ colorScheme: 'dark' }}
-            className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+            className="rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
           >
             <option value="all">All Raid Weeks</option>
             {weeks.map((w) => (
@@ -215,7 +215,7 @@ export function RaidAttendancePanel({
             value={instanceFilter}
             onChange={(e) => setInstanceFilter(e.target.value)}
             style={{ colorScheme: 'dark' }}
-            className="rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+            className="rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
           >
             <option value="all">All Instances</option>
             {instanceOptions.map((inst) => (
@@ -235,7 +235,7 @@ export function RaidAttendancePanel({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search raider, night, or boss..."
-              className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="w-full rounded border border-[#2d2f36] bg-[#141517] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
           </div>
         </div>
@@ -254,19 +254,19 @@ export function RaidAttendancePanel({
       </div>
 
       {snapshots.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center text-xs text-[#949ba4]">
+        <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#1e1f22]/60 p-10 text-center text-xs text-[#949ba4]">
           <Users size={24} className="mx-auto mb-2 text-[#5865f2]" />
           <p className="font-semibold text-[#dbdee1]">No raid attendance recorded yet</p>
           <p className="mt-1">
             With the <strong>RaidPlanner Sync</strong> WoW addon enabled, every boss kill (or{' '}
-            <code className="rounded bg-[#1e1f22] px-1 py-0.5 text-[#c9cdfb]">/rpsync attend</code>
+            <code className="rounded bg-[#141517] px-1 py-0.5 text-[#c9cdfb]">/rpsync attend</code>
             ) records your raid roster automatically and syncs via the desktop app on{' '}
-            <code className="rounded bg-[#1e1f22] px-1 py-0.5 text-[#c9cdfb]">/reload</code> or
+            <code className="rounded bg-[#141517] px-1 py-0.5 text-[#c9cdfb]">/reload</code> or
             logout.
           </p>
         </div>
       ) : sizeFilteredNights.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/60 p-10 text-center text-xs text-[#949ba4]">
+        <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#1e1f22]/60 p-10 text-center text-xs text-[#949ba4]">
           <Users size={24} className="mx-auto mb-2 text-[#5865f2]" />
           <p className="font-semibold text-[#dbdee1]">
             No raid nights match this raid size filter
@@ -279,15 +279,15 @@ export function RaidAttendancePanel({
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           {/* Player Attendance Summary */}
-          <div className="overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31] xl:col-span-7">
-            <div className="grid grid-cols-[minmax(140px,1.4fr)_80px_minmax(120px,1.6fr)_85px] items-center gap-2 border-b border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">
+          <div className="overflow-hidden rounded-lg border border-[#2d2f36] bg-[#1e1f22] xl:col-span-7">
+            <div className="grid grid-cols-[minmax(140px,1.4fr)_80px_minmax(120px,1.6fr)_85px] items-center gap-2 border-b border-[#2d2f36] bg-[#141517] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">
               <span>Character</span>
               <span>Nights</span>
               <span>Attendance %</span>
               <span className="text-right">Last Seen</span>
             </div>
 
-            <div className="max-h-[560px] divide-y divide-[#3f4147]/50 overflow-y-auto">
+            <div className="max-h-[560px] divide-y divide-[#2d2f36]/50 overflow-y-auto">
               {playerSummary.map((p) => {
                 const pct =
                   totalNights > 0 ? Math.round((p.nights / totalNights) * 100) : 0;
@@ -295,7 +295,7 @@ export function RaidAttendancePanel({
                 return (
                   <div
                     key={p.slug}
-                    className="grid grid-cols-[minmax(140px,1.4fr)_80px_minmax(120px,1.6fr)_85px] items-center gap-2 px-3 py-2 text-xs hover:bg-[#313338]"
+                    className="grid grid-cols-[minmax(140px,1.4fr)_80px_minmax(120px,1.6fr)_85px] items-center gap-2 px-3 py-2 text-xs hover:bg-[#25272d]"
                   >
                     <span
                       className="truncate font-semibold"
@@ -307,7 +307,7 @@ export function RaidAttendancePanel({
                       {p.nights} / {totalNights}
                     </span>
                     <div className="flex items-center gap-2">
-                      <div className="h-2.5 flex-1 overflow-hidden rounded bg-[#1e1f22]">
+                      <div className="h-2.5 flex-1 overflow-hidden rounded bg-[#141517]">
                         <div
                           className={`h-full rounded ${
                             pct >= 80
@@ -335,7 +335,7 @@ export function RaidAttendancePanel({
           </div>
 
           {/* Raid Night Log */}
-          <div className="space-y-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3 xl:col-span-5">
+          <div className="space-y-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3 xl:col-span-5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
               Recorded Raid Nights
             </h3>
@@ -345,12 +345,12 @@ export function RaidAttendancePanel({
                 return (
                   <div
                     key={night.nightKey}
-                    className="rounded border border-[#3f4147]/80 bg-[#1e1f22]/70"
+                    className="rounded border border-[#2d2f36]/80 bg-[#141517]/70"
                   >
                     <button
                       type="button"
                       onClick={() => setExpandedKey(isOpen ? null : night.nightKey)}
-                      className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-xs hover:bg-[#313338]"
+                      className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-xs hover:bg-[#25272d]"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
                         {isOpen ? (
@@ -368,13 +368,13 @@ export function RaidAttendancePanel({
                           </div>
                         </div>
                       </div>
-                      <span className="shrink-0 rounded bg-[#2b2d31] px-2 py-0.5 text-[10px] font-semibold text-[#dbdee1]">
+                      <span className="shrink-0 rounded bg-[#1e1f22] px-2 py-0.5 text-[10px] font-semibold text-[#dbdee1]">
                         {night.memberCount} raiders
                       </span>
                     </button>
 
                     {isOpen && (
-                      <div className="space-y-2 border-t border-[#3f4147]/60 px-2.5 py-2">
+                      <div className="space-y-2 border-t border-[#2d2f36]/60 px-2.5 py-2">
                         <div className="space-y-1">
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-[#949ba4]">
                             Boss Kills ({night.bossCount})
@@ -383,7 +383,7 @@ export function RaidAttendancePanel({
                             {night.encounters.map((enc, idx) => (
                               <div
                                 key={`${night.nightKey}-${enc.name}-${enc.recordedAt}-${idx}`}
-                                className="flex items-center justify-between gap-2 rounded bg-[#2b2d31]/60 px-2 py-1 text-[10px]"
+                                className="flex items-center justify-between gap-2 rounded bg-[#1e1f22]/60 px-2 py-1 text-[10px]"
                               >
                                 <span className="truncate text-[#dbdee1]">
                                   {enc.name}
@@ -412,7 +412,7 @@ export function RaidAttendancePanel({
                                 <span
                                   key={`${night.nightKey}-${a.character_slug}-${idx}`}
                                   title={`${a.killCount}/${night.bossCount} kill${night.bossCount === 1 ? '' : 's'}`}
-                                  className="rounded bg-[#2b2d31] px-2 py-0.5 text-[10px] font-medium"
+                                  className="rounded bg-[#1e1f22] px-2 py-0.5 text-[10px] font-medium"
                                   style={{ color: cls?.color ?? '#dbdee1' }}
                                 >
                                   {a.character_name}

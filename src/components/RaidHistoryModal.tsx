@@ -61,10 +61,10 @@ export function RaidHistoryModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31] shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[#2d2f36] bg-[#1e1f22] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3f4147] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2f36] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <History size={17} className="text-[#5865f2]" />
             <div>
@@ -93,7 +93,7 @@ export function RaidHistoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
+              className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-[#f2f3f5]"
             >
               <X size={16} />
             </button>
@@ -102,8 +102,8 @@ export function RaidHistoryModal({
 
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-5 lg:grid-cols-[1.1fr_1.4fr]">
           {/* Left: Fair Bench Rotation Leaderboard */}
-          <div className="flex flex-col rounded-md border border-[#3f4147] bg-[#1e1f22] p-3">
-            <div className="mb-2.5 flex items-center justify-between border-b border-[#3f4147] pb-2">
+          <div className="flex flex-col rounded-md border border-[#2d2f36] bg-[#141517] p-3">
+            <div className="mb-2.5 flex items-center justify-between border-b border-[#2d2f36] pb-2">
               <div className="flex items-center gap-1.5">
                 <Armchair size={14} className="text-[#5865f2]" />
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
@@ -132,7 +132,7 @@ export function RaidHistoryModal({
                     <div
                       key={r.id}
                       style={{ borderLeftColor: cls.color }}
-                      className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/80 border-l-4 bg-[#313338] px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/80 border-l-4 bg-[#25272d] px-2.5 py-1.5 text-xs"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <span
@@ -167,8 +167,8 @@ export function RaidHistoryModal({
           </div>
 
           {/* Right: Logged Nights */}
-          <div className="flex flex-col rounded-md border border-[#3f4147] bg-[#1e1f22] p-3">
-            <div className="mb-2.5 flex items-center justify-between border-b border-[#3f4147] pb-2">
+          <div className="flex flex-col rounded-md border border-[#2d2f36] bg-[#141517] p-3">
+            <div className="mb-2.5 flex items-center justify-between border-b border-[#2d2f36] pb-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
                 Completed Raid Nights
               </h4>
@@ -196,15 +196,15 @@ export function RaidHistoryModal({
                   return (
                     <div
                       key={entry.id}
-                      className="rounded border border-[#3f4147] bg-[#2b2d31] p-3 text-xs"
+                      className="rounded border border-[#2d2f36] bg-[#1e1f22] p-3 text-xs"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3f4147] pb-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d2f36] pb-2">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-[#f2f3f5]">
                               {entry.presetName}
                             </span>
-                            <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1]">
+                            <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1]">
                               {entry.raidSize}-Man
                             </span>
                             <span className="text-[11px] text-[#23a559] tabular-nums">
@@ -226,7 +226,7 @@ export function RaidHistoryModal({
                           <button
                             type="button"
                             onClick={() => onDeleteEntry(entry.id)}
-                            className="rounded p-1 text-[#949ba4] hover:bg-[#1e1f22] hover:text-[#f23f42]"
+                            className="rounded p-1 text-[#949ba4] hover:bg-[#141517] hover:text-[#f23f42]"
                             title="Delete history entry"
                           >
                             <Trash2 size={13} />
@@ -246,7 +246,7 @@ export function RaidHistoryModal({
                               return (
                                 <span
                                   key={id}
-                                  className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium"
+                                  className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium"
                                   style={{ color: WOW_CLASSES[r.classId].color }}
                                 >
                                   {r.name}
@@ -267,7 +267,7 @@ export function RaidHistoryModal({
                               return (
                                 <span
                                   key={id}
-                                  className="rounded border border-[#5865f2]/40 bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium"
+                                  className="rounded border border-[#5865f2]/40 bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium"
                                   style={{ color: WOW_CLASSES[r.classId].color }}
                                 >
                                   {r.name}

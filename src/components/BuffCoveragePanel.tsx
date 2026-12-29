@@ -47,7 +47,7 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
     ? 'border-[#23a559]/45 bg-[#23a559]/10 text-[#f2f3f5]'
     : partial
       ? 'border-amber-400/45 bg-amber-500/10 text-[#f2f3f5]'
-      : 'border-[#3f4147] border-dashed bg-[#232428] text-[#949ba4]';
+      : 'border-[#2d2f36] border-dashed bg-[#1a1b1f] text-[#949ba4]';
 
   return (
     <div
@@ -72,7 +72,7 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
             className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
               covered
                 ? 'bg-[#23a559]/20 text-[#6ee7a0]'
-                : 'bg-[#1e1f22] text-[#b5bac1]'
+                : 'bg-[#141517] text-[#b5bac1]'
             }`}
           >
             {providers.length}/{requiredCount}
@@ -85,7 +85,7 @@ function BuffBadge({ item }: { item: BuffCoverageItem }) {
           providers.slice(0, 3).map((p) => (
             <span
               key={p.id}
-              className="inline-flex items-center rounded bg-[#1e1f22] px-1.5 py-0.5 font-medium"
+              className="inline-flex items-center rounded bg-[#141517] px-1.5 py-0.5 font-medium"
               style={{ color: WOW_CLASSES[p.classId].color }}
             >
               {p.name}
@@ -111,11 +111,11 @@ export function BuffCoveragePanel({ metrics, compact = false }: BuffCoveragePane
   const pct = Math.round((totalCovered / totalBuffs) * 100);
 
   return (
-    <div className="mt-3 rounded-md border border-[#3f4147] bg-[#1e1f22]">
+    <div className="mt-3 rounded-md border border-[#2d2f36] bg-[#141517]">
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}
-        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[#232428]"
+        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[#1a1b1f]"
       >
         <div className="flex items-center gap-2">
           <Shield size={14} className="text-[#5865f2]" />
@@ -138,7 +138,7 @@ export function BuffCoveragePanel({ metrics, compact = false }: BuffCoveragePane
             </strong>
           </span>
           <div className="flex items-center gap-1.5">
-            <div className="h-1.5 w-20 overflow-hidden rounded-sm bg-[#313338]">
+            <div className="h-1.5 w-20 overflow-hidden rounded-sm bg-[#25272d]">
               <div
                 className={`h-full transition-all duration-300 ${
                   pct === 100 ? 'bg-[#23a559]' : 'bg-[#5865f2]'
@@ -160,7 +160,7 @@ export function BuffCoveragePanel({ metrics, compact = false }: BuffCoveragePane
 
       {!collapsed && (
         <div
-          className={`grid gap-3 border-t border-[#3f4147] p-3 ${
+          className={`grid gap-3 border-t border-[#2d2f36] p-3 ${
             compact ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'
           }`}
         >

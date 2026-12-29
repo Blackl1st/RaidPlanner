@@ -77,12 +77,12 @@ export function BenchPanel({
       onClick={() => {
         if (canClickPlace) onClickBench();
       }}
-      className={`rounded-lg border bg-[#2b2d31] px-3.5 py-2.5 transition-colors ${
+      className={`rounded-lg border bg-[#1e1f22] px-3.5 py-2.5 transition-colors ${
         isDragOver
           ? 'border-[#5865f2] bg-[#5865f2]/10'
           : canClickPlace
-            ? 'cursor-pointer border-[#5865f2]/70 hover:bg-[#313338]'
-            : 'border-[#3f4147]'
+            ? 'cursor-pointer border-[#5865f2]/70 hover:bg-[#25272d]'
+            : 'border-[#2d2f36]'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -93,7 +93,7 @@ export function BenchPanel({
               Bench
             </h3>
           </div>
-          <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[11px] font-bold text-[#f2f3f5] tabular-nums">
+          <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[11px] font-bold text-[#f2f3f5] tabular-nums">
             {benchedRaiders.length}
           </span>
           <span className="text-[11px] text-[#949ba4]">
@@ -108,7 +108,7 @@ export function BenchPanel({
               e.stopPropagation();
               onClearBench();
             }}
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-[#949ba4] transition-colors hover:bg-[#313338] hover:text-[#f2f3f5]"
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-[#949ba4] transition-colors hover:bg-[#25272d] hover:text-[#f2f3f5]"
             title="Return all benched players to the undrafted pool"
           >
             <Trash2 size={11} />
@@ -125,7 +125,7 @@ export function BenchPanel({
                 ? 'border-[#5865f2] bg-[#5865f2]/15 text-[#dbdee1]'
                 : canClickPlace
                   ? 'border-[#5865f2]/70 bg-[#5865f2]/10 text-[#dbdee1]'
-                  : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
+                  : 'border-[#2d2f36] bg-[#141517] text-[#949ba4]'
             }`}
           >
             {isDragOver
@@ -162,10 +162,10 @@ export function BenchPanel({
                   onDragEnd={onDragEnd}
                   onClick={(e) => e.stopPropagation()}
                   style={{ borderLeftColor: cls.color }}
-                  className={`group inline-flex h-8 items-center gap-1.5 rounded border border-[#3f4147] border-l-4 bg-[#313338] px-2 transition-colors ${
+                  className={`group inline-flex h-8 items-center gap-1.5 rounded border border-[#2d2f36] border-l-4 bg-[#25272d] px-2 transition-colors ${
                     readOnly
                       ? 'cursor-default'
-                      : 'cursor-grab hover:bg-[#383a40] active:cursor-grabbing'
+                      : 'cursor-grab hover:bg-[#2c2e36] active:cursor-grabbing'
                   }`}
                   title={
                     (flexingNow
@@ -188,16 +188,16 @@ export function BenchPanel({
                     {raider.name}
                   </span>
                   {bCount > 0 && (
-                    <span className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-semibold text-[#8ea1e1] tabular-nums">
+                    <span className="rounded bg-[#141517] px-1 py-0.5 text-[9px] font-semibold text-[#8ea1e1] tabular-nums">
                       {bCount}×
                     </span>
                   )}
                   {flexingNow && (
-                    <span className="rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-bold text-amber-300">
+                    <span className="rounded bg-[#141517] px-1 py-0.5 text-[9px] font-bold text-amber-300">
                       FLEX
                     </span>
                   )}
-                  <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                  <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#949ba4]">
                     {spec.shortLabel}
                   </span>
                   {!readOnly && (
@@ -207,7 +207,7 @@ export function BenchPanel({
                         e.stopPropagation();
                         onRemoveFromBench(raider.id);
                       }}
-                      className="rounded p-0.5 text-[#949ba4] transition-colors hover:bg-[#1e1f22] hover:text-[#f23f42]"
+                      className="rounded p-0.5 text-[#949ba4] transition-colors hover:bg-[#141517] hover:text-[#f23f42]"
                       title="Remove from bench"
                     >
                       <X size={12} />

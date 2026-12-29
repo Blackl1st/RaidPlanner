@@ -565,7 +565,7 @@ export function LootSoftResTab({
   return (
     <div className="mx-auto max-w-[1720px] space-y-4 p-3 sm:p-6">
       {/* Sub-navigation: Weekly Soft-Res / Loot History / External Softres.it */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-1.5">
         <div className="flex w-full items-center gap-1 overflow-x-auto sm:w-auto">
           <button
             type="button"
@@ -573,7 +573,7 @@ export function LootSoftResTab({
             className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'weekly'
                 ? 'bg-purple-600 text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
           >
             Weekly Soft-Res
@@ -584,7 +584,7 @@ export function LootSoftResTab({
             className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'history'
                 ? 'bg-purple-600 text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
           >
             Loot History
@@ -600,7 +600,7 @@ export function LootSoftResTab({
             className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'external'
                 ? 'bg-[#5865f2] text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
           >
             Softres.it / External
@@ -827,7 +827,7 @@ export function LootSoftResTab({
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Main Soft-Reserve & Contention Workspace */}
         <div className="space-y-4 xl:col-span-8">
-          <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+          <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
             {/* Header Row */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -847,7 +847,7 @@ export function LootSoftResTab({
                     {config.locked ? 'Locked' : 'Submitted'}
                   </span>
                   {config.sourceLabel && (
-                    <span className="rounded bg-[#1e1f22] px-2 py-0.5 text-[10px] font-medium text-[#949ba4]">
+                    <span className="rounded bg-[#141517] px-2 py-0.5 text-[10px] font-medium text-[#949ba4]">
                       {config.sourceLabel} · {config.entries.length} SRs
                     </span>
                   )}
@@ -863,7 +863,7 @@ export function LootSoftResTab({
                     Softres.it
                   </a>{' '}
                   Raid Series export for bad-luck protection tracking, cross-split loot contention, and per-raid{' '}
-                  <code className="rounded bg-[#1e1f22] px-1 py-0.5 text-[11px] text-[#dbdee1]">
+                  <code className="rounded bg-[#141517] px-1 py-0.5 text-[11px] text-[#dbdee1]">
                     /gl sr
                   </code>{' '}
                   Gargul strings.
@@ -878,7 +878,7 @@ export function LootSoftResTab({
                       setImportError(null);
                       setShowImportModal(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] transition-colors hover:bg-[#383a40]"
+                    className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] transition-colors hover:bg-[#2c2e36]"
                   >
                     <Upload size={13} />
                     Import Softres.it / Gargul
@@ -886,7 +886,7 @@ export function LootSoftResTab({
                   <button
                     type="button"
                     onClick={() => setShowAddSrModal(true)}
-                    className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] transition-colors hover:bg-[#383a40] hover:text-white"
+                    className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1.5 text-xs font-medium text-[#dbdee1] transition-colors hover:bg-[#2c2e36] hover:text-white"
                   >
                     <Plus size={13} />
                     Add SR
@@ -918,7 +918,7 @@ export function LootSoftResTab({
                           importedAt: undefined,
                         })
                       }
-                      className="rounded border border-[#3f4147] bg-[#1e1f22] p-1.5 text-[#949ba4] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
+                      className="rounded border border-[#2d2f36] bg-[#141517] p-1.5 text-[#949ba4] hover:border-[#f23f42]/50 hover:text-[#fda4af]"
                       title="Clear imported soft-reserves"
                     >
                       <Trash2 size={13} />
@@ -930,13 +930,13 @@ export function LootSoftResTab({
 
             {/* Filter Tabs + Search + Per-Raid Gargul Export */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] p-1">
+              <div className="flex flex-wrap items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] p-1">
                 <button
                   type="button"
                   onClick={() => setRaidFilter('all')}
                   className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
                     raidFilter === 'all'
-                      ? 'bg-[#313338] text-amber-300'
+                      ? 'bg-[#25272d] text-amber-300'
                       : 'text-[#949ba4] hover:text-[#f2f3f5]'
                   }`}
                 >
@@ -949,7 +949,7 @@ export function LootSoftResTab({
                     onClick={() => setRaidFilter(g.id)}
                     className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
                       raidFilter === g.id
-                        ? 'bg-[#313338] text-amber-300'
+                        ? 'bg-[#25272d] text-amber-300'
                         : 'text-[#949ba4] hover:text-[#f2f3f5]'
                     }`}
                   >
@@ -969,7 +969,7 @@ export function LootSoftResTab({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search item, boss, or player..."
-                    className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pr-3 pl-8 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded border border-[#2d2f36] bg-[#141517] py-1.5 pr-3 pl-8 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
@@ -1021,7 +1021,7 @@ export function LootSoftResTab({
                   <button
                     type="button"
                     onClick={handleCopyMissingReminder}
-                    className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#313338] hover:text-white"
+                    className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#25272d] hover:text-white"
                   >
                     {copiedMissing ? <Check size={11} /> : <Copy size={11} />}
                     {copiedMissing ? 'Copied' : 'Copy Reminder'}
@@ -1063,7 +1063,7 @@ export function LootSoftResTab({
                     return (
                       <span
                         key={holder.playerName}
-                        className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[11px]"
+                        className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-1.5 py-0.5 text-[11px]"
                       >
                         <span
                           className="font-semibold"
@@ -1082,7 +1082,7 @@ export function LootSoftResTab({
             )}
 
             {/* Contention / Reserves Table */}
-            <div className="mt-4 overflow-x-auto rounded border border-[#3f4147] bg-[#1e1f22]">
+            <div className="mt-4 overflow-x-auto rounded border border-[#2d2f36] bg-[#141517]">
               {filteredItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                   <FileSpreadsheet size={28} className="text-[#7c828d]" />
@@ -1110,14 +1110,14 @@ export function LootSoftResTab({
               ) : (
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[#3f4147] bg-[#232529] text-[10px] font-semibold tracking-wider text-[#949ba4] uppercase">
+                    <tr className="border-b border-[#2d2f36] bg-[#232529] text-[10px] font-semibold tracking-wider text-[#949ba4] uppercase">
                       <th className="px-3.5 py-2.5">Item Name &amp; Boss / Slot</th>
                       <th className="px-3.5 py-2.5">Reserved By</th>
                       <th className="px-3.5 py-2.5">Count</th>
                       <th className="px-3.5 py-2.5">Roll Note / Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#3f4147]/70 text-xs">
+                  <tbody className="divide-y divide-[#2d2f36]/70 text-xs">
                     {filteredItems.map((group) => {
                       const count = group.reserves.length;
                       const countBadgeClass = group.isHardReserved
@@ -1145,7 +1145,7 @@ export function LootSoftResTab({
                       return (
                         <tr
                           key={group.key}
-                          className="transition-colors hover:bg-[#2b2d31]/70"
+                          className="transition-colors hover:bg-[#1e1f22]/70"
                         >
                           <td className="px-3.5 py-2.5 align-top">
                             <div className="flex items-center gap-1.5">
@@ -1180,7 +1180,7 @@ export function LootSoftResTab({
                                 return (
                                   <span
                                     key={res.entry.id}
-                                    className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[11px]"
+                                    className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-0.5 text-[11px]"
                                     title={res.entry.note || undefined}
                                   >
                                     <span
@@ -1190,13 +1190,13 @@ export function LootSoftResTab({
                                       {res.entry.playerName}
                                     </span>
                                     {raidFilter === 'all' && res.raidName && (
-                                      <span className="rounded bg-[#1e1f22] px-1 text-[9px] font-semibold text-[#949ba4]">
+                                      <span className="rounded bg-[#141517] px-1 text-[9px] font-semibold text-[#949ba4]">
                                         {res.raidName.replace(/^Raid\s+/i, 'R')}
                                       </span>
                                     )}
                                     {!res.raider && (
                                       <span
-                                        className="rounded bg-[#3f4147]/60 px-1 text-[9px] text-[#b5bac1]"
+                                        className="rounded bg-[#2d2f36]/60 px-1 text-[9px] text-[#b5bac1]"
                                         title="Player name not matched in guild roster"
                                       >
                                         Ext
@@ -1268,7 +1268,7 @@ export function LootSoftResTab({
         {/* Right Sidebar: Loot Rules & Softres.it / Gargul Links */}
         <div className="space-y-4 xl:col-span-4">
           {/* Guild Loot Rules Card */}
-          <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+          <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[#f2f3f5]">
                 <Gavel size={15} className="text-amber-300" />
@@ -1278,7 +1278,7 @@ export function LootSoftResTab({
                 <button
                   type="button"
                   onClick={openRulesEditor}
-                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                  className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#25272d] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
                 >
                   <Edit3 size={11} />
                   Edit Rules
@@ -1296,7 +1296,7 @@ export function LootSoftResTab({
                     type="text"
                     value={draftSystem}
                     onChange={(e) => setDraftSystem(e.target.value)}
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
@@ -1308,7 +1308,7 @@ export function LootSoftResTab({
                     {draftHardReserves.map((hr) => (
                       <div
                         key={hr.id}
-                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs"
                       >
                         <div className="min-w-0">
                           <span className="font-semibold text-[#f2f3f5]">
@@ -1335,14 +1335,14 @@ export function LootSoftResTab({
                         value={newHrItem}
                         onChange={(e) => setNewHrItem(e.target.value)}
                         placeholder="Item name"
-                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                       <input
                         type="text"
                         value={newHrRecipient}
                         onChange={(e) => setNewHrRecipient(e.target.value)}
                         placeholder="Recipient / Prio"
-                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                     </div>
                     <div className="flex gap-1.5">
@@ -1351,12 +1351,12 @@ export function LootSoftResTab({
                         value={newHrNote}
                         onChange={(e) => setNewHrNote(e.target.value)}
                         placeholder="Optional note"
-                        className="flex-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="flex-1 rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={addHardReserve}
-                        className="rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                        className="rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
                       >
                         + Add HR
                       </button>
@@ -1372,7 +1372,7 @@ export function LootSoftResTab({
                     rows={3}
                     value={draftTieBreaker}
                     onChange={(e) => setDraftTieBreaker(e.target.value)}
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] p-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] p-2 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
@@ -1380,7 +1380,7 @@ export function LootSoftResTab({
                   <button
                     type="button"
                     onClick={() => setEditingRules(false)}
-                    className="rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1 text-xs text-[#dbdee1]"
+                    className="rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1 text-xs text-[#dbdee1]"
                   >
                     Cancel
                   </button>
@@ -1395,7 +1395,7 @@ export function LootSoftResTab({
               </div>
             ) : (
               <div className="mt-3 space-y-2.5">
-                <div className="rounded border border-[#3f4147] bg-[#1e1f22] p-3">
+                <div className="rounded border border-[#2d2f36] bg-[#141517] p-3">
                   <div className="text-[11px] font-semibold text-amber-300">
                     System
                   </div>
@@ -1404,7 +1404,7 @@ export function LootSoftResTab({
                   </div>
                 </div>
 
-                <div className="rounded border border-[#3f4147] bg-[#1e1f22] p-3">
+                <div className="rounded border border-[#2d2f36] bg-[#141517] p-3">
                   <div className="text-[11px] font-semibold text-amber-300">
                     Hard-Reserves for Tonight
                   </div>
@@ -1430,7 +1430,7 @@ export function LootSoftResTab({
                   )}
                 </div>
 
-                <div className="rounded border border-[#3f4147] bg-[#1e1f22] p-3">
+                <div className="rounded border border-[#2d2f36] bg-[#141517] p-3">
                   <div className="text-[11px] font-semibold text-amber-300">
                     Tie-Breaker &amp; Bad-Luck Protection
                   </div>
@@ -1443,7 +1443,7 @@ export function LootSoftResTab({
           </div>
 
           {/* Softres.it & Gargul Integration Links Card */}
-          <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+          <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[#f2f3f5]">
                 <Link2 size={15} className="text-[#c9cdfb]" />
@@ -1453,7 +1453,7 @@ export function LootSoftResTab({
                 <button
                   type="button"
                   onClick={openLinksEditor}
-                  className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                  className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#25272d] px-2 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
                 >
                   <Edit3 size={11} />
                   Configure
@@ -1477,7 +1477,7 @@ export function LootSoftResTab({
                     value={draftMasterUrl}
                     onChange={(e) => setDraftMasterUrl(e.target.value)}
                     placeholder="https://softres.it/raid/..."
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
@@ -1501,7 +1501,7 @@ export function LootSoftResTab({
                             }))
                           }
                           placeholder="Uses Master URL if blank"
-                          className="flex-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                          className="flex-1 rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                         />
                       </div>
                     ))}
@@ -1517,7 +1517,7 @@ export function LootSoftResTab({
                     value={draftCutoff}
                     onChange={(e) => setDraftCutoff(e.target.value)}
                     placeholder="Locks 15m before pull · Import to Gargul (/gl sr)"
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
 
@@ -1529,7 +1529,7 @@ export function LootSoftResTab({
                     {draftLinks.map((lnk) => (
                       <div
                         key={lnk.id}
-                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs"
                       >
                         <span className="truncate text-[#f2f3f5]">
                           {lnk.label}
@@ -1553,20 +1553,20 @@ export function LootSoftResTab({
                         value={newLinkLabel}
                         onChange={(e) => setNewLinkLabel(e.target.value)}
                         placeholder="Label (e.g. Raid Series)"
-                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                       <input
                         type="text"
                         value={newLinkUrl}
                         onChange={(e) => setNewLinkUrl(e.target.value)}
                         placeholder="https://..."
-                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={addExternalLink}
-                      className="rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                      className="rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
                     >
                       + Add Link
                     </button>
@@ -1577,7 +1577,7 @@ export function LootSoftResTab({
                   <button
                     type="button"
                     onClick={() => setEditingLinks(false)}
-                    className="rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1 text-xs text-[#dbdee1]"
+                    className="rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1 text-xs text-[#dbdee1]"
                   >
                     Cancel
                   </button>
@@ -1593,7 +1593,7 @@ export function LootSoftResTab({
             ) : (
               <div className="mt-3 space-y-2">
                 {config.softresUrl ? (
-                  <div className="flex items-center justify-between gap-2 rounded border border-[#5865f2]/40 bg-[#1e1f22] px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 rounded border border-[#5865f2]/40 bg-[#141517] px-3 py-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f2f3f5]">
                         <Award size={13} className="shrink-0 text-amber-300" />
@@ -1609,7 +1609,7 @@ export function LootSoftResTab({
                         onClick={() =>
                           void handleCopyUrl('master', config.softresUrl!)
                         }
-                        className="rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#dbdee1] hover:text-white"
+                        className="rounded border border-[#2d2f36] bg-[#1e1f22] p-1.5 text-[#dbdee1] hover:text-white"
                         title="Copy Softres.it link"
                       >
                         {copiedLinkId === 'master' ? (
@@ -1622,7 +1622,7 @@ export function LootSoftResTab({
                         href={config.softresUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#dbdee1] hover:text-white"
+                        className="rounded border border-[#2d2f36] bg-[#1e1f22] p-1.5 text-[#dbdee1] hover:text-white"
                         title="Open Softres.it sheet"
                       >
                         <ExternalLink size={12} />
@@ -1630,7 +1630,7 @@ export function LootSoftResTab({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded border border-dashed border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs text-[#949ba4]">
+                  <div className="rounded border border-dashed border-[#2d2f36] bg-[#141517] px-3 py-2.5 text-xs text-[#949ba4]">
                     No Softres.it link configured yet.
                     {canEdit && (
                       <button
@@ -1651,7 +1651,7 @@ export function LootSoftResTab({
                     return (
                       <div
                         key={g.id}
-                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="font-semibold text-[#f2f3f5]">
@@ -1665,7 +1665,7 @@ export function LootSoftResTab({
                           href={url}
                           target="_blank"
                           rel="noreferrer"
-                          className="shrink-0 rounded border border-[#3f4147] bg-[#2b2d31] p-1.5 text-[#dbdee1] hover:text-white"
+                          className="shrink-0 rounded border border-[#2d2f36] bg-[#1e1f22] p-1.5 text-[#dbdee1] hover:text-white"
                         >
                           <ExternalLink size={12} />
                         </a>
@@ -1679,7 +1679,7 @@ export function LootSoftResTab({
                     href={lnk.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-between gap-2 rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs font-medium text-[#dbdee1] transition-colors hover:border-[#4e5058] hover:text-white"
+                    className="flex items-center justify-between gap-2 rounded border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs font-medium text-[#dbdee1] transition-colors hover:border-[#4e5058] hover:text-white"
                   >
                     <span className="truncate">{lnk.label}</span>
                     <ExternalLink size={12} className="shrink-0 text-[#949ba4]" />
@@ -1705,10 +1705,10 @@ export function LootSoftResTab({
           onClick={() => setShowImportModal(false)}
         >
           <div
-            className="w-full max-w-xl rounded-lg border border-[#3f4147] bg-[#2b2d31] p-5 shadow-2xl"
+            className="w-full max-w-xl rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#3f4147] pb-3">
+            <div className="flex items-center justify-between border-b border-[#2d2f36] pb-3">
               <div>
                 <h3 className="text-sm font-bold text-[#f2f3f5]">
                   Import Soft-Reserves (Softres.it / Gargul / CSV)
@@ -1720,7 +1720,7 @@ export function LootSoftResTab({
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
-                className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-white"
+                className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-white"
               >
                 <X size={16} />
               </button>
@@ -1755,7 +1755,7 @@ export function LootSoftResTab({
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder="Paste your Softres.it Gargul export string, CSV export, JSON, or https://softres.it/raid/..."
-                className="w-full rounded border border-[#3f4147] bg-[#1e1f22] p-3 font-mono text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                className="w-full rounded border border-[#2d2f36] bg-[#141517] p-3 font-mono text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                 autoFocus
               />
 
@@ -1773,7 +1773,7 @@ export function LootSoftResTab({
                   <button
                     type="button"
                     onClick={() => setShowImportModal(false)}
-                    className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs text-[#dbdee1]"
+                    className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs text-[#dbdee1]"
                   >
                     Cancel
                   </button>
@@ -1798,17 +1798,17 @@ export function LootSoftResTab({
           onClick={() => setShowAddSrModal(false)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-[#3f4147] bg-[#2b2d31] p-5 shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#3f4147] pb-3">
+            <div className="flex items-center justify-between border-b border-[#2d2f36] pb-3">
               <h3 className="text-sm font-bold text-[#f2f3f5]">
                 Add Soft-Reserve Manually
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddSrModal(false)}
-                className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-white"
+                className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-white"
               >
                 <X size={16} />
               </button>
@@ -1826,7 +1826,7 @@ export function LootSoftResTab({
                   value={manualPlayer}
                   onChange={(e) => setManualPlayer(e.target.value)}
                   placeholder="Character name"
-                  className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                 />
                 <datalist id="drafted-raider-names">
                   {draftedRaiderNames.map((n) => (
@@ -1846,7 +1846,7 @@ export function LootSoftResTab({
                     value={manualItemName}
                     onChange={(e) => setManualItemName(e.target.value)}
                     placeholder="e.g. Drake Fang Talisman"
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -1858,7 +1858,7 @@ export function LootSoftResTab({
                     value={manualItemId}
                     onChange={(e) => setManualItemId(e.target.value)}
                     placeholder="19406"
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1873,7 +1873,7 @@ export function LootSoftResTab({
                     value={manualBoss}
                     onChange={(e) => setManualBoss(e.target.value)}
                     placeholder="Optional"
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -1885,7 +1885,7 @@ export function LootSoftResTab({
                     value={manualBonus}
                     onChange={(e) => setManualBonus(e.target.value)}
                     placeholder="0"
-                    className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1899,7 +1899,7 @@ export function LootSoftResTab({
                   value={manualNote}
                   onChange={(e) => setManualNote(e.target.value)}
                   placeholder="Optional note (e.g. MS > OS)"
-                  className="mt-1 w-full rounded border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                 />
               </div>
 
@@ -1907,7 +1907,7 @@ export function LootSoftResTab({
                 <button
                   type="button"
                   onClick={() => setShowAddSrModal(false)}
-                  className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1]"
+                  className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-[#dbdee1]"
                 >
                   Cancel
                 </button>

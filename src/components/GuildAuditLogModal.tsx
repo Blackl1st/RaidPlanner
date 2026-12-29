@@ -208,11 +208,11 @@ export function GuildAuditLogModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31] shadow-2xl"
+        className="flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#3f4147] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#2d2f36] px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 truncate text-sm font-bold text-[#f2f3f5]">
               <FileText size={16} className="shrink-0 text-[#5865f2]" />
@@ -227,7 +227,7 @@ export function GuildAuditLogModal({
               type="button"
               disabled={loading}
               onClick={() => setRefreshTick((t) => t + 1)}
-              className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#313338] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#25272d] px-2.5 py-1 text-[11px] font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white disabled:opacity-50"
             >
               <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
               Refresh
@@ -236,7 +236,7 @@ export function GuildAuditLogModal({
               type="button"
               onClick={onClose}
               aria-label="Close audit log"
-              className="rounded p-1.5 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
+              className="rounded p-1.5 text-[#949ba4] hover:bg-[#25272d] hover:text-[#f2f3f5]"
             >
               <X size={16} />
             </button>
@@ -244,7 +244,7 @@ export function GuildAuditLogModal({
         </div>
 
         {/* Filter Pills */}
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#3f4147] bg-[#1e1f22]/60 px-4 py-2.5 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#2d2f36] bg-[#141517]/60 px-4 py-2.5 sm:px-5">
           {(
             [
               { id: 'all', label: 'All' },
@@ -263,7 +263,7 @@ export function GuildAuditLogModal({
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   active
                     ? 'border-[#5865f2] bg-[#5865f2]/20 text-white'
-                    : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
+                    : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#dbdee1]'
                 }`}
               >
                 <span>{pill.label}</span>
@@ -288,18 +288,18 @@ export function GuildAuditLogModal({
               <span>{error}</span>
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#3f4147] bg-[#1e1f22]/50 p-10 text-center text-xs text-[#949ba4]">
+            <div className="rounded-xl border border-dashed border-[#2d2f36] bg-[#141517]/50 p-10 text-center text-xs text-[#949ba4]">
               No audit log entries found{filter !== 'all' ? ' for this category' : ''}.
             </div>
           ) : (
-            <div className="divide-y divide-[#3f4147]/60 overflow-hidden rounded-xl border border-[#3f4147] bg-[#1e1f22]">
+            <div className="divide-y divide-[#2d2f36]/60 overflow-hidden rounded-xl border border-[#2d2f36] bg-[#141517]">
               {filteredEntries.map((entry) => {
                 const cat = getActionCategory(entry.action);
                 const badge = getCategoryBadge(cat);
                 return (
                   <div
                     key={entry.id}
-                    className="flex flex-col gap-1.5 px-3.5 py-2.5 hover:bg-[#2b2d31]/50 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                    className="flex flex-col gap-1.5 px-3.5 py-2.5 hover:bg-[#1e1f22]/50 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
                     <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
                       <span

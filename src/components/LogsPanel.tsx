@@ -172,7 +172,7 @@ export function LogsPanel({
   return (
     <div className="mx-auto w-full max-w-[1720px] space-y-4 px-4 py-4 sm:px-6">
       {/* Header & Sync Controls */}
-      <section className="flex flex-col gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4 lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-[#f2f3f5]">
             <ScrollText size={17} className="text-[#5865f2]" />
@@ -193,7 +193,7 @@ export function LogsPanel({
               value={reportUrlInput}
               onChange={(e) => setReportUrlInput(e.target.value)}
               placeholder="Paste WCL report URL or code..."
-              className="w-60 rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+              className="w-60 rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
             />
             <button
               type="button"
@@ -233,11 +233,11 @@ export function LogsPanel({
       )}
 
       {loading ? (
-        <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-10 text-center text-xs text-[#949ba4]">
+        <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-10 text-center text-xs text-[#949ba4]">
           Loading WarcraftLogs reports...
         </div>
       ) : data.reports.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31] p-10 text-center text-xs text-[#949ba4]">
+        <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#1e1f22] p-10 text-center text-xs text-[#949ba4]">
           No WarcraftLogs reports synced yet.
         </div>
       ) : (
@@ -257,7 +257,7 @@ export function LogsPanel({
                   className={`w-full rounded-lg border p-3 text-left transition-colors ${
                     selected
                       ? 'border-[#5865f2] bg-[#5865f2]/15'
-                      : 'border-[#3f4147] bg-[#2b2d31] hover:bg-[#313338]'
+                      : 'border-[#2d2f36] bg-[#1e1f22] hover:bg-[#25272d]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -286,8 +286,8 @@ export function LogsPanel({
 
           {/* Right: Active Report Detail */}
           {activeReport && (
-            <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#3f4147] pb-3">
+            <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#2d2f36] pb-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-bold text-[#f2f3f5]">{activeReport.title}</h3>
@@ -295,7 +295,7 @@ export function LogsPanel({
                       href={`https://${activeReport.endpointHost}/reports/${activeReport.code}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-0.5 text-[11px] font-medium text-[#8ea1e1] hover:text-white"
+                      className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-[11px] font-medium text-[#8ea1e1] hover:text-white"
                     >
                       View on WCL <ExternalLink size={10} />
                     </a>
@@ -320,7 +320,7 @@ export function LogsPanel({
                       className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-medium ${
                         guildProfile.wclShowParsesPublic
                           ? 'border-[#23a559]/50 bg-[#23a559]/15 text-[#6ee7a0]'
-                          : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
+                          : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#f2f3f5]'
                       }`}
                       title="Toggle whether non-officers can see Parse Rankings"
                     >
@@ -333,7 +333,7 @@ export function LogsPanel({
                       className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-medium ${
                         guildProfile.wclShowConsumablesPublic
                           ? 'border-[#23a559]/50 bg-[#23a559]/15 text-[#6ee7a0]'
-                          : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
+                          : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#f2f3f5]'
                       }`}
                       title="Toggle whether non-officers can see Consumable Checks"
                     >
@@ -356,7 +356,7 @@ export function LogsPanel({
                   className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold ${
                     view === 'fights'
                       ? 'bg-[#5865f2] text-white'
-                      : 'bg-[#1e1f22] text-[#b5bac1] hover:text-white'
+                      : 'bg-[#141517] text-[#b5bac1] hover:text-white'
                   }`}
                 >
                   <Activity size={13} />
@@ -369,7 +369,7 @@ export function LogsPanel({
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold ${
                       view === 'parses'
                         ? 'bg-[#5865f2] text-white'
-                        : 'bg-[#1e1f22] text-[#b5bac1] hover:text-white'
+                        : 'bg-[#141517] text-[#b5bac1] hover:text-white'
                     }`}
                   >
                     <Trophy size={13} />
@@ -383,7 +383,7 @@ export function LogsPanel({
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold ${
                       view === 'consumables'
                         ? 'bg-[#5865f2] text-white'
-                        : 'bg-[#1e1f22] text-[#b5bac1] hover:text-white'
+                        : 'bg-[#141517] text-[#b5bac1] hover:text-white'
                     }`}
                   >
                     <FlaskConical size={13} />
@@ -394,7 +394,7 @@ export function LogsPanel({
 
               {/* Encounters View */}
               {view === 'fights' && (
-                <div className="divide-y divide-[#3f4147]/70 overflow-hidden rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                <div className="divide-y divide-[#2d2f36]/70 overflow-hidden rounded-lg border border-[#2d2f36] bg-[#141517]">
                   {activeReport.fights.length === 0 ? (
                     <p className="p-6 text-center text-xs text-[#949ba4]">
                       No encounter pulls recorded in this report.
@@ -443,7 +443,7 @@ export function LogsPanel({
                   );
                 return (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-1 text-xs w-fit">
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#2d2f36] bg-[#141517] p-1 text-xs w-fit">
                       <button
                         type="button"
                         onClick={() => setParsesMode('overall')}
@@ -469,7 +469,7 @@ export function LogsPanel({
                     </div>
 
                     {parsesMode === 'overall' ? (
-                      <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                      <div className="overflow-x-auto rounded-lg border border-[#2d2f36] bg-[#141517]">
                         {overallParses.length === 0 ? (
                           <p className="p-6 text-center text-xs text-[#949ba4]">
                             Click <strong className="text-[#f2f3f5]">Sync Latest</strong> to pull
@@ -477,7 +477,7 @@ export function LogsPanel({
                           </p>
                         ) : (
                           <table className="w-full text-left text-xs">
-                            <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
+                            <thead className="border-b border-[#2d2f36] text-[10px] uppercase tracking-wider text-[#949ba4]">
                               <tr>
                                 <th className="px-3 py-2">Character</th>
                                 <th className="px-3 py-2">Zone</th>
@@ -487,11 +487,11 @@ export function LogsPanel({
                                 <th className="px-3 py-2 text-right">Kills</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#3f4147]/60">
+                            <tbody className="divide-y divide-[#2d2f36]/60">
                               {overallParses.map((p) => (
                                 <tr
                                   key={`${p.characterSlug || p.characterName}-${p.zoneId ?? 'z'}-${p.spec}`}
-                                  className="hover:bg-[#2b2d31]/50"
+                                  className="hover:bg-[#1e1f22]/50"
                                 >
                                   <td className="px-3 py-2 font-semibold">
                                     {p.wclUrl ? (
@@ -535,14 +535,14 @@ export function LogsPanel({
                         )}
                       </div>
                     ) : (
-                      <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                      <div className="overflow-x-auto rounded-lg border border-[#2d2f36] bg-[#141517]">
                         {activeReport.rankings.length === 0 ? (
                           <p className="p-6 text-center text-xs text-[#949ba4]">
                             No parse rankings available for this report yet.
                           </p>
                         ) : (
                           <table className="w-full text-left text-xs">
-                            <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
+                            <thead className="border-b border-[#2d2f36] text-[10px] uppercase tracking-wider text-[#949ba4]">
                               <tr>
                                 <th className="px-3 py-2">Character</th>
                                 <th className="px-3 py-2">Spec</th>
@@ -552,9 +552,9 @@ export function LogsPanel({
                                 <th className="px-3 py-2 text-right">Avg HPS</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#3f4147]/60">
+                            <tbody className="divide-y divide-[#2d2f36]/60">
                               {activeReport.rankings.map((p) => (
-                                <tr key={`${p.name}-${p.spec}`} className="hover:bg-[#2b2d31]/50">
+                                <tr key={`${p.name}-${p.spec}`} className="hover:bg-[#1e1f22]/50">
                                   <td
                                     className="px-3 py-2 font-semibold"
                                     style={{ color: getClassColor(p.className) }}
@@ -599,7 +599,7 @@ export function LogsPanel({
                 );
                 if (fightEntries.length === 0) {
                   return (
-                    <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22] p-6 text-center text-xs text-[#949ba4]">
+                    <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#141517] p-6 text-center text-xs text-[#949ba4]">
                       No per-boss consumable data yet — click{' '}
                       <strong className="text-[#f2f3f5]">Sync Latest</strong> (or re-import this
                       report URL) to pull per-player buff checks for every boss.
@@ -622,20 +622,20 @@ export function LogsPanel({
                 return (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2.5 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                           <label className="text-[11px] font-medium text-[#949ba4]">Boss:</label>
                           <select
                             value={chosenFight.fightId}
                             onChange={(e) => setSelectedFightId(Number(e.target.value))}
                             style={{ colorScheme: 'dark' }}
-                            className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                            className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1 text-xs font-medium text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                           >
                             {fightEntries.map((fe, idx) => (
                               <option
                                 key={fe.fightId}
                                 value={fe.fightId}
-                                className="bg-[#2b2d31] text-[#f2f3f5]"
+                                className="bg-[#1e1f22] text-[#f2f3f5]"
                               >
                                 {fe.fightName} ({fe.kill ? 'Kill' : 'Wipe'}) #{idx + 1}
                               </option>
@@ -648,7 +648,7 @@ export function LogsPanel({
                             className={`rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
                               missingConsumesOnly
                                 ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                                : 'border-[#3f4147] bg-[#2b2d31] text-[#b5bac1] hover:text-white'
+                                : 'border-[#2d2f36] bg-[#1e1f22] text-[#b5bac1] hover:text-white'
                             }`}
                           >
                             Missing Only
@@ -674,9 +674,9 @@ export function LogsPanel({
                       </p>
                     </div>
 
-                    <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+                    <div className="overflow-x-auto rounded-lg border border-[#2d2f36] bg-[#141517]">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[#3f4147] text-[10px] uppercase tracking-wider text-[#949ba4]">
+                        <thead className="border-b border-[#2d2f36] text-[10px] uppercase tracking-wider text-[#949ba4]">
                           <tr>
                             <th className="px-3 py-2">Player</th>
                             <th className="px-3 py-2 text-center">Flask</th>
@@ -684,9 +684,9 @@ export function LogsPanel({
                             <th className="px-3 py-2 text-center">Well Fed</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#3f4147]/60">
+                        <tbody className="divide-y divide-[#2d2f36]/60">
                           {rows.map((p) => (
-                            <tr key={p.name} className="hover:bg-[#2b2d31]/50">
+                            <tr key={p.name} className="hover:bg-[#1e1f22]/50">
                               <td
                                 className="px-3 py-2 font-semibold"
                                 style={{ color: getClassColor(p.className) }}

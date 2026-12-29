@@ -612,10 +612,23 @@ export function OverviewTab({
     <div className="mx-auto w-full max-w-[1720px] space-y-4 px-3 py-3 sm:px-6 sm:py-4">
       {/* Top Hero Card */}
       <section
-        className="rounded-xl border border-[#3f4147] border-t-2 bg-gradient-to-br from-[#2b2d31] via-[#2b2d31] to-[#232428] p-4 shadow-lg sm:p-5"
+        className="relative overflow-hidden rounded-xl border border-[#2d2f36] border-t-2 bg-[#1e1f22] p-4 shadow-xl sm:p-5"
         style={{ borderTopColor: accentHex }}
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <img
+          src="/images/hero-hyjal.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-20"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `linear-gradient(110deg, #141517 20%, rgba(20,21,23,0.82) 65%, rgba(20,21,23,0.55) 100%), radial-gradient(circle at 90% 15%, ${accentHex}2a, transparent 55%)`,
+          }}
+        />
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
             <GuildEmblem size={52} logoUrl={guildProfile.logoUrl} alt={`${guildProfile.name} logo`} />
             <div className="min-w-0">
@@ -623,7 +636,7 @@ export function OverviewTab({
                 <h2 className="text-lg font-bold tracking-tight text-[#f2f3f5] sm:text-xl">
                   {guildProfile.name}
                 </h2>
-                <span className="rounded-full border border-[#3f4147] bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-medium text-[#b5bac1]">
+                <span className="rounded-full border border-[#2d2f36] bg-[#141517] px-2.5 py-0.5 text-[11px] font-medium text-[#b5bac1]">
                   {guildProfile.serverName}
                 </span>
                 {activeWeek && enableSoftres && (
@@ -645,7 +658,7 @@ export function OverviewTab({
                         ? 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]'
                         : guildProfile.recruitmentStatus === 'selective'
                           ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                          : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
+                          : 'border-[#2d2f36] bg-[#141517] text-[#949ba4]'
                     }`}
                     title={guildProfile.recruitmentNote ?? undefined}
                   >
@@ -716,7 +729,7 @@ export function OverviewTab({
                       // ignore clipboard errors
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#3f4147] bg-[#313338] px-3 py-2 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d2f36] bg-[#25272d] px-3 py-2 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
                 >
                   {copiedSrLink ? <Check size={13} className="text-[#6ee7a0]" /> : <Copy size={13} />}
                   {copiedSrLink ? 'Copied Link!' : 'Copy SR Link'}
@@ -726,7 +739,7 @@ export function OverviewTab({
             <button
               type="button"
               onClick={onGoToDraft}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#3f4147] bg-[#313338] px-3 py-2 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d2f36] bg-[#25272d] px-3 py-2 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36] hover:text-white"
             >
               <LayoutGrid size={13} />
               Open Raid Draft
@@ -736,7 +749,7 @@ export function OverviewTab({
 
         {/* SR Completion Progress Bar */}
         {enableSoftres && activeWeek && (
-          <div className="mt-4 border-t border-[#3f4147]/80 pt-3.5">
+          <div className="mt-4 border-t border-[#2d2f36]/80 pt-3.5">
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
               <span className="font-medium text-[#b5bac1]">
                 Weekly Soft-Reserve Completion (Main Raiders)
@@ -745,7 +758,7 @@ export function OverviewTab({
                 {srProgress.completeCount} / {srProgress.totalMains} complete ({srPercent}%)
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#1e1f22]">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#141517]">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#5865f2] to-[#23a559] transition-all duration-300"
                 style={{ width: `${srPercent}%` }}
@@ -760,7 +773,7 @@ export function OverviewTab({
         <button
           type="button"
           onClick={onGoToRoster}
-          className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-left transition-colors hover:border-[#5865f2]/60"
+          className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5 text-left transition-colors hover:border-[#5865f2]/60"
         >
           <div className="flex items-center justify-between text-[11px] font-medium text-[#949ba4]">
             <span>Active Raiders</span>
@@ -785,7 +798,7 @@ export function OverviewTab({
         <button
           type="button"
           onClick={() => (enableSoftres ? onGoToSoftRes(activeWeek?.id ?? null) : onGoToRoster())}
-          className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-left transition-colors hover:border-[#5865f2]/60"
+          className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5 text-left transition-colors hover:border-[#5865f2]/60"
         >
           <div className="flex items-center justify-between text-[11px] font-medium text-[#949ba4]">
             <span>SR Status</span>
@@ -812,7 +825,7 @@ export function OverviewTab({
         <button
           type="button"
           onClick={onGoToLootHistory}
-          className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5 text-left transition-colors hover:border-[#5865f2]/60"
+          className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5 text-left transition-colors hover:border-[#5865f2]/60"
         >
           <div className="flex items-center justify-between text-[11px] font-medium text-[#949ba4]">
             <span>BLP Eligible</span>
@@ -828,7 +841,7 @@ export function OverviewTab({
           </div>
         </button>
 
-        <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3.5">
+        <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-[#949ba4]">
             <span>Last Sync</span>
             <ShieldCheck size={13} className="text-[#23a559]" />
@@ -847,7 +860,7 @@ export function OverviewTab({
       {/* 2-Column Action & Activity Grid */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Left: Needs Attention */}
-        <div className="space-y-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+        <div className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
               <AlertTriangle size={13} className="text-amber-400" />
@@ -857,7 +870,7 @@ export function OverviewTab({
 
           {/* Missing SRs */}
           {enableSoftres && activeWeek && (
-            <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-[#f2f3f5]">
                   Main Raiders Missing SRs
@@ -888,7 +901,7 @@ export function OverviewTab({
                           classId: raider.classId,
                         })
                       }
-                      className="rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-[#5865f2]/60 hover:underline"
+                      className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-[#5865f2]/60 hover:underline"
                       style={{ color: WOW_CLASSES[raider.classId].color }}
                     >
                       {raider.name}{' '}
@@ -898,7 +911,7 @@ export function OverviewTab({
                     </button>
                   ))}
                   {srProgress.missing.length > 18 && (
-                    <span className="rounded bg-[#2b2d31] px-2 py-0.5 text-[11px] text-[#949ba4]">
+                    <span className="rounded bg-[#1e1f22] px-2 py-0.5 text-[11px] text-[#949ba4]">
                       +{srProgress.missing.length - 18} more
                     </span>
                   )}
@@ -909,7 +922,7 @@ export function OverviewTab({
 
           {/* Hard Reserves */}
           {enableSoftres && activeWeek && (
-            <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3 text-xs">
               <div className="font-semibold text-[#f2f3f5]">
                 Hard Reserved This Week ({hardReservesList.length})
               </div>
@@ -943,7 +956,7 @@ export function OverviewTab({
           )}
 
           {/* Onyxia Attunement Gaps */}
-          <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+          <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-[#f2f3f5]">
                 Onyxia Attunement (40-Man)
@@ -967,7 +980,7 @@ export function OverviewTab({
 
           {/* Draft Split Summary (only when draft is public or officer) */}
           {!draftHiddenForViewer && splitSummaries.length > 0 && (
-            <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3 text-xs">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3 text-xs">
               <div className="mb-2 flex items-center justify-between">
                 <span className="font-semibold text-[#f2f3f5]">Current Raid Splits</span>
                 <button
@@ -982,7 +995,7 @@ export function OverviewTab({
                 {splitSummaries.map((s) => (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[11px]"
+                    className="flex items-center justify-between rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[11px]"
                   >
                     <span className="font-semibold text-[#f2f3f5]">{s.name}</span>
                     <span className="tabular-nums text-[#b5bac1]">
@@ -996,7 +1009,7 @@ export function OverviewTab({
         </div>
 
         {/* Right: Recent Loot & Attendance Feed */}
-        <div className="flex flex-col rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+        <div className="flex flex-col rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
               <Gavel size={13} className="text-[#23a559]" />
@@ -1020,7 +1033,7 @@ export function OverviewTab({
               No loot awards recorded yet.
             </p>
           ) : (
-            <div className="divide-y divide-[#3f4147]/70 overflow-hidden rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+            <div className="divide-y divide-[#2d2f36]/70 overflow-hidden rounded-lg border border-[#2d2f36] bg-[#141517]">
               {recentAwards.map((award) => {
                 const badge = CAT_BADGE[award.category] ?? CAT_BADGE.mainspec;
                 const clsColor =
@@ -1079,7 +1092,7 @@ export function OverviewTab({
           )}
 
           {latestAttendance && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2.5 text-xs">
               <div className="min-w-0">
                 <div className="font-semibold text-[#f2f3f5]">
                   Latest Raid Night: {latestAttendance.label}
@@ -1100,7 +1113,7 @@ export function OverviewTab({
           )}
 
           {latestLog && (
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3 py-2.5 text-xs">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2.5 text-xs">
               <div className="min-w-0">
                 <div className="truncate font-semibold text-[#f2f3f5]">
                   Latest Log: {latestLog.title}
@@ -1140,7 +1153,7 @@ export function OverviewTab({
       {(showParseLeaderboard || showConsumablesLeaderboard) && (
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {showParseLeaderboard && (
-            <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
@@ -1169,7 +1182,7 @@ export function OverviewTab({
               </div>
 
               {wclCharacterParses.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22] px-3 py-5 text-center text-xs text-[#949ba4]">
+                <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#141517] px-3 py-5 text-center text-xs text-[#949ba4]">
                   Click <strong className="text-[#f2f3f5]">Sync Latest</strong> on the Logs tab to
                   pull WCL Best Perf. Avg.
                 </div>
@@ -1191,7 +1204,7 @@ export function OverviewTab({
                     return (
                       <div
                         key={`${entry.characterSlug || entry.characterName}-${entry.zoneId ?? 'z'}`}
-                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/70 bg-[#141517] px-2.5 py-1.5 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="w-4 shrink-0 text-[10px] font-semibold tabular-nums text-[#7c828d]">
@@ -1234,7 +1247,7 @@ export function OverviewTab({
           )}
 
           {showConsumablesLeaderboard && (
-            <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
@@ -1263,7 +1276,7 @@ export function OverviewTab({
               </div>
 
               {consumablesLeaderboard.rows.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22] px-3 py-5 text-center text-xs text-[#949ba4]">
+                <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#141517] px-3 py-5 text-center text-xs text-[#949ba4]">
                   No 20-man boss consumable checks recorded yet.
                 </div>
               ) : (
@@ -1281,7 +1294,7 @@ export function OverviewTab({
                       <div
                         key={entry.name}
                         title={tooltip}
-                        className="flex items-center justify-between gap-2 rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-[#2d2f36]/70 bg-[#141517] px-2.5 py-1.5 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="w-4 shrink-0 text-[10px] font-semibold tabular-nums text-[#7c828d]">
@@ -1300,7 +1313,7 @@ export function OverviewTab({
                           </span>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-[#2b2d31] sm:block">
+                          <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-[#1e1f22] sm:block">
                             <div
                               className="h-full rounded-full"
                               style={{
@@ -1328,7 +1341,7 @@ export function OverviewTab({
       {/* Bottom Spotlight Row */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {/* Highest BLP */}
-        <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+        <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
           <h3 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
             <Award size={13} className="text-purple-300" />
             Highest BLP
@@ -1340,7 +1353,7 @@ export function OverviewTab({
               {blpLeaderboard.slice(0, 5).map((entry) => (
                 <div
                   key={entry.name}
-                  className="flex items-center justify-between rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded border border-[#2d2f36]/70 bg-[#141517] px-2.5 py-1.5 text-xs"
                 >
                   <button
                     type="button"
@@ -1367,7 +1380,7 @@ export function OverviewTab({
         </div>
 
         {/* Attendance Leaders */}
-        <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+        <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
           <h3 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
             <CheckCircle2 size={13} className="text-[#23a559]" />
             Attendance Leaders (20m)
@@ -1379,7 +1392,7 @@ export function OverviewTab({
               {attendanceLeaders.leaders.map((entry) => (
                 <div
                   key={entry.name}
-                  className="flex items-center justify-between rounded border border-[#3f4147]/70 bg-[#1e1f22] px-2.5 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded border border-[#2d2f36]/70 bg-[#141517] px-2.5 py-1.5 text-xs"
                 >
                   <button
                     type="button"
@@ -1406,7 +1419,7 @@ export function OverviewTab({
         </div>
 
         {/* Role Breakdown */}
-        <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+        <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
           <h3 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#b5bac1]">
             <Users size={13} className="text-[#5865f2]" />
             Roster Roles ({raidSize}m)
@@ -1429,7 +1442,7 @@ export function OverviewTab({
                       {count} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1e1f22]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#141517]">
                     <div
                       className="h-full rounded-full"
                       style={{

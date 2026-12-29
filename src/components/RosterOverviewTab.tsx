@@ -526,14 +526,14 @@ export function RosterOverviewTab({
     <div className="mx-auto max-w-[1720px] space-y-4 p-3 sm:p-6">
       {/* Sub-Tab Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-[#3f4147] bg-[#2b2d31] p-1">
+        <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-1">
           <button
             type="button"
             onClick={() => setSubTab('members')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'members'
                 ? 'bg-[#5865f2] text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
           >
             Members
@@ -547,7 +547,7 @@ export function RosterOverviewTab({
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'attendance'
                 ? 'bg-[#23a559] text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
           >
             Attendance
@@ -563,7 +563,7 @@ export function RosterOverviewTab({
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               subTab === 'audit'
                 ? 'bg-sky-600 text-white'
-                : 'text-[#b5bac1] hover:bg-[#383a40] hover:text-white'
+                : 'text-[#b5bac1] hover:bg-[#2c2e36] hover:text-white'
             }`}
           >
             Audit
@@ -614,21 +614,21 @@ export function RosterOverviewTab({
       ) : (
       <>
       {/* Header & Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Users size={18} className="text-[#5865f2]" />
             <h2 className="text-base font-bold text-[#f2f3f5]">Guild Roster</h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="rounded bg-[#1e1f22] px-2 py-0.5 font-semibold text-[#f2f3f5] tabular-nums">
+            <span className="rounded bg-[#141517] px-2 py-0.5 font-semibold text-[#f2f3f5] tabular-nums">
               {counts.total} Total
             </span>
             <span className="rounded bg-[#23a559]/15 px-2 py-0.5 font-semibold text-[#6ee7a0] tabular-nums">
               {counts.activeRaiders} Raiders
             </span>
             {counts.nonRaiders > 0 && (
-              <span className="rounded bg-[#313338] px-2 py-0.5 font-medium text-[#949ba4] tabular-nums">
+              <span className="rounded bg-[#25272d] px-2 py-0.5 font-medium text-[#949ba4] tabular-nums">
                 {counts.nonRaiders} Non-Raiders
               </span>
             )}
@@ -663,7 +663,7 @@ export function RosterOverviewTab({
                   setShowBulk((v) => !v);
                   setShowAddForm(false);
                 }}
-                className="inline-flex items-center gap-1.5 rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#383a40]"
+                className="inline-flex items-center gap-1.5 rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#f2f3f5] hover:bg-[#2c2e36]"
               >
                 <Upload size={13} />
                 Bulk Paste
@@ -684,7 +684,7 @@ export function RosterOverviewTab({
       {showAddForm && !readOnly && (
         <form
           onSubmit={handleAddSubmit}
-          className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs"
+          className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs"
         >
           <div className="font-semibold text-[#f2f3f5]">Add Character to Roster</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -694,19 +694,19 @@ export function RosterOverviewTab({
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Character name (e.g. Black List)"
               required
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
             <input
               type="text"
               value={newAlias}
               onChange={(e) => setNewAlias(e.target.value)}
               placeholder="Alias / Nickname (optional)"
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
             <select
               value={newClassId}
               onChange={(e) => handleClassChange(e.target.value as WowClassId)}
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5]"
             >
               {CLASS_LIST.map((cls) => (
                 <option key={cls.id} value={cls.id}>
@@ -717,7 +717,7 @@ export function RosterOverviewTab({
             <select
               value={newSpecId}
               onChange={(e) => setNewSpecId(e.target.value)}
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5]"
             >
               {WOW_CLASSES[newClassId].specs.map((sp) => (
                 <option key={sp.id} value={sp.id}>
@@ -728,7 +728,7 @@ export function RosterOverviewTab({
             <select
               value={newFlexSpecId}
               onChange={(e) => setNewFlexSpecId(e.target.value)}
-              className="rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-[#f2f3f5]"
+              className="rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5]"
             >
               <option value="">No Flex Spec</option>
               {WOW_CLASSES[newClassId].specs
@@ -752,7 +752,7 @@ export function RosterOverviewTab({
                     className={`rounded border px-2 py-0.5 font-semibold ${
                       newFlexSizes.includes(sz)
                         ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                        : 'border-[#3f4147] bg-[#2b2d31] text-[#949ba4]'
+                        : 'border-[#2d2f36] bg-[#1e1f22] text-[#949ba4]'
                     }`}
                   >
                     {sz}m
@@ -786,7 +786,7 @@ export function RosterOverviewTab({
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1]"
+                className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-[#dbdee1]"
               >
                 Cancel
               </button>
@@ -797,14 +797,14 @@ export function RosterOverviewTab({
 
       {/* Bulk Paste Form */}
       {showBulk && !readOnly && (
-        <div className="space-y-2.5 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-4 text-xs">
+        <div className="space-y-2.5 rounded-lg border border-[#2d2f36] bg-[#141517] p-4 text-xs">
           <div className="font-semibold text-[#f2f3f5]">Bulk Paste Raiders</div>
           <textarea
             rows={4}
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
             placeholder="One per line: Name, Class, Spec (e.g. Black List, Paladin, Holy)"
-            className="w-full rounded border border-[#3f4147] bg-[#2b2d31] p-2.5 font-mono text-[11px] text-[#f2f3f5]"
+            className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] p-2.5 font-mono text-[11px] text-[#f2f3f5]"
           />
           {bulkErrors.length > 0 && (
             <div className="text-[11px] text-[#fda4af]">{bulkErrors.join(' · ')}</div>
@@ -820,7 +820,7 @@ export function RosterOverviewTab({
             <button
               type="button"
               onClick={() => setShowBulk(false)}
-              className="rounded border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-[#dbdee1]"
+              className="rounded border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-[#dbdee1]"
             >
               Cancel
             </button>
@@ -829,7 +829,7 @@ export function RosterOverviewTab({
       )}
 
       {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[210px]">
             <Search
@@ -841,11 +841,11 @@ export function RosterOverviewTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, alias, class, rank..."
-              className="w-full rounded border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="w-full rounded border border-[#2d2f36] bg-[#141517] py-1.5 pl-8 pr-2.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center rounded border border-[#3f4147] bg-[#1e1f22] p-0.5 text-[11px]">
+          <div className="flex items-center rounded border border-[#2d2f36] bg-[#141517] p-0.5 text-[11px]">
             {(
               [
                 ['all', 'All'],
@@ -878,7 +878,7 @@ export function RosterOverviewTab({
                   className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-medium ${
                     roleFilter === r
                       ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
-                      : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
+                      : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#f2f3f5]'
                   }`}
                 >
                   {r !== 'all' && <RoleIcon role={r} size={11} />}
@@ -894,7 +894,7 @@ export function RosterOverviewTab({
             className={`rounded border px-2 py-1 text-[11px] font-medium ${
               onyOnlyFilter
                 ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
+                : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#f2f3f5]'
             }`}
           >
             Ony Attuned ✓
@@ -904,7 +904,7 @@ export function RosterOverviewTab({
             value={professionFilter}
             onChange={(e) => setProfessionFilter(e.target.value)}
             style={{ colorScheme: 'dark' }}
-            className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+            className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             aria-label="Filter by profession"
           >
             <option value="all">All Professions</option>
@@ -922,10 +922,10 @@ export function RosterOverviewTab({
       </div>
 
       {/* Dense List / Table */}
-      <div className="overflow-x-auto rounded-lg border border-[#3f4147] bg-[#2b2d31]">
+      <div className="overflow-x-auto rounded-lg border border-[#2d2f36] bg-[#1e1f22]">
         <table className="w-full min-w-[960px] border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-[#3f4147] bg-[#1e1f22] text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
+            <tr className="border-b border-[#2d2f36] bg-[#141517] text-[10px] font-semibold uppercase tracking-wider text-[#949ba4]">
               <th className="px-3 py-2.5">
                 <button
                   type="button"
@@ -970,7 +970,7 @@ export function RosterOverviewTab({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-[#3f4147]/50">
+          <tbody className="divide-y divide-[#2d2f36]/50">
             {filteredRaiders.map((r) => {
               const cls = WOW_CLASSES[r.classId];
               const effectiveSpec = getEffectiveSpecDef(r, raidSize);
@@ -989,7 +989,7 @@ export function RosterOverviewTab({
               return (
                 <tr
                   key={r.id}
-                  className={`transition-colors hover:bg-[#313338] ${
+                  className={`transition-colors hover:bg-[#25272d] ${
                     r.isNonRaider ? 'opacity-55' : ''
                   }`}
                 >
@@ -1006,7 +1006,7 @@ export function RosterOverviewTab({
                             if (e.key === 'Escape') setEditingId(null);
                           }}
                           placeholder="Name"
-                          className="w-32 rounded border border-[#5865f2] bg-[#1e1f22] px-2 py-0.5 text-xs text-white focus:outline-none"
+                          className="w-32 rounded border border-[#5865f2] bg-[#141517] px-2 py-0.5 text-xs text-white focus:outline-none"
                         />
                         <input
                           type="text"
@@ -1017,7 +1017,7 @@ export function RosterOverviewTab({
                             if (e.key === 'Escape') setEditingId(null);
                           }}
                           placeholder="Alias"
-                          className="w-24 rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-0.5 text-xs text-[#dbdee1] focus:border-[#5865f2] focus:outline-none"
+                          className="w-24 rounded border border-[#2d2f36] bg-[#141517] px-2 py-0.5 text-xs text-[#dbdee1] focus:border-[#5865f2] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -1030,7 +1030,7 @@ export function RosterOverviewTab({
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded bg-[#313338] p-1 text-[#b5bac1] hover:text-white"
+                          className="rounded bg-[#25272d] p-1 text-[#b5bac1] hover:text-white"
                           title="Cancel"
                         >
                           <X size={11} />
@@ -1049,7 +1049,7 @@ export function RosterOverviewTab({
                           {r.name}
                         </button>
                         {r.alias && (
-                          <span className="rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1]">
+                          <span className="rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#b5bac1]">
                             aka {r.alias}
                           </span>
                         )}
@@ -1068,7 +1068,7 @@ export function RosterOverviewTab({
                           <button
                             type="button"
                             onClick={() => startEditing(r)}
-                            className="rounded p-0.5 text-[#7c828d] hover:bg-[#1e1f22] hover:text-[#f2f3f5]"
+                            className="rounded p-0.5 text-[#7c828d] hover:bg-[#141517] hover:text-[#f2f3f5]"
                             title="Edit name & alias"
                           >
                             <Edit3 size={11} />
@@ -1104,7 +1104,7 @@ export function RosterOverviewTab({
                               : {}),
                           });
                         }}
-                        className="rounded border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        className="rounded border border-[#2d2f36] bg-[#141517] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                       >
                         {cls.specs.map((sp) => (
                           <option key={sp.id} value={sp.id}>
@@ -1134,7 +1134,7 @@ export function RosterOverviewTab({
                               flexInSizes: val ? (r.flexInSizes ?? []) : undefined,
                             });
                           }}
-                          className="rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-1 text-[11px] text-[#dbdee1]"
+                          className="rounded border border-[#2d2f36] bg-[#141517] px-1.5 py-1 text-[11px] text-[#dbdee1]"
                         >
                           <option value="">None</option>
                           {cls.specs
@@ -1162,7 +1162,7 @@ export function RosterOverviewTab({
                                 className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                                   active
                                     ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                                    : 'border-[#3f4147] bg-[#1e1f22] text-[#7c828d] hover:text-[#dbdee1]'
+                                    : 'border-[#2d2f36] bg-[#141517] text-[#7c828d] hover:text-[#dbdee1]'
                                 }`}
                                 title={`Use flex spec in ${sz}-man raids`}
                               >
@@ -1185,7 +1185,7 @@ export function RosterOverviewTab({
                               mainId: e.target.value || undefined,
                             })
                           }
-                          className="max-w-[140px] rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-1 text-[11px] text-[#dbdee1]"
+                          className="max-w-[140px] rounded border border-[#2d2f36] bg-[#141517] px-1.5 py-1 text-[11px] text-[#dbdee1]"
                         >
                           <option value="">Main / Standalone</option>
                           {mainOptions
@@ -1242,7 +1242,7 @@ export function RosterOverviewTab({
                             <span
                               key={p.professionId}
                               title={`${p.professionName} ${p.skillPoints}/${p.maxSkillPoints} · ${p.knownRecipes.length} recipe${p.knownRecipes.length === 1 ? '' : 's'}`}
-                              className="whitespace-nowrap rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium text-[#dbdee1] tabular-nums"
+                              className="whitespace-nowrap rounded border border-[#2d2f36] bg-[#141517] px-1.5 py-0.5 text-[10px] font-medium text-[#dbdee1] tabular-nums"
                             >
                               {getProfessionShortName(p.professionName)} {p.skillPoints}
                             </span>
@@ -1261,7 +1261,7 @@ export function RosterOverviewTab({
                       className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${
                         r.onyAttuned
                           ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                          : 'border-[#3f4147] bg-[#1e1f22] text-[#7c828d] hover:text-[#dbdee1]'
+                          : 'border-[#2d2f36] bg-[#141517] text-[#7c828d] hover:text-[#dbdee1]'
                       } disabled:cursor-default`}
                       title="Toggle Onyxia Drakefire Amulet attunement"
                     >
@@ -1277,7 +1277,7 @@ export function RosterOverviewTab({
                       onClick={() => onUpdateRaider(r.id, { isNonRaider: !r.isNonRaider })}
                       className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold ${
                         r.isNonRaider
-                          ? 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-white'
+                          ? 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-white'
                           : 'border-[#23a559]/45 bg-[#23a559]/15 text-[#6ee7a0] hover:bg-[#23a559]/25'
                       } disabled:cursor-default`}
                       title={

@@ -224,7 +224,7 @@ export function RaidAbsencesPanel({
     return (
       <div
         key={absence.id}
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#3f4147]/80 bg-[#1e1f22] px-3 py-2 text-xs"
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#2d2f36]/80 bg-[#141517] px-3 py-2 text-xs"
       >
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -235,7 +235,7 @@ export function RaidAbsencesPanel({
               className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
                 isActiveNow
                   ? 'border-amber-500/45 bg-amber-500/15 text-amber-300'
-                  : 'border-[#3f4147] bg-[#2b2d31] text-[#dbdee1]'
+                  : 'border-[#2d2f36] bg-[#1e1f22] text-[#dbdee1]'
               }`}
             >
               {isActiveNow ? 'Out now · ' : ''}
@@ -270,7 +270,7 @@ export function RaidAbsencesPanel({
   };
 
   return (
-    <section className="rounded-xl border border-[#3f4147] bg-[#2b2d31] p-4 space-y-3">
+    <section className="rounded-xl border border-[#2d2f36] bg-[#1e1f22] p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
           <CalendarOff size={16} className="text-amber-400" />
@@ -319,7 +319,7 @@ export function RaidAbsencesPanel({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="space-y-3 rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3.5"
+          className="space-y-3 rounded-lg border border-[#2d2f36] bg-[#141517] p-3.5"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
@@ -329,7 +329,7 @@ export function RaidAbsencesPanel({
               <select
                 value={selectedCharKey}
                 onChange={(e) => setSelectedCharKey(e.target.value)}
-                className="w-full rounded-lg border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                className="w-full rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
               >
                 {myChars.length > 0 && (
                   <optgroup label="Your Characters">
@@ -368,7 +368,7 @@ export function RaidAbsencesPanel({
                   setStartDate(v);
                   if (endDate < v) setEndDate(v);
                 }}
-                className="w-full rounded-lg border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                className="w-full rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
               />
             </div>
 
@@ -382,7 +382,7 @@ export function RaidAbsencesPanel({
                 min={startDate}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full rounded-lg border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                className="w-full rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
               />
             </div>
           </div>
@@ -394,14 +394,14 @@ export function RaidAbsencesPanel({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Optional note (e.g. traveling, work shift, back Wednesday)"
-              className="flex-1 rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+              className="flex-1 rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3 py-1.5 text-xs text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
             />
             <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-[#dbdee1]">
               <input
                 type="checkbox"
                 checked={notifyDiscord}
                 onChange={(e) => setNotifyDiscord(e.target.checked)}
-                className="rounded border-[#3f4147] bg-[#2b2d31]"
+                className="rounded border-[#2d2f36] bg-[#1e1f22]"
               />
               <Send size={11} className="text-[#5865f2]" />
               Post to Discord
@@ -412,7 +412,7 @@ export function RaidAbsencesPanel({
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#383a40]"
+              className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-[#2c2e36]"
             >
               Cancel
             </button>
@@ -429,7 +429,7 @@ export function RaidAbsencesPanel({
       )}
 
       {upcoming.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-[#3f4147] bg-[#1e1f22]/60 px-3 py-4 text-center text-xs text-[#949ba4]">
+        <p className="rounded-lg border border-dashed border-[#2d2f36] bg-[#141517]/60 px-3 py-4 text-center text-xs text-[#949ba4]">
           No upcoming planned absences posted.
         </p>
       ) : (
@@ -437,7 +437,7 @@ export function RaidAbsencesPanel({
       )}
 
       {past.length > 0 && (
-        <div className="border-t border-[#3f4147]/60 pt-2">
+        <div className="border-t border-[#2d2f36]/60 pt-2">
           <button
             type="button"
             onClick={() => setShowPast((v) => !v)}

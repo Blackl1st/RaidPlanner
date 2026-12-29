@@ -178,18 +178,18 @@ export function CharacterProfileModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#313338] shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#2d2f36] bg-[#25272d] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#3f4147] bg-[#2b2d31] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[#2d2f36] bg-[#1e1f22] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             {avatarUrl && failedAvatarUrl !== avatarUrl && (
               <img
                 src={avatarUrl}
                 alt={character.name}
                 onError={() => setFailedAvatarUrl(avatarUrl)}
-                className="h-12 w-12 shrink-0 rounded-lg border border-[#3f4147] bg-[#1e1f22] object-cover"
+                className="h-12 w-12 shrink-0 rounded-lg border border-[#2d2f36] bg-[#141517] object-cover"
               />
             )}
             <div className="min-w-0 space-y-1">
@@ -209,7 +209,7 @@ export function CharacterProfileModal({
                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                     character.bonusRoll > 0
                       ? 'border-[#a855f7]/45 bg-[#a855f7]/15 text-[#d8b4fe]'
-                      : 'border-[#3f4147] bg-[#1e1f22] text-[#b5bac1]'
+                      : 'border-[#2d2f36] bg-[#141517] text-[#b5bac1]'
                   }`}
                 >
                   <Award size={11} />+{character.bonusRoll} BLP
@@ -237,7 +237,7 @@ export function CharacterProfileModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1 text-[#949ba4] hover:bg-[#3f4147] hover:text-[#f2f3f5]"
+              className="rounded-md p-1 text-[#949ba4] hover:bg-[#2d2f36] hover:text-[#f2f3f5]"
               aria-label="Close modal"
             >
               <X size={18} />
@@ -249,7 +249,7 @@ export function CharacterProfileModal({
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* Category Breakdown */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-2">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3 py-2">
               <div className="text-[11px] text-[#949ba4]">Total</div>
               <div className="text-lg font-bold tabular-nums text-[#f2f3f5]">
                 {awards.length}
@@ -261,7 +261,7 @@ export function CharacterProfileModal({
               return (
                 <div
                   key={cat}
-                  className="rounded-lg border border-[#3f4147] bg-[#2b2d31] px-3 py-2"
+                  className="rounded-lg border border-[#2d2f36] bg-[#1e1f22] px-3 py-2"
                 >
                   <div className="flex items-center gap-1.5 text-[11px] text-[#b5bac1]">
                     <span
@@ -280,7 +280,7 @@ export function CharacterProfileModal({
 
           {/* Officer Inline BLP Adjuster */}
           {canEdit && (
-            <div className="rounded-lg border border-[#3f4147] bg-[#1e1f22] p-3">
+            <div className="rounded-lg border border-[#2d2f36] bg-[#141517] p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#f2f3f5]">
                   Adjust Bonus Roll (BLP)
@@ -299,7 +299,7 @@ export function CharacterProfileModal({
                   value={blpDraft}
                   disabled={!character.bnetCharacterId || savingBlp}
                   onChange={(e) => onBlpDraftChange(e.target.value)}
-                  className="w-24 rounded-md border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs tabular-nums text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none disabled:opacity-50"
+                  className="w-24 rounded-md border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs tabular-nums text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none disabled:opacity-50"
                   placeholder="0"
                 />
                 <input
@@ -307,7 +307,7 @@ export function CharacterProfileModal({
                   value={blpReasonDraft}
                   disabled={!character.bnetCharacterId || savingBlp}
                   onChange={(e) => onBlpReasonDraftChange(e.target.value)}
-                  className="min-w-[160px] flex-1 rounded-md border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none disabled:opacity-50"
+                  className="min-w-[160px] flex-1 rounded-md border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none disabled:opacity-50"
                   placeholder="Reason (optional)"
                 />
                 <button
@@ -335,7 +335,7 @@ export function CharacterProfileModal({
 
           {/* Professions & Known Recipes */}
           {sortedProfessions.length > 0 && (
-            <div className="space-y-2 rounded-lg border border-[#3f4147] bg-[#2b2d31]/80 p-3">
+            <div className="space-y-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22]/80 p-3">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#949ba4]">
                   <Hammer size={12} />
@@ -368,8 +368,8 @@ export function CharacterProfileModal({
                       onClick={() => handleToggleProfession(prof.professionId)}
                       className={`flex flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
                         isOpen
-                          ? 'border-[#5865f2] bg-[#1e1f22]'
-                          : 'border-[#3f4147] bg-[#1e1f22]/75 hover:border-[#5865f2]/60 hover:bg-[#1e1f22]'
+                          ? 'border-[#5865f2] bg-[#141517]'
+                          : 'border-[#2d2f36] bg-[#141517]/75 hover:border-[#5865f2]/60 hover:bg-[#141517]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -378,13 +378,13 @@ export function CharacterProfileModal({
                             {prof.professionName}
                           </span>
                           {!prof.isPrimary && (
-                            <span className="shrink-0 rounded bg-[#2b2d31] px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-[#949ba4]">
+                            <span className="shrink-0 rounded bg-[#1e1f22] px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-[#949ba4]">
                               2nd
                             </span>
                           )}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="rounded-full border border-[#3f4147] bg-[#2b2d31] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
+                          <span className="rounded-full border border-[#2d2f36] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
                             {recipeCount}{' '}
                             {recipeCount === 1 ? 'recipe' : 'recipes'}
                           </span>
@@ -397,7 +397,7 @@ export function CharacterProfileModal({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#2b2d31]">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#1e1f22]">
                           <div
                             className={`h-full rounded-full ${
                               pct >= 100 ? 'bg-[#23a559]' : 'bg-[#5865f2]'
@@ -415,8 +415,8 @@ export function CharacterProfileModal({
               </div>
 
               {expandedProfession && (
-                <div className="overflow-hidden rounded-lg border border-[#3f4147] bg-[#1e1f22]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3f4147] bg-[#232428] px-3 py-2">
+                <div className="overflow-hidden rounded-lg border border-[#2d2f36] bg-[#141517]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d2f36] bg-[#1a1b1f] px-3 py-2">
                     <div className="flex items-center gap-2">
                       <span
                         className="h-2 w-2 rounded-full"
@@ -429,7 +429,7 @@ export function CharacterProfileModal({
                       <span className="text-xs font-semibold text-[#f2f3f5]">
                         {expandedProfession.professionName}
                       </span>
-                      <span className="rounded-full bg-[#313338] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
+                      <span className="rounded-full bg-[#25272d] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#b5bac1]">
                         {filteredExpandedRecipes.length}
                         {recipeSearch.trim()
                           ? ` / ${expandedProfession.knownRecipes.length}`
@@ -446,7 +446,7 @@ export function CharacterProfileModal({
                         value={recipeSearch}
                         onChange={(e) => setRecipeSearch(e.target.value)}
                         placeholder={`Filter ${expandedProfession.knownRecipes.length} recipes...`}
-                        className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] py-1 pl-7 pr-6 text-[11px] text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
+                        className="w-full rounded-md border border-[#2d2f36] bg-[#141517] py-1 pl-7 pr-6 text-[11px] text-[#f2f3f5] placeholder-[#7c828d] focus:border-[#5865f2] focus:outline-none"
                       />
                       {recipeSearch && (
                         <button
@@ -469,14 +469,14 @@ export function CharacterProfileModal({
                     </div>
                   ) : (
                     <div className="max-h-56 overflow-y-auto">
-                      <ul className="grid grid-cols-1 divide-y divide-[#3f4147]/35 sm:grid-cols-2 sm:divide-y-0">
+                      <ul className="grid grid-cols-1 divide-y divide-[#2d2f36]/35 sm:grid-cols-2 sm:divide-y-0">
                         {filteredExpandedRecipes.map((recipe, idx) => (
                           <li
                             key={`${expandedProfession.professionId}-${recipe.id}-${recipe.name}`}
-                            className={`flex items-center gap-2.5 px-3 py-1.5 text-xs text-[#dbdee1] transition-colors hover:bg-[#2b2d31]/80 ${
-                              idx >= 2 ? 'sm:border-t sm:border-[#3f4147]/35' : ''
+                            className={`flex items-center gap-2.5 px-3 py-1.5 text-xs text-[#dbdee1] transition-colors hover:bg-[#1e1f22]/80 ${
+                              idx >= 2 ? 'sm:border-t sm:border-[#2d2f36]/35' : ''
                             } ${
-                              idx % 2 === 1 ? 'sm:border-l sm:border-[#3f4147]/35' : ''
+                              idx % 2 === 1 ? 'sm:border-l sm:border-[#2d2f36]/35' : ''
                             }`}
                           >
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5865f2]/65" />
@@ -511,7 +511,7 @@ export function CharacterProfileModal({
             </div>
 
             {awards.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#3f4147] bg-[#2b2d31]/50 px-4 py-8 text-center text-xs text-[#949ba4]">
+              <div className="rounded-lg border border-dashed border-[#2d2f36] bg-[#1e1f22]/50 px-4 py-8 text-center text-xs text-[#949ba4]">
                 No loot awarded
                 {hasActiveFilters && !modalShowAllLoot
                   ? ' matching active filters'
@@ -519,7 +519,7 @@ export function CharacterProfileModal({
                 yet.
               </div>
             ) : (
-              <div className="divide-y divide-[#3f4147]/70 overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31]">
+              <div className="divide-y divide-[#2d2f36]/70 overflow-hidden rounded-lg border border-[#2d2f36] bg-[#1e1f22]">
                 {awards.map((award) => {
                   const catMeta =
                     CATEGORY_META[award.category] ?? CATEGORY_META.mainspec;
@@ -528,7 +528,7 @@ export function CharacterProfileModal({
                   return (
                     <div
                       key={award.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-[#313338]/70"
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-[#25272d]/70"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">

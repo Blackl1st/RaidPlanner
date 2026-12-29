@@ -47,7 +47,7 @@ const STATUS_META: Record<
   },
   bench: {
     label: 'Bench',
-    className: 'border-[#3f4147] bg-[#313338] text-[#b5bac1]',
+    className: 'border-[#2d2f36] bg-[#25272d] text-[#b5bac1]',
     order: 3,
   },
   absent: {
@@ -166,11 +166,11 @@ export function RaidHelperModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[calc(100vh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#2b2d31] shadow-2xl sm:max-h-[calc(100vh-2rem)]"
+        className="flex max-h-[calc(100vh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#2d2f36] bg-[#1e1f22] shadow-2xl sm:max-h-[calc(100vh-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#3f4147] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#2d2f36] px-5 py-3.5">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-sm font-bold text-[#f2f3f5]">
               <Calendar size={16} className="text-[#5865f2]" />
@@ -183,7 +183,7 @@ export function RaidHelperModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#f2f3f5]"
+            className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-[#f2f3f5]"
             aria-label="Close"
           >
             <X size={16} />
@@ -200,7 +200,7 @@ export function RaidHelperModal({
                   value={eventInput}
                   onChange={(e) => setEventInput(e.target.value)}
                   placeholder="Paste Raid-Helper Event ID or URL (Discord message ID)"
-                  className="min-w-[220px] flex-1 rounded-md border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                  className="min-w-[220px] flex-1 rounded-md border border-[#2d2f36] bg-[#141517] px-3 py-2 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -229,7 +229,7 @@ export function RaidHelperModal({
           {eventData && (
             <>
               {/* Event summary & filter pills */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#1e1f22] px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3.5 py-2.5 text-xs">
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-[#f2f3f5]">
                     {eventData.title}
@@ -241,7 +241,7 @@ export function RaidHelperModal({
                     Synced {new Date(eventData.syncedAt).toLocaleTimeString()}
                   </div>
                 </div>
-                <span className="rounded-full bg-[#2b2d31] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[#dbdee1]">
+                <span className="rounded-full bg-[#1e1f22] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[#dbdee1]">
                   {signups.length} total signups
                 </span>
               </div>
@@ -253,7 +253,7 @@ export function RaidHelperModal({
                   className={`rounded-full border px-2.5 py-1 font-medium ${
                     filterMode === 'all'
                       ? 'border-[#5865f2] bg-[#5865f2]/20 text-[#f2f3f5]'
-                      : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
+                      : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#dbdee1]'
                   }`}
                 >
                   All ({signups.length})
@@ -281,7 +281,7 @@ export function RaidHelperModal({
                         className={`rounded-full border px-2.5 py-1 font-medium ${
                           filterMode === st
                             ? STATUS_META[st].className
-                            : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#dbdee1]'
+                            : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#dbdee1]'
                         }`}
                       >
                         {STATUS_META[st].label} ({counts[st]})
@@ -300,12 +300,12 @@ export function RaidHelperModal({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filter by Discord name, spec, or matched character..."
-                  className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] py-1.5 pl-8 pr-3 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                  className="w-full rounded-md border border-[#2d2f36] bg-[#141517] py-1.5 pl-8 pr-3 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                 />
               </div>
 
               {/* Signups & One-Time Matching List */}
-              <div className="divide-y divide-[#3f4147]/70 overflow-hidden rounded-lg border border-[#3f4147] bg-[#1e1f22]">
+              <div className="divide-y divide-[#2d2f36]/70 overflow-hidden rounded-lg border border-[#2d2f36] bg-[#141517]">
                 {filteredSignups.length === 0 ? (
                   <p className="px-4 py-8 text-center text-xs text-[#949ba4]">
                     No signups match this filter.
@@ -320,7 +320,7 @@ export function RaidHelperModal({
                     return (
                       <div
                         key={s.userId}
-                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs hover:bg-[#2b2d31]/50"
+                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs hover:bg-[#1e1f22]/50"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                           <span
@@ -378,18 +378,18 @@ export function RaidHelperModal({
                                   }
                                 }}
                                 style={{ colorScheme: 'dark' }}
-                                className={`w-44 rounded border bg-[#2b2d31] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none disabled:opacity-50 ${
-                                  matchedRaider ? 'border-[#3f4147]' : 'border-amber-500/60'
+                                className={`w-44 rounded border bg-[#1e1f22] px-2 py-1 text-[11px] text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none disabled:opacity-50 ${
+                                  matchedRaider ? 'border-[#2d2f36]' : 'border-amber-500/60'
                                 }`}
                               >
-                                <option value="" className="bg-[#2b2d31] text-[#b5bac1]">
+                                <option value="" className="bg-[#1e1f22] text-[#b5bac1]">
                                   {matchedRaider ? '— Unlink —' : 'Match character...'}
                                 </option>
                                 {sortedRaiders.map((r) => (
                                   <option
                                     key={r.id}
                                     value={r.id}
-                                    className="bg-[#2b2d31] text-[#f2f3f5]"
+                                    className="bg-[#1e1f22] text-[#f2f3f5]"
                                   >
                                     {r.name}
                                     {r.alias ? ` (${r.alias})` : ''}
@@ -408,7 +408,7 @@ export function RaidHelperModal({
                                       setSavingUserId(null);
                                     }
                                   }}
-                                  className="rounded p-1 text-[#949ba4] hover:bg-[#313338] hover:text-[#fda4af]"
+                                  className="rounded p-1 text-[#949ba4] hover:bg-[#25272d] hover:text-[#fda4af]"
                                   title="Unlink Discord user"
                                 >
                                   <Unlink size={12} />

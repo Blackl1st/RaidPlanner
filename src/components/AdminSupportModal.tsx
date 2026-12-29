@@ -40,7 +40,7 @@ function StatusDot({ ok, label }: { ok: boolean; label: string }) {
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
         ok
           ? 'border-[#23a559]/40 bg-[#23a559]/15 text-[#6ee7a0]'
-          : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4]'
+          : 'border-[#2d2f36] bg-[#141517] text-[#949ba4]'
       }`}
     >
       <span
@@ -151,7 +151,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
       onClick={onClose}
     >
       <div
-        className="flex max-h-[calc(100vh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-amber-500/40 bg-[#2b2d31] shadow-2xl"
+        className="flex max-h-[calc(100vh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-amber-500/40 bg-[#1e1f22] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Loud Amber Admin Support Banner */}
@@ -175,7 +175,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                 setLoading(true);
                 setRefreshTick((t) => t + 1);
               }}
-              className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-[#1e1f22]/70 px-2.5 py-1 text-xs font-medium text-amber-100 hover:bg-[#1e1f22]"
+              className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-[#141517]/70 px-2.5 py-1 text-xs font-medium text-amber-100 hover:bg-[#141517]"
             >
               <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
               Refresh
@@ -217,8 +217,8 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                   onClick={() => handleSelectGuild(g)}
                   className={`flex flex-col gap-2 rounded-xl border p-3.5 text-left transition-colors ${
                     selected
-                      ? 'border-amber-400/70 bg-[#1e1f22]'
-                      : 'border-[#3f4147] bg-[#1e1f22]/60 hover:border-[#5865f2]/60'
+                      ? 'border-amber-400/70 bg-[#141517]'
+                      : 'border-[#2d2f36] bg-[#141517]/60 hover:border-[#5865f2]/60'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -234,7 +234,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1 text-[10px] font-medium text-[#c9cdfb] hover:border-[#5865f2]"
+                      className="inline-flex items-center gap-1 rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1 text-[10px] font-medium text-[#c9cdfb] hover:border-[#5865f2]"
                     >
                       Open <ExternalLink size={10} />
                     </a>
@@ -247,7 +247,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                     <StatusDot ok={Boolean(g.bnetGuildSlug)} label="BNet Slug" />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 border-t border-[#3f4147]/60 pt-2 text-[10px] text-[#b5bac1] tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 border-t border-[#2d2f36]/60 pt-2 text-[10px] text-[#b5bac1] tabular-nums">
                     <div>
                       <div className="text-[#7c828d]">Roster</div>
                       <strong className="text-[#f2f3f5]">
@@ -279,8 +279,8 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
 
           {/* Settings Editor */}
           {draft && activeGuild && (
-            <div className="space-y-4 rounded-xl border border-[#3f4147] bg-[#1e1f22] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3f4147] pb-2.5">
+            <div className="space-y-4 rounded-xl border border-[#2d2f36] bg-[#141517] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d2f36] pb-2.5">
                 <div>
                   <h3 className="text-sm font-bold text-[#f2f3f5]">
                     Editing Settings: <span className="text-amber-300">{activeGuild.name}</span>
@@ -312,7 +312,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                       type="text"
                       value={draft.name}
                       onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+                      className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
                     />
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -323,7 +323,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         value={draft.bnetGuildSlug}
                         onChange={(e) => setDraft({ ...draft, bnetGuildSlug: e.target.value })}
                         placeholder="e.g. mediocre-forever"
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -337,7 +337,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                           })
                         }
                         style={{ colorScheme: 'dark' }}
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
                       >
                         <option value="bnet_only">Battle.net Only</option>
                         <option value="hybrid">Hybrid</option>
@@ -352,7 +352,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         type="text"
                         value={draft.bnetRegion}
                         onChange={(e) => setDraft({ ...draft, bnetRegion: e.target.value })}
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -369,7 +369,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                           setDraft({ ...draft, bnetOfficerRanks: nums });
                         }}
                         placeholder="0,1"
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -382,7 +382,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         onChange={(e) =>
                           setDraft({ ...draft, bnetMinLevel: Number(e.target.value) })
                         }
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                   </div>
@@ -392,7 +392,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                       type="text"
                       value={draft.bnetNamespace}
                       onChange={(e) => setDraft({ ...draft, bnetNamespace: e.target.value })}
-                      className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
+                      className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5]"
                     />
                   </label>
                 </div>
@@ -411,7 +411,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         onChange={(e) =>
                           setDraft({ ...draft, raidHelperServerId: e.target.value })
                         }
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -422,7 +422,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         onChange={(e) =>
                           setDraft({ ...draft, raidHelperChannelId: e.target.value })
                         }
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                   </div>
@@ -433,7 +433,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         type="text"
                         value={draft.wclGuildName}
                         onChange={(e) => setDraft({ ...draft, wclGuildName: e.target.value })}
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -442,7 +442,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         type="text"
                         value={draft.wclServerSlug}
                         onChange={(e) => setDraft({ ...draft, wclServerSlug: e.target.value })}
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                   </div>
@@ -453,7 +453,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         type="text"
                         value={draft.wclEndpointHost}
                         onChange={(e) => setDraft({ ...draft, wclEndpointHost: e.target.value })}
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -462,7 +462,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
                         type="text"
                         value={draft.srDiscordRoleId}
                         onChange={(e) => setDraft({ ...draft, srDiscordRoleId: e.target.value })}
-                        className="w-full rounded border border-[#3f4147] bg-[#2b2d31] px-2 py-1.5 text-xs text-[#f2f3f5]"
+                        className="w-full rounded border border-[#2d2f36] bg-[#1e1f22] px-2 py-1.5 text-xs text-[#f2f3f5]"
                       />
                     </label>
                   </div>
@@ -525,7 +525,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
 
           {/* Cron Health & Audit Log */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-[#3f4147] bg-[#1e1f22] p-3.5">
+            <div className="rounded-xl border border-[#2d2f36] bg-[#141517] p-3.5">
               <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#949ba4]">
                 <Activity size={12} className="text-[#23a559]" />
                 Scheduled Jobs
@@ -554,7 +554,7 @@ export function AdminSupportModal({ isOpen, onClose }: AdminSupportModalProps) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#3f4147] bg-[#1e1f22] p-3.5">
+            <div className="rounded-xl border border-[#2d2f36] bg-[#141517] p-3.5">
               <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#949ba4]">
                 Recent Admin Audit Log
               </div>

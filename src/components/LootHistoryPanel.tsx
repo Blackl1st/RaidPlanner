@@ -1257,7 +1257,7 @@ export function LootHistoryPanel({
       )}
 
       {/* 1. Top Filter Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <label htmlFor="loot-history-slot" className="text-[11px] font-medium text-[#949ba4]">
@@ -1267,7 +1267,7 @@ export function LootHistoryPanel({
               id="loot-history-slot"
               value={slotFilter}
               onChange={(e) => setSlotFilter(e.target.value)}
-              className="rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             >
               <option value="all">All slots</option>
               {slotOptions.map((slot) => (
@@ -1289,7 +1289,7 @@ export function LootHistoryPanel({
               id="loot-history-instance"
               value={instanceFilter}
               onChange={(e) => setInstanceFilter(e.target.value)}
-              className="rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+              className="rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
             >
               <option value="all">All instances</option>
               {instanceOptions.map((inst) => (
@@ -1310,7 +1310,7 @@ export function LootHistoryPanel({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search character or item..."
-              className="w-48 rounded-md border border-[#3f4147] bg-[#1e1f22] py-1.5 pr-7 pl-8 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none sm:w-56"
+              className="w-48 rounded-md border border-[#2d2f36] bg-[#141517] py-1.5 pr-7 pl-8 text-xs text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none sm:w-56"
             />
             {searchQuery && (
               <button
@@ -1352,7 +1352,7 @@ export function LootHistoryPanel({
             <button
               type="button"
               onClick={openImportModal}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] transition hover:bg-[#3f4147]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-semibold text-[#f2f3f5] transition hover:bg-[#2d2f36]"
             >
               <FileSpreadsheet size={13} className="text-[#22c55e]" />
               Import Gargul CSV
@@ -1379,8 +1379,8 @@ export function LootHistoryPanel({
                 }
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                   active
-                    ? 'border-[#3f4147] bg-[#2b2d31] text-[#f2f3f5] hover:bg-[#313338]'
-                    : 'border-transparent bg-[#2b2d31]/40 text-[#949ba4] opacity-60 hover:opacity-90'
+                    ? 'border-[#2d2f36] bg-[#1e1f22] text-[#f2f3f5] hover:bg-[#25272d]'
+                    : 'border-transparent bg-[#1e1f22]/40 text-[#949ba4] opacity-60 hover:opacity-90'
                 }`}
               >
                 <span
@@ -1390,7 +1390,7 @@ export function LootHistoryPanel({
                   }}
                 />
                 <span>{meta.label}</span>
-                <span className="ml-0.5 rounded bg-[#1e1f22] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#b5bac1]">
+                <span className="ml-0.5 rounded bg-[#141517] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#b5bac1]">
                   {categoryTotals[cat]}
                 </span>
               </button>
@@ -1423,11 +1423,11 @@ export function LootHistoryPanel({
       </div>
 
       {/* 3. Main WoWAudit-Style Loot History Table */}
-      <div className="overflow-hidden rounded-lg border border-[#3f4147] bg-[#2b2d31]">
+      <div className="overflow-hidden rounded-lg border border-[#2d2f36] bg-[#1e1f22]">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-[#3f4147] bg-[#1e1f22]/70 text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">
+              <tr className="border-b border-[#2d2f36] bg-[#141517]/70 text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">
                 <th className="w-52 px-4 py-2.5">
                   <button
                     type="button"
@@ -1467,7 +1467,7 @@ export function LootHistoryPanel({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#3f4147]/60">
+            <tbody className="divide-y divide-[#2d2f36]/60">
               {displayedRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-sm text-[#949ba4]">
@@ -1492,7 +1492,7 @@ export function LootHistoryPanel({
                     <tr
                       key={row.slug}
                       onClick={() => openCharacterModal(row)}
-                      className="cursor-pointer transition-colors hover:bg-[#313338]"
+                      className="cursor-pointer transition-colors hover:bg-[#25272d]"
                     >
                       <td className="px-4 py-2">
                         <div className="flex items-center gap-2">
@@ -1515,7 +1515,7 @@ export function LootHistoryPanel({
                       </td>
 
                       <td className="px-3 py-2" title={tooltip}>
-                        <div className="flex h-4 w-full items-center rounded-sm bg-[#1e1f22]/70 p-0.5">
+                        <div className="flex h-4 w-full items-center rounded-sm bg-[#141517]/70 p-0.5">
                           {row.visibleTotal > 0 && (
                             <div
                               className="flex h-full overflow-hidden rounded-xs"
@@ -1582,15 +1582,15 @@ export function LootHistoryPanel({
         >
           <form
             onSubmit={(e) => void handleLogLootSubmit(e)}
-            className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#313338] shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-[#2d2f36] bg-[#25272d] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#3f4147] bg-[#2b2d31] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-[#2d2f36] bg-[#1e1f22] px-5 py-3.5">
               <h3 className="text-sm font-bold text-[#f2f3f5]">Log Loot Award</h3>
               <button
                 type="button"
                 onClick={() => setShowLogModal(false)}
-                className="rounded-md p-1 text-[#949ba4] hover:bg-[#3f4147] hover:text-[#f2f3f5]"
+                className="rounded-md p-1 text-[#949ba4] hover:bg-[#2d2f36] hover:text-[#f2f3f5]"
                 aria-label="Close modal"
               >
                 <X size={16} />
@@ -1613,7 +1613,7 @@ export function LootHistoryPanel({
                   value={logCharName}
                   onChange={(e) => setLogCharName(e.target.value)}
                   placeholder="Pick from roster or type character name..."
-                  className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                  className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-3 py-2 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                   required
                 />
                 <datalist id="loot-history-roster-names">
@@ -1624,7 +1624,7 @@ export function LootHistoryPanel({
               </div>
 
               {/* Catalog Item Picker */}
-              <div className="space-y-1.5 rounded-lg border border-[#3f4147] bg-[#2b2d31] p-3">
+              <div className="space-y-1.5 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-3">
                 <label className="block font-medium text-[#b5bac1]">
                   Search WoW: Forever Loot Catalog
                 </label>
@@ -1638,11 +1638,11 @@ export function LootHistoryPanel({
                     value={logItemSearch}
                     onChange={(e) => setLogItemSearch(e.target.value)}
                     placeholder="Search item name, ID, boss, or raid..."
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] py-1.5 pr-3 pl-8 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] py-1.5 pr-3 pl-8 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
                 {logItemSearch.trim() && (
-                  <div className="max-h-40 divide-y divide-[#3f4147]/60 overflow-y-auto rounded-md border border-[#3f4147] bg-[#1e1f22]">
+                  <div className="max-h-40 divide-y divide-[#2d2f36]/60 overflow-y-auto rounded-md border border-[#2d2f36] bg-[#141517]">
                     {catalogSuggestions.length === 0 ? (
                       <div className="px-3 py-2 text-[11px] text-[#949ba4]">
                         No catalog matches — enter item name manually below.
@@ -1653,7 +1653,7 @@ export function LootHistoryPanel({
                           key={`${item.id}-${item.raidId}-${item.bossName}`}
                           type="button"
                           onClick={() => handlePickCatalogItem(item)}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[#313338]"
+                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[#25272d]"
                         >
                           <div className="min-w-0 truncate">
                             <span className="font-medium text-[#f2f3f5]">{item.name}</span>
@@ -1678,7 +1678,7 @@ export function LootHistoryPanel({
                     value={logItemName}
                     onChange={(e) => setLogItemName(e.target.value)}
                     placeholder="e.g. Moonwake Bands"
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-3 py-2 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                     required
                   />
                 </div>
@@ -1689,7 +1689,7 @@ export function LootHistoryPanel({
                     value={logItemId}
                     onChange={(e) => setLogItemId(e.target.value)}
                     placeholder="278210"
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-3 py-2 tabular-nums text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-3 py-2 tabular-nums text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1709,7 +1709,7 @@ export function LootHistoryPanel({
                         className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 font-semibold transition ${
                           selected
                             ? meta.pillClass
-                            : 'border-[#3f4147] bg-[#1e1f22] text-[#949ba4] hover:text-[#f2f3f5]'
+                            : 'border-[#2d2f36] bg-[#141517] text-[#949ba4] hover:text-[#f2f3f5]'
                         }`}
                       >
                         <span
@@ -1736,7 +1736,7 @@ export function LootHistoryPanel({
                       setLogRaidId(getRaidIdByInstanceName(e.target.value));
                     }}
                     placeholder="Hyjal Summit"
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                   />
                   <datalist id="loot-history-instances">
                     {instanceOptions.map((inst) => (
@@ -1751,7 +1751,7 @@ export function LootHistoryPanel({
                     value={logBossName}
                     onChange={(e) => setLogBossName(e.target.value)}
                     placeholder="Optional"
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1759,7 +1759,7 @@ export function LootHistoryPanel({
                   <select
                     value={logSlot}
                     onChange={(e) => setLogSlot(e.target.value)}
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   >
                     {slotOptions.map((slot) => (
                       <option key={slot} value={slot}>
@@ -1778,7 +1778,7 @@ export function LootHistoryPanel({
                     type="date"
                     value={logDate}
                     onChange={(e) => setLogDate(e.target.value)}
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1786,7 +1786,7 @@ export function LootHistoryPanel({
                   <select
                     value={logWeekId}
                     onChange={(e) => setLogWeekId(e.target.value)}
-                    className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="w-full rounded-md border border-[#2d2f36] bg-[#141517] px-2.5 py-1.5 text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   >
                     <option value="">No week linked</option>
                     {weeks.map((w) => (
@@ -1799,11 +1799,11 @@ export function LootHistoryPanel({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#3f4147] bg-[#2b2d31] px-5 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-[#2d2f36] bg-[#1e1f22] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setShowLogModal(false)}
-                className="rounded-md border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#b5bac1] hover:text-[#f2f3f5]"
+                className="rounded-md border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#b5bac1] hover:text-[#f2f3f5]"
               >
                 Cancel
               </button>
@@ -1826,10 +1826,10 @@ export function LootHistoryPanel({
           onClick={() => setShowImportModal(false)}
         >
           <div
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#3f4147] bg-[#313338] shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#2d2f36] bg-[#25272d] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#3f4147] bg-[#2b2d31] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-[#2d2f36] bg-[#1e1f22] px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet size={16} className="text-[#22c55e]" />
                 <h3 className="text-sm font-bold text-[#f2f3f5]">Import Gargul Award History</h3>
@@ -1837,7 +1837,7 @@ export function LootHistoryPanel({
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
-                className="rounded-md p-1 text-[#949ba4] hover:bg-[#3f4147] hover:text-[#f2f3f5]"
+                className="rounded-md p-1 text-[#949ba4] hover:bg-[#2d2f36] hover:text-[#f2f3f5]"
                 aria-label="Close modal"
               >
                 <X size={16} />
@@ -1847,7 +1847,7 @@ export function LootHistoryPanel({
             <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 text-xs">
               <p className="text-[#b5bac1]">
                 Paste Gargul Award History CSV lines (
-                <code className="rounded bg-[#1e1f22] px-1 py-0.5 text-[11px] text-[#f2f3f5]">
+                <code className="rounded bg-[#141517] px-1 py-0.5 text-[11px] text-[#f2f3f5]">
                   itemID,itemName,winner,date,note,...
                 </code>
                 ), upload a <code className="text-[#f2f3f5]">.csv</code>/
@@ -1868,7 +1868,7 @@ export function LootHistoryPanel({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#3f4147] bg-[#2b2d31] px-3 py-1.5 font-medium text-[#f2f3f5] hover:bg-[#3f4147]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#2d2f36] bg-[#1e1f22] px-3 py-1.5 font-medium text-[#f2f3f5] hover:bg-[#2d2f36]"
                   >
                     <Upload size={13} />
                     Upload CSV / TXT
@@ -1890,7 +1890,7 @@ export function LootHistoryPanel({
                     id="import-week-link"
                     value={importWeekId}
                     onChange={(e) => setImportWeekId(e.target.value)}
-                    className="rounded-md border border-[#3f4147] bg-[#1e1f22] px-2 py-1 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                    className="rounded-md border border-[#2d2f36] bg-[#141517] px-2 py-1 text-xs text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
                   >
                     <option value="">No week linked</option>
                     {weeks.map((w) => (
@@ -1911,7 +1911,7 @@ export function LootHistoryPanel({
                   setImportError(null);
                 }}
                 placeholder={'278210,Moonwake Bands,Thorgar,2026-12-23,SR\n278208,Seed of Eternity,Mirabel,2026-12-23,MS'}
-                className="w-full rounded-md border border-[#3f4147] bg-[#1e1f22] p-2.5 font-mono text-[11px] text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
+                className="w-full rounded-md border border-[#2d2f36] bg-[#141517] p-2.5 font-mono text-[11px] text-[#f2f3f5] placeholder-[#949ba4] focus:border-[#5865f2] focus:outline-none"
               />
 
               {importError && (
@@ -1942,9 +1942,9 @@ export function LootHistoryPanel({
                     </div>
                   </div>
 
-                  <div className="max-h-60 overflow-auto rounded-lg border border-[#3f4147] bg-[#2b2d31]">
+                  <div className="max-h-60 overflow-auto rounded-lg border border-[#2d2f36] bg-[#1e1f22]">
                     <table className="w-full border-collapse text-left text-[11px]">
-                      <thead className="sticky top-0 border-b border-[#3f4147] bg-[#1e1f22] text-[#949ba4]">
+                      <thead className="sticky top-0 border-b border-[#2d2f36] bg-[#141517] text-[#949ba4]">
                         <tr>
                           <th className="px-2.5 py-1.5">Winner</th>
                           <th className="px-2.5 py-1.5">Item</th>
@@ -1954,7 +1954,7 @@ export function LootHistoryPanel({
                           <th className="w-8 px-2 py-1.5" />
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#3f4147]/60">
+                      <tbody className="divide-y divide-[#2d2f36]/60">
                         {importPreview.map((row) => (
                           <tr key={row.tempId}>
                             <td
@@ -1994,7 +1994,7 @@ export function LootHistoryPanel({
                                         : null,
                                     );
                                   }}
-                                  className="rounded border border-[#3f4147] bg-[#1e1f22] px-1.5 py-0.5 text-[11px] text-[#f2f3f5]"
+                                  className="rounded border border-[#2d2f36] bg-[#141517] px-1.5 py-0.5 text-[11px] text-[#f2f3f5]"
                                 >
                                   <option value="soft_reserve">Soft Reserve</option>
                                   <option value="mainspec">Mainspec</option>
@@ -2036,11 +2036,11 @@ export function LootHistoryPanel({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#3f4147] bg-[#2b2d31] px-5 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-[#2d2f36] bg-[#1e1f22] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
-                className="rounded-md border border-[#3f4147] bg-[#313338] px-3 py-1.5 text-xs font-medium text-[#b5bac1] hover:text-[#f2f3f5]"
+                className="rounded-md border border-[#2d2f36] bg-[#25272d] px-3 py-1.5 text-xs font-medium text-[#b5bac1] hover:text-[#f2f3f5]"
               >
                 Cancel
               </button>
