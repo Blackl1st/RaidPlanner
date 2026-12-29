@@ -55,6 +55,8 @@ export function MsOsPlusOnePanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const activeLootMode = guildProfile?.lootMode ?? 'ms_os_plus1';
+  const isHybridWithSoftres = activeLootMode === 'softres_plus1';
   const resetMode: PlusOneResetMode = guildProfile?.plusOneResetMode ?? 'weekly';
   const osCounts = Boolean(guildProfile?.plusOneOsCounts);
 
@@ -147,11 +149,17 @@ export function MsOsPlusOnePanel({
       if (a.category === 'offspec') {
         rec.osCount += 1;
         if (osCounts && a.countsForPlusOne !== false) rec.autoPlus += 1;
+      } else if (a.category === 'soft_reserve' && isHybridWithSoftres) {
+        // In hybrid Soft-Res + MS>OS(+1) mode, SR wins reset BLP instead of adding +1
       } else {
         rec.msCount += 1;
         if (a.countsForPlusOne !== false) rec.autoPlus += 1;
       }
-      if (!rec.lastItem) rec.lastItem = `${a.itemName} (${a.category === 'offspec' ? 'OS' : 'MS'})`;
+      if (!rec.lastItem && !(a.category === 'soft_reserve' && isHybridWithSoftres)) {
+        rec.lastItem = `${a.itemName} (${
+          a.category === 'offspec' ? 'OS' : a.category === 'soft_reserve' ? 'SR' : 'MS'
+        })`;
+      }
     }
 
     return Array.from(bySlug.values())
@@ -160,7 +168,7 @@ export function MsOsPlusOnePanel({
         currentPlus: r.manualOverride !== null ? r.manualOverride : r.autoPlus,
       }))
       .sort((a, b) => a.currentPlus - b.currentPlus || a.name.localeCompare(b.name));
-  }, [awards, balances, osCounts, raiders, resetFloorMs]);
+  }, [awards, balances, isHybridWithSoftres, osCounts, raiders, resetFloorMs]);
 
   const recentDrops = useMemo(() => awards.slice(0, 18), [awards]);
 
@@ -171,7 +179,7 @@ export function MsOsPlusOnePanel({
       await rpcSetGuildLootMode({
         guildId,
         passcode: officerPasscode,
-        lootMode: 'ms_os_plus1',
+        lootMode: activeLootMode,
         plusOneResetMode: nextReset,
         plusOneOsCounts: nextOsCounts,
       });
@@ -306,7 +314,10 @@ export function MsOsPlusOnePanel({
               <span className="capitalize text-[#c9cdfb]">{resetMode.replace('_', ' ')}</span>
             </h3>
             <p className="text-[11px] text-[#949ba4]">
-              Lowest +1 gets main-spec roll priority. Officers can override any player manually.
+              Lowest +1 gets main-spec roll priority.{' '}
+              {isHybridWithSoftres
+                ? 'Soft-Reserve wins reset BLP and do not add +1 — only non-SR MS wins count.'
+                : 'Officers can override any player manually.'}
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -403,26 +414,42 @@ export function MsOsPlusOnePanel({
             <p className="text-xs text-[#949ba4]">No loot awards recorded yet.</p>
           ) : (
             <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1 text-xs">
-              {recentDrops.map((d) => (
-                <label
-                  key={d.id}
-                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold text-[#f2f3f5]">{d.itemName}</div>
-                    <div className="truncate text-[10px] text-[#949ba4]">
-                      {d.characterName} · {d.category === 'offspec' ? 'OS' : 'MS'}
+              {recentDrops.map((d) => {
+                const isExcludedSr = isHybridWithSoftres && d.category === 'soft_reserve';
+                return (
+                  <label
+                    key={d.id}
+                    className={`flex items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#141517] px-3 py-2 ${
+                      isExcludedSr ? 'cursor-default opacity-65' : 'cursor-pointer'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-[#f2f3f5]">{d.itemName}</div>
+                      <div className="truncate text-[10px] text-[#949ba4]">
+                        {d.characterName} ·{' '}
+                        {d.category === 'soft_reserve'
+                          ? 'SR (BLP)'
+                          : d.category === 'offspec'
+                            ? 'OS'
+                            : 'MS'}
+                      </div>
                     </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={d.countsForPlusOne !== false}
-                    onChange={() => void handleToggleDropCounts(d)}
-                    className="accent-[#5865f2]"
-                  />
-                </label>
-              ))}
+                    {isExcludedSr ? (
+                      <span className="shrink-0 rounded border border-purple-500/35 bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-200">
+                        SR
+                      </span>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        disabled={!canEdit}
+                        checked={d.countsForPlusOne !== false}
+                        onChange={() => void handleToggleDropCounts(d)}
+                        className="accent-[#5865f2]"
+                      />
+                    )}
+                  </label>
+                );
+              })}
             </div>
           )}
         </aside>

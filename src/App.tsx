@@ -2481,7 +2481,7 @@ function GuildPlannerWorkspace({
   const lootMode =
     guildProfile.lootMode ??
     (guildProfile.enableSoftres === false ? 'history_only' : 'softres');
-  const enableSoftres = lootMode === 'softres';
+  const enableSoftres = lootMode === 'softres' || lootMode === 'softres_plus1';
   const lootTabLabel =
     lootMode === 'loot_council'
       ? 'Loot Council'

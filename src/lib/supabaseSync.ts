@@ -456,6 +456,7 @@ export async function fetchCloudGuild(
     hideDraftPublic: Boolean(guildRow.hide_draft_public),
     enableSoftres: guildRow.enable_softres !== false,
     lootMode:
+      guildRow.loot_mode === 'softres_plus1' ||
       guildRow.loot_mode === 'loot_council' ||
       guildRow.loot_mode === 'ms_os_plus1' ||
       guildRow.loot_mode === 'history_only' ||

@@ -172,7 +172,7 @@ export interface BnetRosterSyncResult {
   rank_counts: Record<string, number>;
 }
 
-export type GuildLootMode = 'softres' | 'loot_council' | 'ms_os_plus1' | 'history_only';
+export type GuildLootMode = 'softres' | 'softres_plus1' | 'loot_council' | 'ms_os_plus1' | 'history_only';
 export type PlusOneResetMode = 'weekly' | 'per_raid' | 'manual';
 
 export interface GuildProfile {

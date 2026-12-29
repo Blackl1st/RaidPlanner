@@ -116,6 +116,8 @@ export function LootSoftResTab({
   const lootMode =
     guildProfile?.lootMode ??
     (guildProfile?.enableSoftres === false ? 'history_only' : 'softres');
+  const hasSoftres = lootMode === 'softres' || lootMode === 'softres_plus1';
+  const hasPlusOne = lootMode === 'ms_os_plus1' || lootMode === 'softres_plus1';
 
   const [subTab, setSubTab] = useState<'weekly' | 'history' | 'external' | 'lc' | 'msos'>(() => {
     if (typeof window === 'undefined') {
@@ -126,7 +128,8 @@ export function LootSoftResTab({
     }
     const tab = (new URLSearchParams(window.location.search).get('tab') ?? '').toLowerCase();
     if (tab === 'history') return 'history';
-    if (tab === 'external' && lootMode === 'softres') return 'external';
+    if (tab === 'plus1' && hasPlusOne) return 'msos';
+    if (tab === 'external' && hasSoftres) return 'external';
     if (lootMode === 'loot_council') return 'lc';
     if (lootMode === 'ms_os_plus1') return 'msos';
     if (lootMode === 'history_only') return 'history';
@@ -144,9 +147,13 @@ export function LootSoftResTab({
           ? subTab === 'history'
             ? 'history'
             : 'msos'
-          : subTab === 'history' || subTab === 'external'
-            ? subTab
-            : 'weekly';
+          : lootMode === 'softres_plus1'
+            ? subTab === 'history' || subTab === 'external' || subTab === 'msos'
+              ? subTab
+              : 'weekly'
+            : subTab === 'history' || subTab === 'external'
+              ? subTab
+              : 'weekly';
   const [raidFilter, setRaidFilter] = useState<'all' | string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -596,7 +603,7 @@ export function LootSoftResTab({
       {/* Sub-navigation adapts cleanly to the guild's chosen loot_mode */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d2f36] bg-[#1e1f22] p-1.5">
         <div className="flex w-full items-center gap-1 overflow-x-auto sm:w-auto">
-          {lootMode === 'softres' && (
+          {hasSoftres && (
             <button
               type="button"
               onClick={() => setSubTab('weekly')}
@@ -622,7 +629,7 @@ export function LootSoftResTab({
               Loot Council
             </button>
           )}
-          {lootMode === 'ms_os_plus1' && (
+          {hasPlusOne && (
             <button
               type="button"
               onClick={() => setSubTab('msos')}
@@ -651,7 +658,7 @@ export function LootSoftResTab({
               </span>
             )}
           </button>
-          {lootMode === 'softres' && (
+          {hasSoftres && (
             <button
               type="button"
               onClick={() => setSubTab('external')}

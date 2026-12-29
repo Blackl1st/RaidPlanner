@@ -1244,7 +1244,9 @@ export function OfficerLockModal({
                         guildServerInput.trim() || guildServerName,
                         {
                           hideDraftPublic: guildHideDraftInput,
-                          enableSoftres: guildLootModeInput === 'softres',
+                          enableSoftres:
+                            guildLootModeInput === 'softres' ||
+                            guildLootModeInput === 'softres_plus1',
                         },
                       );
                       await rpcSetGuildLootMode({
@@ -1319,9 +1321,10 @@ export function OfficerLockModal({
                       <div className="grid grid-cols-2 gap-1.5">
                         {(
                           [
-                            ['softres', 'Soft-Res + BLP'],
+                            ['softres_plus1', 'SR + BLP + MS>OS (+1)'],
+                            ['softres', 'Soft-Res + BLP Only'],
                             ['loot_council', 'Loot Council (RCLC)'],
-                            ['ms_os_plus1', 'MS > OS (+1)'],
+                            ['ms_os_plus1', 'MS > OS (+1) Only'],
                             ['history_only', 'History Only'],
                           ] as const
                         ).map(([modeKey, label]) => (
