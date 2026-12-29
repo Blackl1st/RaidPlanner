@@ -116,8 +116,29 @@ export function LogsPanel({
   }, [guildProfile.id, isSupabaseConfigured, officerPasscode]);
 
   useEffect(() => {
-    void loadReports();
-  }, [loadReports]);
+    let active = true;
+    if (!isSupabaseConfigured) return;
+    rpcGetWclReports(guildProfile.id, officerPasscode)
+      .then((resp) => {
+        if (!active) return;
+        setData(resp);
+        setSelectedCode((curr) =>
+          curr && resp.reports.some((r) => r.code === curr)
+            ? curr
+            : (resp.reports[0]?.code ?? null),
+        );
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load WarcraftLogs reports.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [guildProfile.id, isSupabaseConfigured, officerPasscode]);
 
   const activeReport: WclReport | null =
     data.reports.find((r) => r.code === selectedCode) ?? data.reports[0] ?? null;
