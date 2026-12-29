@@ -149,6 +149,7 @@ interface DbGuildRow {
   wcl_endpoint_host?: string | null;
   wcl_show_parses_public?: boolean | null;
   wcl_show_consumables_public?: boolean | null;
+  wcl_report_limit?: number | null;
   wcl_last_synced_at?: string | null;
 }
 
@@ -500,6 +501,11 @@ export async function fetchCloudGuild(
     wclEndpointHost: guildRow.wcl_endpoint_host ?? 'forever.warcraftlogs.com',
     wclShowParsesPublic: Boolean(guildRow.wcl_show_parses_public),
     wclShowConsumablesPublic: Boolean(guildRow.wcl_show_consumables_public),
+    wclReportLimit:
+      typeof guildRow.wcl_report_limit === 'number' &&
+      Number.isFinite(guildRow.wcl_report_limit)
+        ? Math.min(25, Math.max(1, Math.floor(guildRow.wcl_report_limit)))
+        : 5,
     wclLastSyncedAt: guildRow.wcl_last_synced_at ?? null,
   };
 
@@ -1417,6 +1423,7 @@ export async function rpcUpdateWclSettings(params: {
   endpointHost?: string;
   showParsesPublic?: boolean;
   showConsumablesPublic?: boolean;
+  reportLimit?: number;
 }): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase is not configured.');
@@ -1429,6 +1436,10 @@ export async function rpcUpdateWclSettings(params: {
     p_endpoint_host: params.endpointHost ?? null,
     p_show_parses_public: params.showParsesPublic ?? null,
     p_show_consumables_public: params.showConsumablesPublic ?? null,
+    p_report_limit:
+      typeof params.reportLimit === 'number' && Number.isFinite(params.reportLimit)
+        ? Math.min(25, Math.max(1, Math.floor(params.reportLimit)))
+        : null,
   });
   if (error) throw toError(error);
 }

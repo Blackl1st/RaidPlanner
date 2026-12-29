@@ -1266,6 +1266,7 @@ function GuildPlannerWorkspace({
     endpointHost: string;
     showParsesPublic: boolean;
     showConsumablesPublic: boolean;
+    reportLimit?: number;
   }) => {
     await rpcUpdateWclSettings({
       guildId,
@@ -1276,6 +1277,7 @@ function GuildPlannerWorkspace({
       endpointHost: options.endpointHost,
       showParsesPublic: options.showParsesPublic,
       showConsumablesPublic: options.showConsumablesPublic,
+      reportLimit: options.reportLimit,
     });
     await applyCloudGuild(true);
   };
@@ -3419,6 +3421,7 @@ function GuildPlannerWorkspace({
         wclEndpointHost={guildProfile.wclEndpointHost}
         wclShowParsesPublic={guildProfile.wclShowParsesPublic}
         wclShowConsumablesPublic={guildProfile.wclShowConsumablesPublic}
+        wclReportLimit={guildProfile.wclReportLimit}
         wclLastSyncedAt={guildProfile.wclLastSyncedAt}
         hasSyncToken={hasSyncToken}
         syncTokenCreatedAt={syncTokenCreatedAt}

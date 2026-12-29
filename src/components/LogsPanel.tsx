@@ -162,6 +162,8 @@ export function LogsPanel({
     return map;
   }, [activeReport]);
 
+  const reportSyncLimit = Math.min(25, Math.max(1, Math.floor(guildProfile.wclReportLimit ?? 5)));
+
   const handleSync = async (specificUrl?: string, parsesOnly = false) => {
     setError(null);
     setNotice(null);
@@ -172,7 +174,7 @@ export function LogsPanel({
         passcode: officerPasscode || undefined,
         reportUrl: parsesOnly ? undefined : specificUrl?.trim() || undefined,
         syncAttendance: !parsesOnly,
-        limit: parsesOnly ? undefined : 20,
+        limit: parsesOnly ? undefined : reportSyncLimit,
         parsesOnly,
       });
       await Promise.all([loadReports(), onGuildProfileUpdated()]);
@@ -310,7 +312,7 @@ export function LogsPanel({
               type="button"
               disabled={syncing || !hasWclCredentials}
               onClick={() => void handleSync(reportUrlInput)}
-              title="Sync up to 20 recent guild reports (includes per-boss parses & healer HPS)"
+              title={`Sync up to ${reportSyncLimit} recent guild report${reportSyncLimit === 1 ? '' : 's'} (adjustable in Settings → Integrations → WarcraftLogs)`}
               className="inline-flex items-center gap-1.5 rounded-md bg-[#5865f2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4752c4] disabled:opacity-50"
             >
               <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} />

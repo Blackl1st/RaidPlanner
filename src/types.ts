@@ -215,6 +215,7 @@ export interface GuildProfile {
   wclEndpointHost?: string | null;
   wclShowParsesPublic?: boolean;
   wclShowConsumablesPublic?: boolean;
+  wclReportLimit?: number;
   wclLastSyncedAt?: string | null;
 }
 

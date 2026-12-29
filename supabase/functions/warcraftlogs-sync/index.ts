@@ -23,6 +23,7 @@ interface GuildWclRow {
   wcl_server_slug: string | null;
   wcl_server_region: string | null;
   wcl_endpoint_host: string | null;
+  wcl_report_limit?: number | null;
 }
 
 interface SecretWclRow {
@@ -1665,7 +1666,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const { data: guildRow, error: gErr } = await serviceClient
       .from('guilds')
-      .select('id, name, wcl_guild_name, wcl_server_slug, wcl_server_region, wcl_endpoint_host')
+      .select('id, name, wcl_guild_name, wcl_server_slug, wcl_server_region, wcl_endpoint_host, wcl_report_limit')
       .eq('id', guildId)
       .maybeSingle<GuildWclRow>();
 
@@ -1800,13 +1801,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    const defaultLimit =
+      typeof guildRow.wcl_report_limit === 'number' && Number.isFinite(guildRow.wcl_report_limit)
+        ? Math.min(25, Math.max(1, Math.floor(guildRow.wcl_report_limit)))
+        : 5;
     const rawLimit =
       body.limit === undefined || body.limit === null || body.limit === ''
-        ? 20
+        ? defaultLimit
         : Number(body.limit);
     const reportLimit = Number.isFinite(rawLimit)
       ? Math.min(25, Math.max(1, Math.floor(rawLimit)))
-      : 20;
+      : defaultLimit;
 
     const listQuery = `
       query GuildReports($name: String!, $serverSlug: String!, $serverRegion: String!, $limit: Int!) {

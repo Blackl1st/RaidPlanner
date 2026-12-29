@@ -75,6 +75,7 @@ interface OfficerLockModalProps {
   wclEndpointHost?: string | null;
   wclShowParsesPublic?: boolean;
   wclShowConsumablesPublic?: boolean;
+  wclReportLimit?: number;
   wclLastSyncedAt?: string | null;
   hasSyncToken: boolean;
   syncTokenCreatedAt: string | null;
@@ -140,6 +141,7 @@ interface OfficerLockModalProps {
     endpointHost: string;
     showParsesPublic: boolean;
     showConsumablesPublic: boolean;
+    reportLimit?: number;
   }) => Promise<void>;
   onSyncWclLatest: () => Promise<{ synced_reports: number }>;
 }
@@ -189,6 +191,7 @@ export function OfficerLockModal({
   wclEndpointHost,
   wclShowParsesPublic,
   wclShowConsumablesPublic,
+  wclReportLimit,
   wclLastSyncedAt,
   hasSyncToken,
   syncTokenCreatedAt,
@@ -337,6 +340,9 @@ export function OfficerLockModal({
   const [wclConsumablesPublicInput, setWclConsumablesPublicInput] = useState(
     Boolean(wclShowConsumablesPublic),
   );
+  const [wclReportLimitInput, setWclReportLimitInput] = useState<number>(
+    wclReportLimit ?? 5,
+  );
   const [savingWclSettings, setSavingWclSettings] = useState(false);
   const [syncingWcl, setSyncingWcl] = useState(false);
 
@@ -412,6 +418,7 @@ export function OfficerLockModal({
       setWclHostInput(wclEndpointHost ?? 'forever.warcraftlogs.com');
       setWclParsesPublicInput(Boolean(wclShowParsesPublic));
       setWclConsumablesPublicInput(Boolean(wclShowConsumablesPublic));
+      setWclReportLimitInput(wclReportLimit ?? 5);
     }
   };
 
@@ -2346,6 +2353,28 @@ export function OfficerLockModal({
                         </div>
                       </div>
 
+                      <div>
+                        <label className="mb-1 flex items-center justify-between text-[11px] text-[#b5bac1]">
+                          <span>Reports per Sync</span>
+                          <span className="text-[10px] text-[#7c828d]">Default 5 · Max 25</span>
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={25}
+                          value={wclReportLimitInput}
+                          onChange={(e) =>
+                            setWclReportLimitInput(
+                              Math.min(25, Math.max(1, Number(e.target.value) || 5)),
+                            )
+                          }
+                          className="w-28 rounded border border-[#2d2f36] bg-[#1e1f22] px-2.5 py-1.5 text-xs tabular-nums text-[#f2f3f5] focus:border-[#5865f2] focus:outline-none"
+                        />
+                        <p className="mt-0.5 text-[10px] text-[#7c828d]">
+                          Keep at 5 to conserve free WCL API points; raise if you have a higher tier.
+                        </p>
+                      </div>
+
                       <div className="space-y-1.5 pt-1">
                         <label className="flex cursor-pointer items-center gap-2 text-xs text-[#dbdee1]">
                           <input
@@ -2383,6 +2412,7 @@ export function OfficerLockModal({
                                 endpointHost: wclHostInput,
                                 showParsesPublic: wclParsesPublicInput,
                                 showConsumablesPublic: wclConsumablesPublicInput,
+                                reportLimit: wclReportLimitInput,
                               });
                               setStatusMessage('WarcraftLogs settings saved.');
                             } catch (err) {
