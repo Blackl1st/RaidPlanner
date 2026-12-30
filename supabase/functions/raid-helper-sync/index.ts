@@ -124,12 +124,29 @@ function detectRaidSizeAndSplits(
   return { raidSize: 10, groupCount: 2 };
 }
 
-function formatDraftName(title: string, startTimeIso: string | null): string {
+function formatDraftName(
+  title: string,
+  startTimeIso: string | null,
+  timeZone = 'America/New_York',
+): string {
   const cleanTitle = title.trim().slice(0, 48) || 'Raid Event';
   if (!startTimeIso) return cleanTitle;
   const d = new Date(startTimeIso);
   if (Number.isNaN(d.getTime())) return cleanTitle;
-  const shortDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  let shortDate: string;
+  try {
+    shortDate = d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: timeZone || 'America/New_York',
+    });
+  } catch {
+    shortDate = d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'America/New_York',
+    });
+  }
   if (cleanTitle.toLowerCase().includes(shortDate.toLowerCase())) return cleanTitle;
   return `${cleanTitle} (${shortDate})`;
 }
@@ -221,12 +238,13 @@ async function syncGuildServerEvents(
 }> {
   const { data: guildRow, error: gErr } = await serviceClient
     .from('guilds')
-    .select('id, raid_helper_server_id, raid_helper_channel_id')
+    .select('id, raid_helper_server_id, raid_helper_channel_id, sr_default_timezone')
     .eq('id', guildId)
     .maybeSingle<{
       id: string;
       raid_helper_server_id: string | null;
       raid_helper_channel_id: string | null;
+      sr_default_timezone: string | null;
     }>();
 
   if (gErr || !guildRow) {
@@ -371,7 +389,11 @@ async function syncGuildServerEvents(
       maxSortOrder += 1;
       const { raidSize, groupCount } = detectRaidSizeAndSplits(title, description);
       const planId = `rh_${guildId}_${evId}`;
-      const planName = formatDraftName(title, startTimeIso);
+      const planName = formatDraftName(
+        title,
+        startTimeIso,
+        guildRow.sr_default_timezone || 'America/New_York',
+      );
 
       const { error: insPlanErr } = await serviceClient.from('raid_plans').insert({
         id: planId,
