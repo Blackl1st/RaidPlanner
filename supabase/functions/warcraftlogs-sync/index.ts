@@ -1215,10 +1215,15 @@ async function collectCharacterParseCandidates(
   };
 
   if (options?.onlyActorNames) {
-    // Only refresh characters who appeared in newly synced/imported report(s)
-    // (10-min guard prevents double-spending on rapid repeat clicks)
+    // Only refresh guild members who appeared in newly synced/imported report(s) — never waste DB points on pugs!
+    const hasGuildData = raiderNamesBySlug.size > 0 || classBySlug.size > 0;
     const actorGuardMs = 10 * 60 * 1000;
     for (const actorName of options.onlyActorNames) {
+      const slug = toSlug(actorName);
+      if (!slug) continue;
+      if (hasGuildData && !raiderNamesBySlug.has(slug) && !classBySlug.has(slug)) {
+        continue;
+      }
       addCandidate(actorName, '', actorGuardMs);
     }
     if (options.includeMissingRaiders) {
