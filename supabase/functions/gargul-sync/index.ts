@@ -342,13 +342,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
         rosterBySlug.set(r.character_slug.trim().toLowerCase(), r);
       }
 
-      // Match award timestamp to the nearest sr_week (week_start <= date < week_start + 7d)
+      // Match award timestamp to the nearest sr_week (week_start 05:00Z / EST midnight <= date < +7d)
       const findWeekForTimestamp = (iso: string): string | null => {
         if (requestedWeekId) return requestedWeekId;
         const tsMs = new Date(iso).getTime();
         if (!Number.isFinite(tsMs)) return targetWeek?.id ?? null;
         for (const w of weeks) {
-          const startMs = new Date(`${w.week_start}T00:00:00Z`).getTime();
+          const startMs = new Date(`${w.week_start}T05:00:00Z`).getTime();
           const endMs = startMs + 7 * 24 * 60 * 60 * 1000;
           if (tsMs >= startMs && tsMs < endMs) return w.id;
         }
@@ -428,6 +428,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
           continue;
         }
 
+        const inferredRaidId =
+          (item.raid_id ?? '').trim() ||
+          mapInstanceNameToRaidId(item.instance_name ?? '') ||
+          (itemIdNum === 18422 ||
+          itemIdNum === 18423 ||
+          itemLower === 'head of onyxia' ||
+          itemLower === 'head of onyxia (horde)'
+            ? 'onyxias-lair'
+            : '');
+        const inferredInstanceName =
+          (item.instance_name ?? '').trim() ||
+          (inferredRaidId === 'onyxias-lair'
+            ? "Onyxia's Lair"
+            : inferredRaidId === 'hyjal-summit'
+              ? 'Hyjal Summit'
+              : inferredRaidId === 'barrow-deeps'
+                ? 'Barrow Deeps'
+                : '');
+
         const row = {
           guild_id: guildId,
           week_id: findWeekForTimestamp(awardedIso),
@@ -435,13 +454,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
           character_name: rosterMatch?.display_name ?? charName,
           character_slug: rosterMatch?.character_slug ?? charSlug,
           class_id: classId,
-          raid_id: item.raid_id ?? '',
-          instance_name: item.instance_name ?? '',
-          boss_name: item.boss_name ?? '',
-          item_id:
-            typeof item.item_id === 'number' && Number.isFinite(item.item_id)
-              ? Math.round(item.item_id)
-              : null,
+          raid_id: inferredRaidId,
+          instance_name: inferredInstanceName,
+          boss_name: item.boss_name ?? (inferredRaidId === 'onyxias-lair' ? 'Onyxia' : ''),
+          item_id: itemIdNum,
           item_name: itemName,
           slot: item.slot || 'Other',
           category,

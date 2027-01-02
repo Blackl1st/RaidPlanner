@@ -13,6 +13,7 @@ import { fetchCharacterProfessions } from '../lib/professionsApi';
 import {
   fetchBlpBalances,
   fetchLootAwards,
+  fetchSrWeeks,
   rpcDeleteLootAward,
   rpcSetCharacterBlp,
 } from '../lib/softresApi';
@@ -22,6 +23,7 @@ import type {
   CharacterProfession,
   LootAward,
   Raider,
+  SrWeek,
 } from '../types';
 import { isCountedLootAward } from '../utils/lootFilters';
 import { CharacterProfileModal } from './CharacterProfileModal';
@@ -54,6 +56,7 @@ export function CharacterProfileProvider({
 }: CharacterProfileProviderProps) {
   const [activeTarget, setActiveTarget] = useState<OpenCharacterProfileTarget | null>(null);
   const [awards, setAwards] = useState<LootAward[]>([]);
+  const [weeks, setWeeks] = useState<SrWeek[]>([]);
   const [blpBalances, setBlpBalances] = useState<BlpBalance[]>([]);
   const [professions, setProfessions] = useState<CharacterProfession[]>([]);
   const [audits, setAudits] = useState<CharacterAudit[]>([]);
@@ -120,12 +123,14 @@ export function CharacterProfileProvider({
 
       const promise = Promise.all([
         fetchLootAwards(guildId).catch(() => [] as LootAward[]),
+        fetchSrWeeks(guildId).then((r) => r.weeks).catch(() => [] as SrWeek[]),
         fetchBlpBalances(guildId).catch(() => [] as BlpBalance[]),
         fetchCharacterProfessions(guildId).catch(() => [] as CharacterProfession[]),
         fetchCharacterAudits(guildId).catch(() => [] as CharacterAudit[]),
-      ]).then(([nextAwards, nextBlp, nextProfessions, nextAudits]) => {
+      ]).then(([nextAwards, nextWeeks, nextBlp, nextProfessions, nextAudits]) => {
         loadedGuildRef.current = guildId;
         setAwards(nextAwards);
+        setWeeks(nextWeeks);
         setBlpBalances(nextBlp);
         setProfessions(nextProfessions);
         setAudits(nextAudits);
@@ -271,10 +276,10 @@ export function CharacterProfileProvider({
     const resolvedClassId =
       activeTarget.classId ?? matched?.classId ?? null;
 
-    // Always apply the shared Hyjal-only + excluded-item rule identically everywhere
+    // Always apply the shared per-week enabled-raids + excluded-item rule identically everywhere
     const profileAwards = awards
       .filter((a) => {
-        if (!isCountedLootAward(a)) return false;
+        if (!isCountedLootAward(a, weeks)) return false;
         if (
           resolvedCharId !== null &&
           a.bnetCharacterId !== null &&

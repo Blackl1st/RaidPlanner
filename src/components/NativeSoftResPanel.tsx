@@ -345,7 +345,7 @@ export function NativeSoftResPanel({
       ),
     ]).then(([nextAwards, nextHistory]) => {
       if (cancelled) return;
-      setLootAwardsHistory(nextAwards.filter(isCountedLootAward));
+      setLootAwardsHistory(nextAwards.filter((a) => isCountedLootAward(a, weeks)));
       setHistoricalReservesByWeek(nextHistory);
       setHistoryLoadedForGuild(guildId);
     });

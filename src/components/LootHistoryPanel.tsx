@@ -530,12 +530,12 @@ export function LootHistoryPanel({
   const instanceOptions = useMemo(() => {
     const set = new Set<string>(DEFAULT_INSTANCES);
     for (const a of awards) {
-      if (!isCountedLootAward(a)) continue;
+      if (!isCountedLootAward(a, weeks)) continue;
       const name = a.instanceName?.trim() || findInstanceName(a.raidId);
       if (name) set.add(name);
     }
     return Array.from(set);
-  }, [awards]);
+  }, [awards, weeks]);
 
   // Exclude players flagged as Non-Raider in the Guild Roster from Loot History
   const nonRaiderLookup = useMemo(() => {
@@ -566,10 +566,10 @@ export function LootHistoryPanel({
     return normalizedSlug ? nonRaiderLookup.slugs.has(normalizedSlug) : false;
   };
 
-  // Awards filtered to counted Hyjal Summit loot (excl. Owl Statue, Onyxia Backpack, & Non-Raiders)
+  // Awards filtered to each week's enabled SR raids (excl. Owl Statue, Onyxia Backpack, & Non-Raiders)
   const slotInstanceFilteredAwards = useMemo(() => {
     return awards.filter((a) => {
-      if (!isCountedLootAward(a)) {
+      if (!isCountedLootAward(a, weeks)) {
         return false;
       }
       if (isNonRaiderMatch(a.characterName, a.characterSlug, a.bnetCharacterId)) {
@@ -585,7 +585,7 @@ export function LootHistoryPanel({
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [awards, slotFilter, instanceFilter, nonRaiderLookup]);
+  }, [awards, weeks, slotFilter, instanceFilter, nonRaiderLookup]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 

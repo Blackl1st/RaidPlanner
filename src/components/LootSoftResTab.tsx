@@ -198,8 +198,8 @@ export function LootSoftResTab({
   const [srError, setSrError] = useState<string | null>(null);
 
   const countedLootAwards = useMemo(
-    () => filterCountedLootAwards(lootAwards),
-    [lootAwards],
+    () => filterCountedLootAwards(lootAwards, srWeeks),
+    [lootAwards, srWeeks],
   );
 
   const activeWeek = useMemo(

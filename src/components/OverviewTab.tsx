@@ -362,7 +362,7 @@ export function OverviewTab({
   const filteredAwards = useMemo(
     () =>
       awards.filter((a) => {
-        if (!isCountedLootAward(a)) return false;
+        if (!isCountedLootAward(a, weeks)) return false;
         if (
           a.bnetCharacterId !== null &&
           nonRaiderLookup.bnetIds.has(Number(a.bnetCharacterId))
@@ -371,7 +371,7 @@ export function OverviewTab({
         }
         return !nonRaiderLookup.slugs.has(toSlug(a.characterSlug || a.characterName));
       }),
-    [awards, nonRaiderLookup],
+    [awards, nonRaiderLookup, weeks],
   );
 
   const twentyManNights = useMemo(
